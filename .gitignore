@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Runtime output (sample conversations are committed under docs/samples/)
+data/conversations/*
+!data/conversations/.gitkeep
+*.wav
+*.mp3
+
+# Agent / editor local state
+.claude/settings.local.json
+.claude/worktrees/
+.serena/
+.idea/
+.vscode/
+.DS_Store

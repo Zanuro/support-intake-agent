@@ -1,0 +1,37 @@
+.DEFAULT_GOAL := help
+.PHONY: help setup check format lint typecheck test test-unit test-integration next-task run-tasks
+
+help: ## List targets
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
+
+setup: ## Install deps into .venv (uv)
+	uv sync
+
+check: ## Green gate: format check + lint + typecheck
+	uv run ruff format --check src tests
+	uv run ruff check src tests
+	uv run ty check src tests
+
+format: ## Auto-format + autofix lint
+	uv run ruff format src tests
+	uv run ruff check --fix src tests
+
+lint: ## Lint only
+	uv run ruff check src tests
+
+typecheck: ## Type-check only
+	uv run ty check src tests
+
+test: test-unit ## Default test lane (hermetic unit tests)
+
+test-unit: ## Hermetic tests: Fake adapters, no network, no keys
+	uv run pytest tests/unit -q
+
+test-integration: ## Real-boundary tests (LLM / STT / TTS); needs keys in .env
+	uv run pytest tests/integration -q -m integration
+
+next-task: ## Show the next unblocked task in .tasks/
+	@bash .agents/scripts/next-task.sh
+
+run-tasks: ## Run all pending tasks, fresh CLI context each (CLI=claude|codex)
+	@bash .agents/scripts/run-tasks.sh

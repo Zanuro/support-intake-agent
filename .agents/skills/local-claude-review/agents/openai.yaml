@@ -1,0 +1,4 @@
+interface:
+  display_name: "Local Claude Review"
+  short_description: "Claude-style PR review, local only"
+  default_prompt: "Use $local-claude-review to run the Claude PR review prompt locally and report findings only in chat."

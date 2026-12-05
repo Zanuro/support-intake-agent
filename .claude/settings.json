@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "make check 2>&1 | tail -20 || true",
+            "statusMessage": "Format, lint and type-check after changes"
+          }
+        ]
+      }
+    ]
+  }
+}

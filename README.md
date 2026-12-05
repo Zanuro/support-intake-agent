@@ -1,0 +1,46 @@
+# support-intake-agent
+
+Conversational agent for a fictional business that interviews a customer by voice or text,
+extracts a validated support ticket, and stores the conversation + ticket + summary as JSON.
+
+> **Status: repo base only.** Scope, agent workflow and tooling are in place; no feature code yet.
+> Work starts from `/write-a-prd` → `/prd-to-tasks` → `/next-task`. See [docs/SCOPE.md](docs/SCOPE.md).
+
+## Setup
+
+```bash
+uv sync               # Python 3.12 + deps into .venv
+cp .env.example .env  # keys only needed for real vendors (INTAKE_USE_FAKES=false)
+make check            # format + lint + typecheck
+make test             # hermetic unit tests
+```
+
+## Working in this repo (agentic workflow)
+
+| Step | Command / skill |
+|---|---|
+| Plan a feature | `/write-a-prd` → `.prds/<name>.md` |
+| Slice it | `/prd-to-tasks` → `.tasks/TASK-XXX-*.md` |
+| Build one slice | `/next-task` (TDD red → green → refactor, then `make check && make test`) |
+| Build all slices | `make run-tasks` (fresh CLI context per task) |
+| Open / ship a PR | `/create-draft-pr`, `/ship-pr`, `/local-claude-review` |
+| Close the PRD | `/archive` (folds knowledge into `docs/`, cleans `.prds/` + `.tasks/`) |
+
+Rules for agents and humans: [AGENTS.md](AGENTS.md) (`CLAUDE.md` is a symlink to it).
+
+## System architecture overview
+
+_To be written when the first PRD fixes the architecture. Candidate shapes are in
+[docs/SCOPE.md](docs/SCOPE.md#architecture-options)._
+
+## Key design decisions
+
+_Recorded as ADRs in [docs/adr/](docs/adr/) as they are made._
+
+## Potential improvements
+
+_To be written at the end._
+
+## Demo
+
+_Video URL goes here._

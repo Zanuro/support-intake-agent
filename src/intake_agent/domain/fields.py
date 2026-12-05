@@ -186,11 +186,17 @@ _FILLER_TEXT = (
     "got get thing stuff just really very"
 )
 _FILLER_WORDS = frozenset(_FILLER_TEXT.split())
+# Order-number pieces ("NG", "n g", digits, spoken digits) say nothing about the problem either.
+_ORDER_NUMBER_WORDS = frozenset({"number", _ORDER_PREFIX, *_ORDER_PREFIX, *_DIGIT_WORDS})
+
+
+def _is_content_word(word: str) -> bool:
+    return not (word in _FILLER_WORDS or word in _ORDER_NUMBER_WORDS or word.isdigit())
 
 
 def normalise_description(raw: str) -> str:
     """Kept verbatim (outer whitespace trimmed) once it says more than filler words."""
-    content_words = [w for w in _phrase_key(raw).split() if w not in _FILLER_WORDS]
+    content_words = [w for w in _phrase_key(raw).split() if _is_content_word(w)]
     if len(content_words) < MIN_CONTENT_WORDS:
         raise InvalidFieldValueError(ReasonCode.NOT_SPECIFIC, DESCRIPTION_HINT)
     return raw.strip()

@@ -184,6 +184,23 @@ def test_vague_description_is_rejected_with_a_hint_asking_for_details(vague):
 
 
 @pytest.mark.parametrize(
+    "only_an_order_number",
+    [
+        "My order is NG-123457",
+        "my order number is n g four five six seven eight nine",
+        "Order NG 123-456",
+    ],
+)
+def test_description_that_only_gives_an_order_number_is_not_specific(only_an_order_number):
+    """A small model may copy the order-number sentence into `description`; it says nothing
+    about the problem."""
+    draft, [result] = apply(TicketDraft(), ProposedValues(description=only_an_order_number))
+
+    assert draft.description is None
+    assert result.reason_code == "not_specific"
+
+
+@pytest.mark.parametrize(
     ("said", "email"),
     [
         ("ana.silva@example.com", "ana.silva@example.com"),

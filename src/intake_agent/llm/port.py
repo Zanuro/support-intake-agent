@@ -15,12 +15,17 @@ class Role(StrEnum):
 
 
 class ToolCall(BaseModel):
-    """A tool call as the model produced it. Untrusted: names and arguments are validated later."""
+    """A tool call as the model produced it. Untrusted: names and arguments are validated later.
+
+    `parse_error` is set when the model tried to call a tool but its call couldn't be read (e.g.
+    broken JSON); the agent then returns a tool error instead of running it.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     name: str
     arguments: dict[str, JsonValue]
+    parse_error: str | None = None
 
 
 class ChatMessage(BaseModel):
@@ -58,3 +63,42 @@ class ChatModel(Protocol):
     async def complete(
         self, messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]
     ) -> ModelResponse: ...
+
+
+class ChatModelErrorKind(StrEnum):
+    """How a model call failed; stored as the `kind` of an `errors[]` entry (stage `llm`)."""
+
+    UNAVAILABLE = "unavailable"
+    TIMEOUT = "timeout"
+    MODEL_NOT_FOUND = "model_not_found"
+    BAD_RESPONSE = "bad_response"
+
+
+class ChatModelError(Exception):
+    """A model call failed. Adapters translate vendor exceptions into a subclass of this."""
+
+    kind: ChatModelErrorKind
+
+
+class ChatModelUnavailableError(ChatModelError):
+    """The model runtime can't be reached (not running, connection dropped)."""
+
+    kind = ChatModelErrorKind.UNAVAILABLE
+
+
+class ChatModelTimeoutError(ChatModelError):
+    """The model didn't answer within the request timeout."""
+
+    kind = ChatModelErrorKind.TIMEOUT
+
+
+class ModelNotFoundError(ChatModelError):
+    """The runtime is up but the configured model isn't available (e.g. not pulled)."""
+
+    kind = ChatModelErrorKind.MODEL_NOT_FOUND
+
+
+class BadModelResponseError(ChatModelError):
+    """The runtime answered, but with something unusable (server error, unreadable body)."""
+
+    kind = ChatModelErrorKind.BAD_RESPONSE

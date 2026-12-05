@@ -53,3 +53,43 @@
   model needs them, and check the description is really verbatim (not paraphrased) in scenarios;
   "double five"/es-pt digit words not supported in order numbers; the Fake shows the raw enum hint
   (snake_case) — the real model rephrases it.
+
+## 2026-12-05 — TASK-003 Real local LLM: Ollama adapter, prompts and state brief (Done)
+- llm/ollama_adapter.py: OllamaChatModel(client: ollama.AsyncClient, model, keep_alive) behind the
+  unchanged ChatModel port; think=False; pure mappers to_ollama_messages / to_ollama_tool /
+  to_model_response. Non-leading system messages are sent as user text (Ollama's template collation
+  hoists ALL system messages into the first system block → would break the KV-cache prefix and lose
+  the brief's late position). Tool-call markup left in `content` (Ollama couldn't parse the model's
+  JSON) becomes ToolCall(parse_error=...) → tool error, never a reply. check_ready() = /api/tags
+  (untagged name = ":latest").
+- llm/port.py: ChatModelError(kind) → ChatModelUnavailableError / ChatModelTimeoutError /
+  ModelNotFoundError / BadModelResponseError; adapter maps httpx.TimeoutException, ConnectionError
+  (ollama's ConnectError translation) + httpx.TransportError, ResponseError 404 vs other,
+  JSONDecodeError/ValidationError. ToolCall gained optional parse_error. Fake can script a raised
+  ChatModelError.
+- Unit tests inject a real AsyncClient over httpx.MockTransport (no network, no patching).
+- agent/state_brief.py: <ticket_state> brief from draft + stored field_events (accepted, missing,
+  latest rejections with spec hint + attempts left (MAX_ATTEMPTS_PER_FIELD=3, NOT enforced: TASK-004),
+  next step naming the first missing field's question). respond(draft, utterance, *, history,
+  field_events); session passes record.turns[:-1] + record.field_events.
+- Agent loop: ChatModelError → apology (or state fallback if values were accepted this turn) +
+  problem kind = error kind → errors[] stage llm. New problem kinds: missing_tool_call (prose-only
+  first answer while fields missing → one TOOL_NUDGE, needs 2 calls left), leaked_state_brief (reply
+  echoing the brief → fallback). Prompt intake-v3 (TOOL_NUDGE lives in prompts.py).
+- tools.py: UPDATE_TICKET parameters hand-built from FIELD_SPECS as {type: string, description}
+  (Ollama's Tool model drops `anyOf` → the pydantic schema reached the model with untyped fields).
+- domain: description made only of order-number pieces ("My order is NG-123457") is not_specific.
+- factory: open_session_runner / open_chat_model are async context managers (client closed on exit);
+  ChatModelError at startup → StartupError with fix command; __main__ runs everything in one
+  asyncio.run. Settings: ollama_host, llm_model, llm_timeout_s (>0), llm_keep_alive.
+- Reliability (qwen3:8b, 12 scripted runs, final prompt): 0 malformed calls; 23/26 value-bearing
+  turns saved on the first call, 26/26 after the nudge; 1/12 category misclassified (headlamp not
+  turning on → wrong_item); urgency is inferred (PRD story 9) and often "high"; p50 turn 3.4 s,
+  p90 5.8 s (multi-field turns ~5-6 s). Two-step fallback (ADR-A) not needed for the acceptance
+  criteria; proposed if TASK-010 evals show more misses.
+- Open for TASK-004: read-back must confirm inferred category/urgency; the model still says "your
+  ticket has been created" (harmless now because the temporary rule closes at once); enforce
+  MAX_ATTEMPTS_PER_FIELD. For TASK-006: one bounded retry before the apology, consecutive-failure
+  cap → failed, startup timeout message has no fix command. Grounding check (order number /
+  description must appear in customer text) would stop invented values outright — candidate for
+  TASK-006 or 010.

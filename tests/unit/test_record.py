@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from intake_agent.agent import IntakeAgent
+from intake_agent.agent import PROMPT_VERSION, IntakeAgent
 from intake_agent.channels import ScriptedChannel
 from intake_agent.clock import FakeClock, SequentialIds
 from intake_agent.llm import FakeChatModel
@@ -34,7 +34,7 @@ async def test_record_ids_and_timestamps_come_from_the_injected_clock_and_id_gen
     assert stored.started_at == START
     assert [turn.at for turn in stored.turns] == [START + n * SECOND for n in range(1, 11)]
     assert stored.ended_at is not None and stored.ended_at > stored.turns[-1].at
-    assert stored.metadata.prompt_version == "intake-v2"
+    assert stored.metadata.prompt_version == PROMPT_VERSION
     assert stored.metadata.models == {"chat": "fake-scripted"}
     assert stored.metadata.caps == {"max_llm_calls_per_turn": 3}
 

@@ -69,7 +69,9 @@ class SessionRunner:
 
     async def _handle(self, channel: Channel, record: ConversationRecord, text: str) -> None:
         customer_turn = await self._append(record, Speaker.CUSTOMER, text)
-        outcome = await self._agent.respond(record.draft, text)
+        outcome = await self._agent.respond(
+            record.draft, text, history=record.turns[:-1], field_events=record.field_events
+        )
         _apply_outcome(record, outcome, turn_index=len(record.turns) - 1)
         record.errors.extend(
             ErrorEntry(at=self._clock.now(), stage=ErrorStage.LLM, kind=p.kind, message=p.message)

@@ -2,12 +2,17 @@
 
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="INTAKE_", env_file=".env", extra="ignore")
 
-    use_fakes: bool = True  # the real local LLM adapter arrives in TASK-003
+    use_fakes: bool = True  # false = the real local LLM served by Ollama
     data_dir: Path = Path("data/conversations")
     max_llm_calls_per_turn: int = 3
+    ollama_host: str = "http://localhost:11434"
+    llm_model: str = "qwen3:8b"
+    llm_timeout_s: float = Field(default=60.0, gt=0)  # per model request
+    llm_keep_alive: str | None = None  # how long Ollama keeps the model loaded, e.g. "30m"

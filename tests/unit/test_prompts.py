@@ -1,8 +1,9 @@
 """The system prompt carries the instructions the agent relies on (pinned, not worded)."""
 
-from intake_agent.agent.prompts import SYSTEM_PROMPT
+from intake_agent.agent.prompts import PROMPT_VERSION, SYSTEM_PROMPT
 from intake_agent.agent.tools import UPDATE_TICKET
-from intake_agent.domain.fields import Category, FieldName, Urgency
+from intake_agent.domain.fields import FIELD_SPECS, Category, FieldName, Urgency
+from intake_agent.llm.ollama_adapter import to_ollama_tool
 
 
 def test_system_prompt_names_every_ticket_field_and_says_which_are_optional():
@@ -27,3 +28,34 @@ def test_update_ticket_tool_accepts_every_field_and_invites_several_at_once():
     assert isinstance(properties, dict)
     assert set(properties) == set(FieldName)
     assert "several" in UPDATE_TICKET.description
+
+
+def test_update_ticket_fields_reach_ollama_as_described_strings():
+    """Ollama's tool model keeps only type/description/enum per property, so the schema must use
+    them directly; each description comes from the field spec (one source for field rules)."""
+    sent = to_ollama_tool(UPDATE_TICKET).model_dump(exclude_none=True)
+    properties = sent["function"]["parameters"]["properties"]
+
+    for spec in FIELD_SPECS:
+        assert properties[spec.name]["type"] == "string"
+        assert spec.hint in properties[spec.name]["description"]
+    assert "optional" in properties["contact_email"]["description"].lower()
+
+
+def test_system_prompt_explains_the_state_brief_and_forbids_claiming_unsaved_values():
+    assert "<ticket_state>" in SYSTEM_PROMPT and "never repeat or quote it" in SYSTEM_PROMPT
+    assert "only the tool result" in SYSTEM_PROMPT
+    assert (
+        PROMPT_VERSION == "intake-v3"
+    )  # bumped: history + state brief changed what the model sees
+
+
+def test_system_prompt_lets_the_model_infer_category_and_urgency_but_not_announce_the_ticket():
+    """PRD user story 9: category and urgency are inferred and confirmed at the read-back."""
+    assert "infer the category and urgency" in SYSTEM_PROMPT
+    assert "never say the ticket is created" in SYSTEM_PROMPT
+
+
+def test_prompt_and_tool_say_to_pass_only_what_the_customer_actually_said():
+    assert "leave out every field the customer has not given" in SYSTEM_PROMPT
+    assert "Only include fields the customer actually gave" in UPDATE_TICKET.description

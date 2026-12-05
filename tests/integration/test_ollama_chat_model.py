@@ -1,0 +1,77 @@
+"""Real local LLM (ADR-B): the Ollama adapter against a running Ollama server.
+
+Skips with a labelled reason when Ollama isn't reachable or the model isn't pulled. Asserts on
+decisions (tool calls, accepted values, startup behaviour), never on reply wording.
+"""
+
+import os
+import subprocess
+import sys
+
+import httpx
+import pytest
+from ollama import AsyncClient
+
+from intake_agent.agent import IntakeAgent
+from intake_agent.config import Settings
+from intake_agent.domain.ticket import TicketDraft
+from intake_agent.llm.ollama_adapter import OllamaChatModel
+
+pytestmark = pytest.mark.integration
+
+SETTINGS = Settings()
+
+
+def _skip_reason() -> str | None:
+    host, model = SETTINGS.ollama_host, SETTINGS.llm_model
+    try:
+        listing = httpx.get(f"{host}/api/tags", timeout=5).json()
+    except httpx.HTTPError as exc:
+        return f"local model runtime unavailable — Ollama not reachable at {host} ({exc})"
+    pulled = {m["model"] for m in listing.get("models", [])}
+    if model not in pulled:
+        return f"local model runtime unavailable — {model} not pulled (ollama pull {model})"
+    return None
+
+
+@pytest.fixture(scope="module")
+def ollama_ready():
+    """Probed when a test runs, not at import: collecting tests never touches the network."""
+    reason = _skip_reason()
+    if reason is not None:
+        pytest.skip(reason)
+
+
+@pytest.mark.usefixtures("ollama_ready")
+async def test_order_number_round_trips_through_a_real_tool_call():
+    async with AsyncClient(host=SETTINGS.ollama_host, timeout=SETTINGS.llm_timeout_s) as client:
+        model = OllamaChatModel(client, SETTINGS.llm_model)
+        await model.check_ready()
+        outcome = await IntakeAgent(model).respond(TicketDraft(), "Hi, my order is NG-123456.")
+
+    assert outcome.draft.order_number == "NG-123456"  # proposed via update_ticket, then validated
+    assert outcome.reply.strip()
+    assert outcome.problems == []
+
+
+@pytest.mark.usefixtures("ollama_ready")
+def test_model_not_pulled_stops_the_app_with_the_pull_command(tmp_path):
+    result = subprocess.run(
+        [sys.executable, "-m", "intake_agent"],
+        input="",
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "INTAKE_USE_FAKES": "false",
+            "INTAKE_OLLAMA_HOST": SETTINGS.ollama_host,
+            "INTAKE_LLM_MODEL": "no-such-model:0b",
+            "INTAKE_DATA_DIR": str(tmp_path / "out"),
+        },
+        timeout=60,
+    )
+
+    assert result.returncode == 2
+    assert "ollama pull no-such-model:0b" in result.stderr
+    assert "Traceback" not in result.stderr

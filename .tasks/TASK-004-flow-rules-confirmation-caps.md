@@ -13,6 +13,7 @@ Closing rules from PRD § Implementation Contract 4–6 and § Conversation flow
 
 ## Acceptance criteria
 - [ ] A correction after read-back ("actually it's NG-654321") replaces the value; the old value stays in field history
+- [ ] Read-back uses customer-friendly wording ("a damaged item", "high urgency"), never raw enum values like `damaged_item`, and explicitly confirms inferred category/urgency; the agent never claims the ticket is created before `submit_ticket` succeeds
 - [ ] `submit_ticket` before all required fields are valid or before confirmation is refused with a reason
 - [ ] Confirmed conversations close `complete` with a `ticket_id` that the agent reads back (short and speakable, e.g. `TKT-7K4Q2M`; TASK-001 currently uses a 32-hex id from the IdGenerator)
 - [ ] Hitting the re-ask or turn cap closes `incomplete` with `missing_fields` and a polite explanation; saying bye closes `abandoned`

@@ -115,6 +115,11 @@ class IntakeState(BaseModel):
     heard: tuple[str, ...] = ()  # every customer message so far: proposed values must be in it
     turn_results: tuple[FieldResult, ...] = ()  # field results of the current turn
     read_back: TicketDraft | None = None  # the draft the customer was last asked to confirm
+    # The read-back was the last thing the customer heard (set when it is given, cleared when
+    # the customer answers). Only the turn that answers it may confirm: a yes after any other
+    # agent reply (say, the model claiming a change it never saved) confirms nothing.
+    awaiting_confirmation: bool = False
+    answers_read_back: bool = False  # the current customer turn is the answer to the read-back
     close_reason: CloseReason | None = None
     asked: FieldName | None = None  # the field being asked for when the turn began
     reasks: dict[FieldName, int] = {}  # unproductive turns per field
@@ -141,12 +146,14 @@ class IntakeState(BaseModel):
 
     @property
     def needs_read_back(self) -> bool:
-        """All required fields are valid but the customer hasn't heard this exact ticket yet."""
-        return self.phase is Phase.CONFIRMING and self.read_back != self.draft
+        """All required fields are valid but the customer's next message would not be an answer
+        to a read-back of this exact ticket: it changed, or something else was said since."""
+        fresh = self.awaiting_confirmation or self.answers_read_back
+        return self.phase is Phase.CONFIRMING and not (fresh and self.read_back == self.draft)
 
     def read_back_given(self) -> "IntakeState":
         """The customer was just read this draft; a later clear yes confirms exactly it."""
-        return self.model_copy(update={"read_back": self.draft})
+        return self.model_copy(update={"read_back": self.draft, "awaiting_confirmation": True})
 
     def begin_turn(self, utterance: str) -> "IntakeState":
         """A customer message arrived; the turn's tool calls are judged against it."""
@@ -157,6 +164,8 @@ class IntakeState(BaseModel):
                 "heard": (*self.heard, utterance),
                 "turn_results": (),
                 "asked": asked,
+                "answers_read_back": self.awaiting_confirmation,
+                "awaiting_confirmation": False,
                 "customer_turns": self.customer_turns + 1,
             }
         )
@@ -197,6 +206,12 @@ class IntakeState(BaseModel):
                 Refusal.CHANGED_SINCE_READ_BACK,
                 "the ticket changed after the read-back: read it back again first",
             )
+        if not self.answers_read_back:
+            raise SubmitRefusedError(
+                Refusal.NOT_READ_BACK,
+                "the customer's last message does not answer the read-back: it must be read back "
+                "again first",
+            )
         if not is_clear_yes(self.utterance):
             raise SubmitRefusedError(
                 Refusal.NO_CLEAR_YES,
@@ -221,8 +236,12 @@ class IntakeState(BaseModel):
         else:
             state = self._count_reask()
         call_cap_turns = self.call_cap_turns + 1 if call_cap_hit else 0
-        state = state.model_copy(
-            update={"call_cap_turns": call_cap_turns, "model_failures": model_failures}
+        state = state.model_copy(  # the read-back has been answered, whatever the answer was
+            update={
+                "call_cap_turns": call_cap_turns,
+                "model_failures": model_failures,
+                "answers_read_back": False,
+            }
         )
         if state.asked is not None and state.attempts_left(state.asked) == 0:
             return state._close(CloseReason.REASK_CAP)

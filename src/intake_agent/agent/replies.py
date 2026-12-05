@@ -52,7 +52,16 @@ def closing_line(
             f"Thank you, your ticket is submitted. Your ticket number is {ticket_id}, "
             f"that's {_spell(ticket_id)}. Our support team will follow up. Goodbye!"
         )
+    if reason is CloseReason.MODEL_FAILURE:
+        return MODEL_FAILURE_GOODBYE
     return f"{_WHY_WE_STOP[reason]} {_what_is_saved(missing)} Goodbye!"
+
+
+MODEL_FAILURE_GOODBYE = (
+    "I'm sorry, I'm having technical problems and can't continue right now, so I'll stop here. "
+    "What you've told me so far is saved, but no ticket was submitted. Please try again a "
+    "little later. Goodbye!"
+)
 
 
 _WHY_WE_STOP: dict[CloseReason, str] = {

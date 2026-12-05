@@ -1,10 +1,13 @@
 """The real entry point (`make chat` runs `python -m intake_agent`), offline with Fakes."""
 
+import http.server
 import json
 import os
 import signal
+import socket
 import subprocess
 import sys
+import threading
 
 
 def run_chat(tmp_path, stdin, **env):
@@ -44,6 +47,53 @@ def test_chat_with_fakes_collects_every_required_field_and_saves_the_record(tmp_
     assert record["metadata"]["models"] == {"chat": "fake-scripted", "summary": "fake-scripted"}
 
 
+OFFLINE_TICKET = "ng 123456\nThe tent pole snapped on first use\nbroken\nasap\nyes\n"
+
+
+def test_unwritable_data_dir_saves_to_the_fallback_dir_and_says_where(tmp_path):
+    not_a_dir = tmp_path / "data-is-a-file"
+    not_a_dir.write_text("")
+    fallback = tmp_path / "fallback"
+
+    result = run_chat(
+        tmp_path,
+        OFFLINE_TICKET,
+        INTAKE_USE_FAKES="true",
+        INTAKE_DATA_DIR=str(not_a_dir),
+        INTAKE_FALLBACK_DATA_DIR=str(fallback),
+    )
+
+    assert result.returncode == 0, result.stderr
+    [path] = fallback.glob("*/*.json")
+    record = json.loads(path.read_text())
+    assert record["status"] == "complete"
+    assert [e["kind"] for e in record["errors"]] == ["write_failed", "saved_to_fallback"]
+    assert str(path) in result.stdout  # the customer is told where it went
+    assert "Traceback" not in result.stderr
+
+
+def test_with_no_writable_store_the_record_is_printed_to_stderr_so_it_is_not_lost(tmp_path):
+    not_a_dir = tmp_path / "data-is-a-file"
+    not_a_dir.write_text("")
+
+    result = run_chat(
+        tmp_path,
+        OFFLINE_TICKET,
+        INTAKE_USE_FAKES="true",
+        INTAKE_DATA_DIR=str(not_a_dir),
+        INTAKE_FALLBACK_DATA_DIR=str(not_a_dir),
+    )
+
+    assert result.returncode == 1
+    assert "couldn't save" in result.stdout
+    label, dump = result.stderr.split("so it is not lost:\n")
+    assert "Could not save the conversation record" in label
+    assert "WARNING" in label and "write_failed" in label  # the failures were logged
+    record = json.loads(dump)
+    assert record["status"] == "complete" and record["ticket"]["order_number"] == "NG-123456"
+    assert "Traceback" not in result.stderr
+
+
 # A closed loopback port: the connection is refused at once, nothing leaves the machine.
 UNREACHABLE_OLLAMA = "http://127.0.0.1:9"
 
@@ -57,6 +107,54 @@ def test_real_model_with_ollama_not_running_exits_with_the_command_to_start_it(t
     assert UNREACHABLE_OLLAMA in result.stderr
     assert "Traceback" not in result.stderr
     assert not (tmp_path / "out").exists()
+
+
+def test_real_model_with_ollama_not_answering_exits_with_a_labelled_fix(tmp_path):
+    with socket.socket() as silent:  # accepts the connection (backlog) but never answers
+        silent.bind(("127.0.0.1", 0))
+        silent.listen(1)
+        host = f"http://127.0.0.1:{silent.getsockname()[1]}"
+        result = run_chat(
+            tmp_path,
+            "",
+            INTAKE_USE_FAKES="false",
+            INTAKE_OLLAMA_HOST=host,
+            INTAKE_LLM_TIMEOUT_S="0.3",
+        )
+
+    assert result.returncode == 2
+    assert "Cannot start" in result.stderr
+    assert "did not answer within 0.3 s" in result.stderr
+    assert "ollama serve" in result.stderr and "INTAKE_LLM_TIMEOUT_S" in result.stderr
+    assert host in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+class _FailingOllama(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(500)
+        self.end_headers()
+        self.wfile.write(b'{"error": "out of memory"}')
+
+    def log_message(self, format, *args):  # keep the test output clean
+        pass
+
+
+def test_real_model_with_ollama_answering_errors_exits_with_a_labelled_fix(tmp_path):
+    server = http.server.HTTPServer(("127.0.0.1", 0), _FailingOllama)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    host = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        result = run_chat(tmp_path, "", INTAKE_USE_FAKES="false", INTAKE_OLLAMA_HOST=host)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert result.returncode == 2
+    assert "Cannot start" in result.stderr and "out of memory" in result.stderr
+    assert "Fix: restart it with `ollama serve`" in result.stderr
+    assert host in result.stderr
+    assert "Traceback" not in result.stderr
 
 
 def test_invalid_setting_value_gives_a_labelled_startup_message(tmp_path):
@@ -96,3 +194,31 @@ def test_summary_timeout_must_be_positive(tmp_path):
     assert result.returncode == 2
     assert "INTAKE_SUMMARY_TIMEOUT_S" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_output_piped_into_a_reader_that_quits_ends_quietly_and_saves_the_record(tmp_path):
+    chat = subprocess.Popen(
+        [sys.executable, "-m", "intake_agent"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        cwd=tmp_path,
+        env={**os.environ, "INTAKE_DATA_DIR": str(tmp_path / "out"), "INTAKE_USE_FAKES": "true"},
+    )
+    assert chat.stdin is not None and chat.stdout is not None and chat.stderr is not None
+    assert chat.stdout.readline().startswith("agent> ")
+    chat.stdout.close()  # like `| head -1`: the reader is gone
+
+    chat.stdin.write(OFFLINE_TICKET)
+    chat.stdin.close()
+    stderr = chat.stderr.read()
+    chat.stderr.close()
+    chat.wait(timeout=10)
+
+    assert "Traceback" not in stderr and "BrokenPipeError" not in stderr
+    [path] = (tmp_path / "out").glob("*/*.json")
+    record = json.loads(path.read_text())
+    assert (record["status"], record["close_reason"]) == ("abandoned", "input_ended")
+    assert record["errors"][0]["kind"] == "output_closed"
+    assert record["summary"] is not None

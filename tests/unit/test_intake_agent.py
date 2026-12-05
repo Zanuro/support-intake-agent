@@ -207,20 +207,23 @@ async def test_unreadable_tool_call_goes_back_to_the_model_as_a_tool_error_and_i
         BadModelResponseError("unreadable answer"),
     ],
 )
-async def test_model_failure_gives_the_customer_an_apology_and_records_the_kind(failure):
-    model = FakeChatModel([failure])
+async def test_model_failing_again_on_the_retry_gives_an_apology_and_records_both(failure):
+    model = FakeChatModel([failure, failure])
 
     outcome = await IntakeAgent(model).respond(said(TicketDraft(), "my order is NG-123456"))
 
     assert outcome.draft == TicketDraft()
     assert "sorry" in outcome.reply.lower() and "again" in outcome.reply.lower()
-    [problem] = outcome.problems
-    assert (problem.kind, problem.message) == (failure.kind, str(failure))
+    assert outcome.model_failed
+    assert [(p.kind, p.message) for p in outcome.problems] == [
+        (failure.kind, f"{failure} (retried)"),
+        (failure.kind, str(failure)),
+    ]
 
 
 async def test_model_failure_after_an_accepted_value_keeps_it_and_asks_for_the_next_field():
     model = FakeChatModel(
-        [update_ticket(order_number="NG-123456"), ChatModelTimeoutError("no answer in 60 s")]
+        [update_ticket(order_number="NG-123456"), *[ChatModelTimeoutError("no answer in 60 s")] * 2]
     )
 
     outcome = await IntakeAgent(model).respond(said(TicketDraft(), "my order is NG-123456"))
@@ -228,7 +231,27 @@ async def test_model_failure_after_an_accepted_value_keeps_it_and_asks_for_the_n
     assert outcome.draft.order_number == "NG-123456"
     assert "what went wrong" in outcome.reply.lower()
     assert "say it again" not in outcome.reply.lower()
-    assert [p.kind for p in outcome.problems] == ["timeout"]
+    assert outcome.model_failed
+    assert [p.kind for p in outcome.problems] == ["timeout", "timeout"]
+
+
+async def test_a_failed_model_call_is_retried_once_before_the_customer_hears_an_apology():
+    model = FakeChatModel(
+        [
+            ChatModelUnavailableError("Ollama is not reachable"),
+            update_ticket(order_number="NG-123456"),
+            ModelResponse(text="Thanks! What went wrong?"),
+        ]
+    )
+
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "my order is NG-123456"))
+
+    assert outcome.draft.order_number == "NG-123456"
+    assert outcome.reply == "Thanks! What went wrong?"
+    assert not outcome.model_failed
+    assert [(p.kind, p.message) for p in outcome.problems] == [
+        ("unavailable", "Ollama is not reachable (retried)")
+    ]
 
 
 def turn(index, role, text):

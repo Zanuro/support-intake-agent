@@ -1,19 +1,20 @@
 """Session runner: the channel-agnostic conversation loop. Saves the record after every turn."""
 
 import asyncio
+import logging
 from datetime import datetime
 
 from intake_agent import __version__
 from intake_agent.agent import PROMPT_VERSION, IntakeAgent, Summariser, TurnOutcome
 from intake_agent.agent.problems import ProblemKind
 from intake_agent.agent.replies import closing_line, read_back
-from intake_agent.channels import Channel, EndOfInput
+from intake_agent.agent.summariser import interrupted_summary
+from intake_agent.channels import Channel, ChannelClosedError, EndOfInput
 from intake_agent.clock import Clock, IdGenerator
 from intake_agent.domain.intake_state import Caps, CloseReason, EndReason, IntakeState
 from intake_agent.domain.record import (
     ChannelKind,
     ConversationRecord,
-    ErrorEntry,
     ErrorStage,
     FieldEvent,
     Metadata,
@@ -22,7 +23,9 @@ from intake_agent.domain.record import (
 )
 from intake_agent.domain.ticket import TicketDraft, missing, to_ticket
 from intake_agent.domain.utterances import is_farewell
-from intake_agent.storage import ConversationRepository, StorageError
+from intake_agent.error_log import record_error
+from intake_agent.llm import ChatModelErrorKind
+from intake_agent.storage import ConversationRepository, RecordKeeper
 
 GREETING = (
     "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how "
@@ -32,7 +35,11 @@ SAVE_FAILED = (
     "Sorry, I couldn't save our conversation because of a technical problem. "
     "Please contact Nimbus Gear support directly so nothing gets lost."
 )
-STORAGE_WRITE_FAILED = "write_failed"
+OUTPUT_CLOSED = "output_closed"
+SAVED_TO_FALLBACK = (
+    "Note: I couldn't save our conversation in the usual place, so it is saved here instead: "
+    "{location}"
+)
 
 
 class SessionRunner:
@@ -45,6 +52,7 @@ class SessionRunner:
         ticket_ids: IdGenerator,
         summariser: Summariser,
         caps: Caps | None = None,
+        fallback_repository: ConversationRepository | None = None,
     ) -> None:
         self._agent = agent
         self._summariser = summariser
@@ -53,11 +61,20 @@ class SessionRunner:
         self._ids = ids
         self._ticket_ids = ticket_ids
         self._caps = caps if caps is not None else Caps()
+        self._fallback_repository = fallback_repository
+        self._keeper = RecordKeeper(repository, fallback_repository, clock)
+
+    @property
+    def saved_to(self) -> str | None:
+        """Where the last conversation's record was finally saved; None if it couldn't be."""
+        return self._keeper.saved_to
 
     async def run(self, channel: Channel) -> ConversationRecord:
         """Hold one conversation; the record is saved after every turn and once more at the end."""
         record = self._new_record(channel.kind)
         state = IntakeState(caps=self._caps)
+        self._keeper = RecordKeeper(self._repository, self._fallback_repository, self._clock)
+        output_open = True
         try:
             await self._agent_says(channel, record, GREETING)
             while not state.closed:
@@ -69,12 +86,49 @@ class SessionRunner:
         except asyncio.CancelledError:  # Ctrl-C: asyncio.run cancels the session task
             await self._close(channel, record, state.input_ended())
             raise
+        except ChannelClosedError as exc:  # nobody can read the replies any more
+            output_open = False
+            self._output_closed(record, state, exc)
         finally:
             record.ended_at = self._clock.now()
-            await self._summarise(record)
-            if not await self._save(record):
-                await channel.send(SAVE_FAILED)
+            interrupted = await self._summarise(record)
+            await self._keeper.save(record)
+            if output_open:
+                await self._say_where_saved(channel, record)
+            if interrupted:  # saved first, then let Ctrl-C end the program
+                raise asyncio.CancelledError
         return record
+
+    def _output_closed(
+        self, record: ConversationRecord, state: IntakeState, error: ChannelClosedError
+    ) -> None:
+        """The customer can't be reached: close `abandoned` unless a close was already decided."""
+        self._error(record, ErrorStage.CHANNEL, OUTPUT_CLOSED, str(error))
+        if record.close_reason is None:
+            ended = state.input_ended()
+            record.status, record.close_reason = ended.status, ended.close_reason
+
+    async def _say_where_saved(self, channel: Channel, record: ConversationRecord) -> None:
+        """Tell the customer when the record isn't in the usual place, or wasn't saved at all."""
+        saved_to = self._keeper.saved_to
+        if saved_to is not None and not self._keeper.on_fallback:
+            return
+        note = SAVE_FAILED if saved_to is None else SAVED_TO_FALLBACK.format(location=saved_to)
+        try:
+            await channel.send(note)
+        except ChannelClosedError as exc:
+            self._error(record, ErrorStage.CHANNEL, OUTPUT_CLOSED, str(exc))
+            await self._keeper.save(record)
+
+    def _error(
+        self,
+        record: ConversationRecord,
+        stage: ErrorStage,
+        kind: str,
+        message: str,
+        level: int = logging.WARNING,
+    ) -> None:
+        record_error(record, self._clock.now(), stage, kind, message, level=level)
 
     async def _handle(
         self, channel: Channel, record: ConversationRecord, state: IntakeState, text: str
@@ -87,12 +141,12 @@ class SessionRunner:
             state, history=record.turns[:-1], field_events=record.field_events
         )
         _apply_outcome(record, outcome, turn_index=customer_turn.index)
-        record.errors.extend(
-            ErrorEntry(at=self._clock.now(), stage=ErrorStage.LLM, kind=p.kind, message=p.message)
-            for p in outcome.problems
-        )
+        for problem in outcome.problems:
+            failure = isinstance(problem.kind, ChatModelErrorKind)  # the model is down or slow
+            level = logging.WARNING if failure else logging.INFO
+            self._error(record, ErrorStage.LLM, problem.kind, problem.message, level)
         call_cap_hit = any(p.kind is ProblemKind.LLM_CALL_CAP_EXCEEDED for p in outcome.problems)
-        state = outcome.state.end_turn(call_cap_hit=call_cap_hit)
+        state = outcome.state.end_turn(call_cap_hit=call_cap_hit, model_failed=outcome.model_failed)
         if state.closed:
             return await self._close(channel, record, state, reply_to=customer_turn)
         reply = outcome.reply
@@ -130,8 +184,8 @@ class SessionRunner:
         text: str,
         reply_to: Turn | None = None,
     ) -> None:
+        await channel.send(text)  # first: a reply that never reached the customer isn't stored
         await self._append(record, Speaker.AGENT, text, reply_to)
-        await channel.send(text)
 
     async def _append(
         self, record: ConversationRecord, role: Speaker, text: str, reply_to: Turn | None = None
@@ -141,39 +195,23 @@ class SessionRunner:
         latency_ms = None if reply_to is None else _milliseconds_between(reply_to.at, at)
         turn = Turn(index=len(record.turns), role=role, text=text, at=at, latency_ms=latency_ms)
         record.turns.append(turn)
-        await self._save(record)
+        await self._keeper.save(record)
         return turn
 
-    async def _summarise(self, record: ConversationRecord) -> None:
-        """Every close gets a summary: the model's, or the fallback built from the record."""
-        outcome = await self._summariser.summarise(record)
+    async def _summarise(self, record: ConversationRecord) -> bool:
+        """Every close gets a summary: the model's, or the fallback built from the record.
+        Returns True when Ctrl-C interrupted the summary call (the caller re-raises it)."""
+        interrupted = False
+        try:
+            outcome = await self._summariser.summarise(record)
+        except asyncio.CancelledError:
+            outcome, interrupted = interrupted_summary(record), True
         record.summary = outcome.summary
         if outcome.problem is not None:
             problem = outcome.problem
             record.summary_error = f"{problem.kind}: {problem.message}"
-            record.errors.append(
-                ErrorEntry(
-                    at=self._clock.now(),
-                    stage=ErrorStage.LLM,
-                    kind=problem.kind,
-                    message=problem.message,
-                )
-            )
-
-    async def _save(self, record: ConversationRecord) -> bool:
-        """Save the record; a failure is recorded in `errors[]` and never stops the conversation."""
-        try:
-            await self._repository.save(record)
-        except StorageError as exc:
-            error = ErrorEntry(
-                at=self._clock.now(),
-                stage=ErrorStage.STORAGE,
-                kind=STORAGE_WRITE_FAILED,
-                message=str(exc),
-            )
-            record.errors.append(error)
-            return False
-        return True
+            self._error(record, ErrorStage.LLM, problem.kind, problem.message)
+        return interrupted
 
     def _new_record(self, channel: ChannelKind) -> ConversationRecord:
         return ConversationRecord(

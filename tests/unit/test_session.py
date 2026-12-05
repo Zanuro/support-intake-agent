@@ -6,7 +6,7 @@ import pytest
 
 from intake_agent.agent import IntakeAgent
 from intake_agent.agent.summariser import Summariser
-from intake_agent.channels import EndOfInput, ScriptedChannel, Utterance
+from intake_agent.channels import ChannelClosedError, EndOfInput, ScriptedChannel, Utterance
 from intake_agent.clock import FakeClock, SequentialIds
 from intake_agent.domain.intake_state import Caps
 from intake_agent.llm import (
@@ -45,7 +45,7 @@ def summariser_with(*answers, timeout_s=5.0):
     return Summariser(FakeChatModel(summaries=scripted), timeout_s=timeout_s)
 
 
-def make_runner(model, repository, summariser=None):
+def make_runner(model, repository, summariser=None, fallback=None):
     return SessionRunner(
         agent=IntakeAgent(model),
         repository=repository,
@@ -53,6 +53,7 @@ def make_runner(model, repository, summariser=None):
         ids=SequentialIds(),
         ticket_ids=SequentialIds(prefix="TKT"),
         summariser=summariser or summariser_with(GENERIC_SUMMARY),
+        fallback_repository=fallback,
     )
 
 
@@ -169,6 +170,44 @@ async def test_storage_failure_is_recorded_and_the_customer_is_told_at_the_end()
     assert "couldn't save" in channel.sent[-1]
 
 
+async def test_storage_failure_switches_to_the_fallback_store_and_tells_the_customer_where():
+    broken = InMemoryConversationRepository(fail_with=StorageError("read-only file system"))
+    fallback = InMemoryConversationRepository()
+    channel = ScriptedChannel(["NG-123456", *REST_OF_TICKET])
+
+    runner = make_runner(FakeChatModel(), broken, fallback=fallback)
+    record = await runner.run(channel)
+
+    stored = fallback.get(record.conversation_id)
+    assert stored.status == "complete" and stored.summary is not None  # the final save
+    assert [(e.stage, e.kind) for e in stored.errors] == [
+        ("storage", "write_failed"),
+        ("storage", "saved_to_fallback"),
+    ]
+    assert "read-only file system" in stored.errors[0].message
+    assert "memory:id-1" in stored.errors[1].message
+    assert runner.saved_to == "memory:id-1"
+    assert "couldn't save" in channel.sent[-1] and "memory:id-1" in channel.sent[-1]
+
+
+async def test_when_the_fallback_store_fails_too_each_failure_is_recorded_once_and_said():
+    broken = InMemoryConversationRepository(fail_with=StorageError("read-only file system"))
+    also_broken = InMemoryConversationRepository(fail_with=StorageError("no space left"))
+    channel = ScriptedChannel(["NG-123456", *REST_OF_TICKET])
+
+    runner = make_runner(FakeChatModel(), broken, fallback=also_broken)
+    record = await runner.run(channel)
+
+    assert record.status == "complete"  # the in-memory record is intact and returned
+    assert [(e.stage, e.kind) for e in record.errors] == [
+        ("storage", "write_failed"),
+        ("storage", "fallback_write_failed"),
+    ]
+    assert "no space left" in record.errors[1].message
+    assert runner.saved_to is None
+    assert "couldn't save" in channel.sent[-1] and "contact" in channel.sent[-1]
+
+
 async def test_one_message_with_several_fields_fills_them_all_in_one_turn():
     repository = InMemoryConversationRepository()
     said = "Order ng 123456 arrived broken, the tent pole snapped on first use. I need it asap!"
@@ -240,7 +279,7 @@ async def test_second_turn_sends_the_model_the_earlier_turns_and_a_brief_of_the_
 
 async def test_model_timeout_mid_conversation_is_recorded_and_the_conversation_goes_on():
     repository = InMemoryConversationRepository()
-    model = FakeChatModel([ChatModelTimeoutError("no answer from Ollama in time")])
+    model = FakeChatModel([ChatModelTimeoutError("no answer from Ollama in time")] * 2)
     channel = ScriptedChannel(["NG-123456", "NG-123456", *REST_OF_TICKET])
 
     record = await make_runner(model, repository).run(channel)
@@ -248,7 +287,8 @@ async def test_model_timeout_mid_conversation_is_recorded_and_the_conversation_g
     stored = repository.get(record.conversation_id)
     assert "sorry" in stored.turns[2].text.lower()
     assert [(e.stage, e.kind, e.message) for e in stored.errors] == [
-        ("llm", "timeout", "no answer from Ollama in time")
+        ("llm", "timeout", "no answer from Ollama in time (retried)"),
+        ("llm", "timeout", "no answer from Ollama in time"),
     ]
     assert stored.status == "complete"
     assert stored.ticket is not None and stored.ticket.order_number == "NG-123456"
@@ -450,3 +490,106 @@ async def test_ctrl_c_close_attempts_the_summary_under_the_short_timeout_then_sa
     assert stored.status == "abandoned"
     assert stored.summary is not None and stored.summary.generated_by == "fallback"
     assert [e.kind for e in stored.errors] == ["summary_timeout"]
+
+
+async def test_model_down_for_three_turns_in_a_row_closes_failed_with_a_goodbye_and_is_saved():
+    repository = InMemoryConversationRepository()
+    outage = ChatModelUnavailableError("Ollama is not reachable")
+    model = FakeChatModel([outage] * 6)  # every call and every retry fails
+    summariser = summariser_with(outage)
+    channel = ScriptedChannel(["NG-123456", "NG-123456 again", "hello?", "never asked"])
+
+    record = await make_runner(model, repository, summariser).run(channel)
+
+    stored = repository.get(record.conversation_id)
+    assert (stored.status, stored.close_reason) == ("failed", "model_failure")
+    assert all("sorry" in line.lower() for line in channel.sent[1:3])
+    assert "technical" in channel.sent[-1] and "Goodbye" in channel.sent[-1]
+    assert len(channel.sent) == 4  # greeting, two apologies, the goodbye; no 4th turn read
+    assert [e.kind for e in stored.errors] == [*["unavailable"] * 6, "summary_unavailable"]
+    assert stored.summary is not None and stored.summary.generated_by == "fallback"
+    assert "could not be reached" in stored.summary.summary
+    assert stored.ended_at is not None
+
+
+class StuckChatModel:
+    """A chat model that never answers (a hung model call); `called` is set once it is asked."""
+
+    model_id = "stuck"
+
+    def __init__(self):
+        self.called = asyncio.Event()
+
+    async def complete(self, messages, tools):
+        self.called.set()
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+
+async def test_ctrl_c_during_a_model_call_saves_an_abandoned_record_with_the_customer_turn():
+    repository = InMemoryConversationRepository()
+    model = StuckChatModel()
+    runner = make_runner(model, repository)
+    session = asyncio.create_task(runner.run(WaitingChannel(["NG-123456"])))
+    await asyncio.wait_for(model.called.wait(), timeout=5)
+
+    session.cancel()  # what asyncio.run does on Ctrl-C
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(session, timeout=5)
+
+    stored = repository.get("id-1")
+    assert (stored.status, stored.close_reason) == ("abandoned", "input_ended")
+    assert [t.text for t in stored.turns if t.role == "customer"] == ["NG-123456"]
+    assert stored.summary is not None and stored.ended_at is not None
+
+
+class StuckSummaryModel(SilentSummaryModel):
+    def __init__(self):
+        self.called = asyncio.Event()
+
+    async def complete_json(self, messages, schema):
+        self.called.set()
+        return await super().complete_json(messages, schema)
+
+
+async def test_ctrl_c_during_the_summary_still_saves_the_record_with_the_fallback_summary():
+    repository = InMemoryConversationRepository()
+    summary_model = StuckSummaryModel()
+    summariser = Summariser(summary_model, timeout_s=60)  # Ctrl-C comes before the timeout
+    runner = make_runner(FakeChatModel(), repository, summariser)
+    session = asyncio.create_task(runner.run(ScriptedChannel(["NG-123456", *REST_OF_TICKET])))
+    await asyncio.wait_for(summary_model.called.wait(), timeout=5)
+
+    session.cancel()  # Ctrl-C while the summary model is thinking
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(session, timeout=5)
+
+    stored = repository.get("id-1")
+    assert stored.status == "complete"  # the conversation itself had already closed
+    assert stored.summary is not None and stored.summary.generated_by == "fallback"
+    assert stored.summary_error is not None and "interrupted" in stored.summary_error
+    assert [(e.stage, e.kind) for e in stored.errors] == [("llm", "summary_interrupted")]
+    assert stored.ended_at is not None
+
+
+class OutputClosesAfterGreeting(ScriptedChannel):
+    """The customer's reader went away after the greeting (stdout piped into `head -1`)."""
+
+    async def send(self, text):
+        if self.sent:
+            raise ChannelClosedError("the output is closed (BrokenPipeError)")
+        await super().send(text)
+
+
+async def test_a_closed_output_closes_the_conversation_abandoned_and_saves_it_quietly():
+    repository = InMemoryConversationRepository()
+    channel = OutputClosesAfterGreeting(["NG-123456", "never read"])
+
+    record = await make_runner(FakeChatModel(), repository).run(channel)
+
+    stored = repository.get(record.conversation_id)
+    assert (stored.status, stored.close_reason) == ("abandoned", "input_ended")
+    assert [(e.stage, e.kind) for e in stored.errors] == [("channel", "output_closed")]
+    assert "BrokenPipeError" in stored.errors[0].message
+    assert stored.turns[-1].role == "customer"  # replies it could not deliver are not stored
+    assert stored.summary is not None and stored.ended_at is not None

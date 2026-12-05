@@ -10,6 +10,7 @@ class StorageError(Exception):
 
 
 class ConversationRepository(Protocol):
-    async def save(self, record: ConversationRecord) -> None:
-        """Persist the whole record, replacing any earlier save. Raises StorageError."""
+    async def save(self, record: ConversationRecord) -> str:
+        """Persist the whole record, replacing any earlier save; returns where it is (e.g. the
+        file path). Raises StorageError."""
         ...

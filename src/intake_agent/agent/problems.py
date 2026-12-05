@@ -12,6 +12,7 @@ class ProblemKind(StrEnum):
     LLM_CALL_CAP_EXCEEDED = "llm_call_cap_exceeded"
     EMPTY_REPLY = "empty_reply"
     LEAKED_STATE_BRIEF = "leaked_state_brief"
+    LEAKED_SYSTEM_PROMPT = "leaked_system_prompt"
     MISSING_TOOL_CALL = "missing_tool_call"
     SUBMIT_REFUSED = "submit_refused"
     END_REFUSED = "end_refused"

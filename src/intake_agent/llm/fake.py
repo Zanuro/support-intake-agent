@@ -73,12 +73,14 @@ class FakeChatModel:
         self._summaries = list(summaries)
         self._asking = FIRST_FIELD
         self.requests: list[list[ChatMessage]] = []
+        self.tools_seen: list[list[ToolSpec]] = []  # the tool list sent with each request
         self.json_requests: list[tuple[list[ChatMessage], dict[str, JsonValue]]] = []
 
     async def complete(
         self, messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]
     ) -> ModelResponse:
         self.requests.append(list(messages))
+        self.tools_seen.append(list(tools))
         if self._script:
             scripted = self._script.pop(0)
             if isinstance(scripted, ChatModelError):

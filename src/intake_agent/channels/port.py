@@ -19,10 +19,16 @@ class EndOfInput(BaseModel):
     model_config = ConfigDict(frozen=True)
 
 
+class ChannelClosedError(Exception):
+    """Replies can no longer reach the customer (e.g. stdout piped into a reader that quit)."""
+
+
 class Channel(Protocol):
     @property
     def kind(self) -> ChannelKind: ...
 
     async def receive(self) -> Utterance | EndOfInput: ...
 
-    async def send(self, text: str) -> None: ...
+    async def send(self, text: str) -> None:
+        """Raises ChannelClosedError when the customer can no longer be reached."""
+        ...

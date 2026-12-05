@@ -11,10 +11,11 @@ class InMemoryConversationRepository:
         self._records: dict[str, ConversationRecord] = {}
         self._fail_with = fail_with
 
-    async def save(self, record: ConversationRecord) -> None:
+    async def save(self, record: ConversationRecord) -> str:
         if self._fail_with is not None:
             raise self._fail_with
         self._records[record.conversation_id] = record.model_copy(deep=True)
+        return f"memory:{record.conversation_id}"
 
     def get(self, conversation_id: str) -> ConversationRecord:
         return self._records[conversation_id]

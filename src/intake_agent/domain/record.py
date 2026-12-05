@@ -49,6 +49,7 @@ class ErrorStage(StrEnum):
     TTS = "tts"
     AUDIO = "audio"
     STORAGE = "storage"
+    CHANNEL = "channel"  # e.g. the terminal output closed
 
 
 class ErrorEntry(BaseModel):

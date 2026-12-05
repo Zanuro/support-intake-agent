@@ -30,8 +30,8 @@ Rules for agents and humans: [AGENTS.md](AGENTS.md) (`CLAUDE.md` is a symlink to
 
 ## System architecture overview
 
-_To be written when the first PRD fixes the architecture. Candidate shapes are in
-[docs/SCOPE.md](docs/SCOPE.md#architecture-options)._
+_Proposed in [docs/architecture.md](docs/architecture.md) (diagrams) by
+[PRD 001](.prds/001-intake-agent-foundation.md); final once its decisions are confirmed._
 
 ## Key design decisions
 

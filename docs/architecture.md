@@ -1,5 +1,233 @@
 # Architecture
 
-_Not decided yet._ The first PRD (text intake core) picks the conversation-control and storage
-design from the options in [SCOPE.md § 5](SCOPE.md#5-architecture-options) and records it in
-[adr/](adr/). `/archive` folds the result into this file at PRD close.
+> **Status: proposed** in [PRD 001](../.prds/001-intake-agent-foundation.md). The decisions behind it
+> (ADR-A…F in the PRD) are still `unresolved`. When the PRD ships, `/archive` turns the confirmed ones
+> into ADRs in [adr/](adr/) and this file becomes the description of what was built.
+
+## 1. Idea in one paragraph
+
+A **channel-agnostic session runner** drives a conversation between a customer and an **intake agent**.
+Each turn, the agent asks an LLM to reply. The LLM can propose ticket values only by calling **strict
+tools**. The **ticket domain**, which is pure deterministic code, validates those values and returns
+accepted values, rejections with reasons, and what is still missing. The LLM then replies based on
+that result. Code, not the model, decides when the ticket is complete and when the conversation ends.
+Every turn is saved to a **JSON record**. At the end a **summariser** adds a summary with key points.
+Every external service (LLM, STT, TTS, audio device, storage) sits behind a port with a Fake, so the
+whole conversation runs offline in tests.
+
+## 2. Components
+
+```mermaid
+flowchart TB
+    customer(["Customer"])
+
+    subgraph channels["① Channels — edge"]
+        direction LR
+        text["TextChannel<br/>stdin / stdout"]
+        voice["VoiceChannel<br/>mic → STT · TTS → speaker"]
+        scripted["ScriptedChannel<br/>tests · demos"]
+    end
+
+    session["② Session runner<br/>loop · caps · close · save every turn"]
+
+    subgraph core["③ Core — no I/O"]
+        direction LR
+        agent["Intake agent<br/>bounded LLM tool loop"]
+        tools["Agent tools<br/>update_ticket · submit_ticket · end_conversation"]
+        domain["Ticket domain + intake state<br/>normalise · validate · phase · caps"]
+        summariser["Summariser<br/>+ deterministic fallback"]
+    end
+
+    subgraph ports["④ Ports — real adapter / Fake"]
+        direction LR
+        llm["ChatModel"]
+        speech["SpeechToText · TextToSpeech · AudioIO"]
+        repo["ConversationRepository"]
+    end
+
+    subgraph vendors["⑤ Outside world"]
+        direction LR
+        anthropic[("Anthropic Claude")]
+        eleven[("ElevenLabs · mic / speaker")]
+        files[("data/conversations/*.json")]
+    end
+
+    customer <--> channels
+    channels --> session
+    voice -.uses.-> speech
+    session --> agent
+    session --> summariser
+    session --> repo
+    agent --> tools --> domain
+    agent --> llm
+    summariser --> llm
+    llm --> anthropic
+    speech --> eleven
+    repo --> files
+
+    kb["Reserved (bonus PRDs): Retriever port → search_knowledge_base tool ·<br/>TurnSignals (sentiment, language) · customer lookup (cross-session memory)"]
+    tools -.-> kb
+```
+
+**Dependency rule:** arrows point inward toward pure code or outward through ports only. The ticket
+domain, intake state, prompts and tool handlers import no vendor SDK and do no I/O. Only the
+composition root (factory) reads settings and picks real or Fake adapters.
+
+## 3. One turn (voice; text skips STT/TTS)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C as Customer
+    participant V as VoiceChannel
+    participant S as Session runner
+    participant A as Intake agent
+    participant L as ChatModel (Claude)
+    participant D as Ticket domain
+    participant R as Repository
+
+    C->>V: speaks
+    V->>V: record utterance (AudioIO)
+    V->>V: SpeechToText → text, language, confidence
+    V->>S: Utterance
+    S->>A: respond(state, utterance)
+    A->>L: system + tools + history + state brief
+    L-->>A: tool_use update_ticket{order_number:"n g 1 2 3 4 5 6", category:"damaged_item"}
+    A->>D: apply(draft, proposed)
+    D-->>A: accepted order_number=NG-123456, category · missing: urgency
+    A->>L: tool_result
+    L-->>A: "Got it, NG-123456, a damaged item. How urgent is this for you?"
+    A-->>S: TurnOutcome(reply, state', field_events)
+    S->>R: save(record) — atomic, every turn
+    S->>V: reply
+    V->>V: TextToSpeech → audio → speaker
+    V-->>C: hears reply
+```
+
+Per-turn limits are at most 3 LLM calls and SDK timeouts with built-in retries. On failure, the agent
+uses a fallback reply built from state, with no LLM call.
+
+## 4. Conversation lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Greeting
+    Greeting --> Collecting : agent asks for the problem
+    Collecting --> Collecting : update_ticket (accepted / rejected + reason)
+    Collecting --> Confirming : all required fields valid
+    Confirming --> Collecting : customer corrects a field
+    Confirming --> Complete : customer confirms → submit_ticket → ticket_id
+    Collecting --> Incomplete : re-ask cap / turn cap / cannot provide
+    Collecting --> Abandoned : customer leaves (bye · Ctrl-C · EOF)
+    Confirming --> Abandoned : customer leaves
+    Collecting --> Failed : repeated vendor failure
+    Complete --> Summarised
+    Incomplete --> Summarised
+    Abandoned --> Summarised
+    Failed --> Summarised
+    Summarised --> [*] : final save
+```
+
+Code enforces the closing rules. `submit_ticket` is rejected unless every required field is valid and
+the customer has confirmed. Every terminal state goes through the summary, which falls back to a
+deterministic summary if the LLM fails, and then the final save.
+
+## 5. Stored record (schema v1)
+
+```mermaid
+classDiagram
+    class ConversationRecord {
+        schema_version: "1"
+        conversation_id
+        channel: text | voice
+        status: in_progress | complete | incomplete | abandoned | failed
+        started_at / ended_at
+        language
+        missing_fields[]
+    }
+    class Ticket {
+        ticket_id
+        order_number: NG-######
+        category: enum
+        description: verbatim
+        urgency: low | medium | high | critical
+        customer_name?
+        contact_email?
+    }
+    class Turn {
+        index
+        role: customer | agent
+        text
+        at
+        latency_ms
+        stt?: confidence, language, audio_ms
+        signals?: reserved (B1/B2)
+    }
+    class FieldEvent {
+        turn
+        field
+        proposed
+        accepted: bool
+        reason_code?
+    }
+    class Summary {
+        summary
+        key_points[]
+        customer_goal
+        next_action
+        generated_by: llm | fallback
+    }
+    class ErrorEntry {
+        at
+        stage: llm | stt | tts | audio | storage
+        kind
+        message
+    }
+    class Metadata {
+        app_version
+        prompt_version
+        models
+        stt_tts_vendor
+        caps
+    }
+    ConversationRecord --> "0..1" Ticket : ticket
+    ConversationRecord --> "1" Ticket : draft (partial)
+    ConversationRecord --> "*" Turn
+    ConversationRecord --> "*" FieldEvent
+    ConversationRecord --> "0..1" Summary
+    ConversationRecord --> "*" ErrorEntry
+    ConversationRecord --> "1" Metadata
+```
+
+## 6. Ports and test doubles
+
+| Port | Real adapter (proposed) | Fake (unit lane) |
+|---|---|---|
+| `ChatModel` | Anthropic SDK: strict tools, prompt caching, timeouts | Scripted responses and tool calls; can raise on demand |
+| `SpeechToText` | ElevenLabs Scribe | Returns scripted text / language / confidence; can return empty or raise |
+| `TextToSpeech` | ElevenLabs Flash | Records the text it was asked to speak |
+| `AudioIO` | `sounddevice` mic + speaker | Feeds fixture bytes; swallows playback |
+| `ConversationRepository` | JSON files, atomic replace | In-memory dict |
+| `Clock`, `IdGenerator` | System time, ULID/UUID | Fixed values for reproducible records |
+
+## 7. Base the next PRDs build on
+
+| Bonus | Where it plugs in | What changes |
+|---|---|---|
+| B1 Sentiment / frustration | `Turn.signals` + record rollup; agent state brief | New per-turn classifier (or extra tool output); tone rules in the prompt; `escalate` flag |
+| B2 Multi-language | STT language → session language; prompt "reply in the customer's language" | TTS voice per language; enum values stay English |
+| B3 RAG | `Retriever` port + `search_knowledge_base` tool | `knowledge_base/*.md` chunked by heading; lexical first, embeddings optional |
+| B4 Cross-session memory | `ConversationRepository.find_by(order_number / email)` | Small index file; previous ticket summary injected into the greeting |
+
+## 8. Scaling path (for the README, not built)
+
+- **Concurrency:** the session runner is per-conversation and stateless between turns apart from the
+  record, so it can run as N workers behind a websocket or telephony gateway.
+- **State and storage:** move the record from local JSON to object storage or Postgres (JSONB) behind
+  the same repository port, and add an index for lookups.
+- **Latency:** stream STT partials, LLM tokens and TTS audio, and add barge-in through a realtime
+  framework (LiveKit / Pipecat) behind the channel interface.
+- **Observability:** a trace per turn (STT / LLM / TTS spans, tokens, cache hits); error records are
+  already in the JSON.
+- **Quality:** the integration-lane scenario suite becomes an eval set tracked across prompt and model
+  changes.

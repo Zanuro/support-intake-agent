@@ -12,6 +12,7 @@ from intake_agent.llm.port import (
     ModelNotFoundError,
     ModelResponse,
     Role,
+    StructuredChatModel,
     ToolCall,
     ToolSpec,
 )
@@ -28,6 +29,7 @@ __all__ = [
     "ModelNotFoundError",
     "ModelResponse",
     "Role",
+    "StructuredChatModel",
     "ToolCall",
     "ToolSpec",
 ]

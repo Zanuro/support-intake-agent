@@ -1,6 +1,8 @@
+import json
 from datetime import UTC, datetime, timedelta
 
 from intake_agent.agent import PROMPT_VERSION, IntakeAgent
+from intake_agent.agent.summariser import Summariser
 from intake_agent.channels import ScriptedChannel
 from intake_agent.clock import FakeClock, SequentialIds
 from intake_agent.llm import FakeChatModel
@@ -10,6 +12,14 @@ from intake_agent.storage import InMemoryConversationRepository
 START = datetime(2026, 12, 5, 10, 0, tzinfo=UTC)
 SECOND = timedelta(seconds=1)
 FULL_TICKET = ["NG-123456", "The tent pole snapped on first use", "broken", "asap", "yes"]
+SUMMARY = json.dumps(
+    {
+        "summary": "Tent pole snapped on first use; ticket TKT-1 submitted.",
+        "key_points": ["Order number: NG-123456"],
+        "customer_goal": "Get the tent pole replaced.",
+        "next_action": "Follow up on ticket TKT-1.",
+    }
+)
 
 
 async def run_conversation(utterances):
@@ -20,6 +30,7 @@ async def run_conversation(utterances):
         clock=FakeClock(START, tick=SECOND),
         ids=SequentialIds(prefix="conv"),
         ticket_ids=SequentialIds(prefix="TKT"),
+        summariser=Summariser(FakeChatModel(summaries=[SUMMARY]), timeout_s=5),
     )
     record = await runner.run(ScriptedChannel(utterances))
     return repository.get(record.conversation_id)
@@ -36,7 +47,7 @@ async def test_record_ids_and_timestamps_come_from_the_injected_clock_and_id_gen
     assert [turn.at for turn in stored.turns] == [START + n * SECOND for n in range(1, 12)]
     assert stored.ended_at is not None and stored.ended_at > stored.turns[-1].at
     assert stored.metadata.prompt_version == PROMPT_VERSION
-    assert stored.metadata.models == {"chat": "fake-scripted"}
+    assert stored.metadata.models == {"chat": "fake-scripted", "summary": "fake-scripted"}
     assert stored.metadata.caps == {
         "max_llm_calls_per_turn": 3,
         "max_reasks_per_field": 3,

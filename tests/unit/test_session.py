@@ -1,13 +1,22 @@
 import asyncio
+import json
 from datetime import UTC, datetime
 
 import pytest
 
 from intake_agent.agent import IntakeAgent
+from intake_agent.agent.summariser import Summariser
 from intake_agent.channels import EndOfInput, ScriptedChannel, Utterance
 from intake_agent.clock import FakeClock, SequentialIds
 from intake_agent.domain.intake_state import Caps
-from intake_agent.llm import ChatModelTimeoutError, FakeChatModel, ModelResponse, ToolCall
+from intake_agent.llm import (
+    ChatModelError,
+    ChatModelTimeoutError,
+    ChatModelUnavailableError,
+    FakeChatModel,
+    ModelResponse,
+    ToolCall,
+)
 from intake_agent.session import GREETING, SessionRunner
 from intake_agent.storage import InMemoryConversationRepository, StorageError
 
@@ -21,13 +30,29 @@ def update_ticket(**arguments):
     return ModelResponse(tool_calls=[ToolCall(name="update_ticket", arguments=arguments)])
 
 
-def make_runner(model, repository):
+# A summary that names no order or ticket, so it is grounded in any conversation.
+GENERIC_SUMMARY = {
+    "summary": "The customer contacted support about an order.",
+    "key_points": ["The customer talked to the intake assistant."],
+    "customer_goal": "Get help with an order.",
+    "next_action": "Review the record.",
+}
+
+
+def summariser_with(*answers, timeout_s=5.0):
+    """A summariser whose model gives these answers (JSON text or a raised ChatModelError)."""
+    scripted = [a if isinstance(a, (str, ChatModelError)) else json.dumps(a) for a in answers]
+    return Summariser(FakeChatModel(summaries=scripted), timeout_s=timeout_s)
+
+
+def make_runner(model, repository, summariser=None):
     return SessionRunner(
         agent=IntakeAgent(model),
         repository=repository,
         clock=FakeClock(START),
         ids=SequentialIds(),
         ticket_ids=SequentialIds(prefix="TKT"),
+        summariser=summariser or summariser_with(GENERIC_SUMMARY),
     )
 
 
@@ -84,13 +109,17 @@ async def test_customer_leaving_before_a_valid_order_number_is_stored_abandoned(
 
 
 class WaitingChannel(ScriptedChannel):
-    """Waits at the prompt forever, like a customer who never types (until Ctrl-C)."""
+    """Says `utterances`, then waits at the prompt forever, like a customer who stopped typing
+    (until Ctrl-C)."""
 
-    def __init__(self):
+    def __init__(self, utterances=()):
         super().__init__([])
+        self._before_waiting = list(utterances)
         self.waiting = asyncio.Event()
 
     async def receive(self) -> Utterance | EndOfInput:
+        if self._before_waiting:
+            return Utterance(text=self._before_waiting.pop(0))
         self.waiting.set()
         await asyncio.Event().wait()
         raise AssertionError("unreachable")
@@ -257,6 +286,7 @@ def make_capped_runner(model, repository, caps):
         clock=FakeClock(START),
         ids=SequentialIds(),
         ticket_ids=SequentialIds(prefix="TKT"),
+        summariser=summariser_with(GENERIC_SUMMARY),
         caps=caps,
     )
 
@@ -358,3 +388,65 @@ async def test_a_refused_submit_is_recorded_and_the_customer_is_asked_to_confirm
     ]
     assert "say yes" in channel.sent[-2] and "Ask the customer" not in channel.sent[-2]
     assert stored.status == "complete"
+
+
+@pytest.mark.parametrize(
+    ("utterances", "status"),
+    [
+        (["NG-123456", *REST_OF_TICKET], "complete"),
+        (["I don't know it", "no idea", "I really can't find it"], "incomplete"),
+        (["NG-123456"], "abandoned"),  # then end of input
+    ],
+)
+async def test_every_closed_record_stores_a_summary_with_key_points(utterances, status):
+    stored, _ = await run_with_fake(utterances)
+
+    assert stored.status == status
+    assert stored.summary is not None
+    assert stored.summary.generated_by == "llm"
+    assert stored.summary.key_points == GENERIC_SUMMARY["key_points"]
+    assert stored.summary_error is None
+
+
+async def test_failed_summary_still_saves_the_record_with_a_fallback_summary_and_an_error():
+    repository = InMemoryConversationRepository()
+    summariser = summariser_with(ChatModelUnavailableError("Ollama is not reachable"))
+    channel = ScriptedChannel(["NG-123456", *REST_OF_TICKET])
+
+    record = await make_runner(FakeChatModel(), repository, summariser).run(channel)
+
+    stored = repository.get(record.conversation_id)
+    assert stored.status == "complete"
+    assert stored.summary is not None and stored.summary.generated_by == "fallback"
+    assert stored.ticket is not None and stored.ticket.ticket_id in stored.summary.summary
+    assert stored.summary_error is not None and "Ollama is not reachable" in stored.summary_error
+    [error] = stored.errors
+    assert (error.stage, error.kind) == ("llm", "summary_unavailable")
+
+
+class SilentSummaryModel:
+    """A summary model that never answers."""
+
+    model_id = "silent"
+
+    async def complete_json(self, messages, schema):
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+
+async def test_ctrl_c_close_attempts_the_summary_under_the_short_timeout_then_saves():
+    repository = InMemoryConversationRepository()
+    channel = WaitingChannel(["NG-123456"])
+    summariser = Summariser(SilentSummaryModel(), timeout_s=0.01)
+    runner = make_runner(FakeChatModel(), repository, summariser)
+    session = asyncio.create_task(runner.run(channel))
+    await asyncio.wait_for(channel.waiting.wait(), timeout=5)
+
+    session.cancel()  # what asyncio.run does on Ctrl-C
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(session, timeout=5)
+
+    stored = repository.get("id-1")
+    assert stored.status == "abandoned"
+    assert stored.summary is not None and stored.summary.generated_by == "fallback"
+    assert [e.kind for e in stored.errors] == ["summary_timeout"]

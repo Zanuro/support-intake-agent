@@ -132,6 +132,16 @@ Code enforces the closing rules. `submit_ticket` is rejected unless every requir
 the customer has confirmed. Every terminal state goes through the summary, which falls back to a
 deterministic summary if the LLM fails, and then the final save.
 
+The summary (`agent/summariser.py`) runs once, after the closing line is sent and before the final
+save, also on Ctrl-C / EOF. It is one schema-constrained call to the summary model (Ollama `format` =
+the JSON schema of `{summary, key_points, customer_goal, next_action}`, thinking off) under a short
+timeout (`INTAKE_SUMMARY_TIMEOUT_S`, 15 s). Code validates the answer: valid JSON, the schema (1–6
+non-empty key points, length limits) and grounding (every `NG-######` / `TKT-…` it names must appear
+in the conversation). Any failure (unavailable, timeout, not JSON, schema-invalid, ungrounded, or a
+customer who never spoke) stores a summary built by code from the ticket/draft and `close_reason`
+with `generated_by: fallback`, sets `summary_error` and adds an `errors[]` entry (stage `llm`, kind
+`summary_*`).
+
 The phases and transitions live in `domain/intake_state.py` (pure, unit-tested arrow by arrow). Code
 writes the read-back when the phase becomes `confirming`, and a confirmation counts only for the exact
 ticket that was read back, answered by a clear yes in a later turn. Any change to the ticket, or a
@@ -152,6 +162,7 @@ classDiagram
         started_at / ended_at
         language
         missing_fields[]
+        summary_error?: why the model summary failed
     }
     class Ticket {
         ticket_id

@@ -65,6 +65,19 @@ class ChatModel(Protocol):
     ) -> ModelResponse: ...
 
 
+class StructuredChatModel(Protocol):
+    """A chat completion whose answer is constrained to a JSON schema (e.g. the summary)."""
+
+    @property
+    def model_id(self) -> str: ...
+
+    async def complete_json(
+        self, messages: Sequence[ChatMessage], schema: dict[str, JsonValue]
+    ) -> str:
+        """The model's raw answer: JSON text meant to match `schema` (untrusted, unvalidated)."""
+        ...
+
+
 class ChatModelErrorKind(StrEnum):
     """How a model call failed; stored as the `kind` of an `errors[]` entry (stage `llm`)."""
 

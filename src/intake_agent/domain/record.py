@@ -58,6 +58,21 @@ class ErrorEntry(BaseModel):
     message: str
 
 
+class SummarySource(StrEnum):
+    LLM = "llm"
+    FALLBACK = "fallback"  # built by code from the record when the summary model failed
+
+
+class Summary(BaseModel):
+    """End-of-conversation summary for the support team (PRD user story 28)."""
+
+    summary: str
+    key_points: list[str]
+    customer_goal: str
+    next_action: str
+    generated_by: SummarySource
+
+
 class Metadata(BaseModel):
     app_version: str
     prompt_version: str
@@ -79,5 +94,7 @@ class ConversationRecord(BaseModel):
     missing_fields: list[FieldName] = []
     field_events: list[FieldEvent] = []
     turns: list[Turn] = []
+    summary: Summary | None = None  # written at close (model or fallback); null while open
+    summary_error: str | None = None  # why the model summary failed, when the fallback was used
     errors: list[ErrorEntry] = []
     metadata: Metadata

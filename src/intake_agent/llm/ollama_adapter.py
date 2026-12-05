@@ -1,4 +1,5 @@
-"""Ollama ChatModel adapter (ADR-B): native tool calling against a local Ollama server.
+"""Ollama ChatModel adapter (ADR-B): native tool calling and JSON-schema structured output
+(the summary) against a local Ollama server.
 
 Maps port messages and tools to Ollama's chat request and the reply back to a `ModelResponse`.
 Thinking is switched off: conversation turns are latency-bound.
@@ -56,6 +57,20 @@ class OllamaChatModel:
                 keep_alive=self._keep_alive,
             )
         return to_model_response(response.message)
+
+    async def complete_json(
+        self, messages: Sequence[ChatMessage], schema: dict[str, JsonValue]
+    ) -> str:
+        """Ollama's structured output: `format` constrains decoding to the JSON schema."""
+        with self._translated_errors():
+            response = await self._client.chat(
+                self._model,
+                to_ollama_messages(messages),
+                format=schema,
+                think=False,
+                keep_alive=self._keep_alive,
+            )
+        return response.message.content or ""
 
     async def check_ready(self) -> None:
         """Startup check: Ollama answers and the configured model is pulled."""

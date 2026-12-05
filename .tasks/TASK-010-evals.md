@@ -39,7 +39,7 @@ Suites:
 - Follow the `tdd` skill (`.agents/skills/tdd/SKILL.md`) and shape modules with `python-design-patterns` first.
 
 ## Blocked by
-- [ ] TASK-005
+- [x] TASK-005
 - [ ] TASK-008
 - [ ] TASK-009
 

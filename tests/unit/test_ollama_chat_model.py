@@ -232,3 +232,46 @@ async def test_readiness_check_passes_when_the_model_is_pulled(configured, pulle
     client = AsyncClient(host="http://ollama.test", transport=httpx.MockTransport(stub.handle))
 
     await OllamaChatModel(client, model=configured).check_ready()  # no error
+
+
+SUMMARY_SCHEMA = {
+    "type": "object",
+    "properties": {"summary": {"type": "string"}},
+    "required": ["summary"],
+}
+
+
+async def test_structured_answer_is_constrained_to_the_schema_and_returned_as_raw_text():
+    stub = StubOllama(chat_reply('{"summary": "Tent pole snapped."}'))
+
+    raw = await stub.model(keep_alive="10m").complete_json(
+        [
+            ChatMessage(role=Role.SYSTEM, content="Summarise."),
+            ChatMessage(role=Role.USER, content="…"),
+        ],
+        SUMMARY_SCHEMA,
+    )
+
+    assert raw == '{"summary": "Tent pole snapped."}'  # parsed and validated by the caller
+    [sent] = stub.requests
+    assert sent["format"] == SUMMARY_SCHEMA  # Ollama constrains decoding to this JSON schema
+    assert sent["think"] is False
+    assert sent["keep_alive"] == "10m"
+    assert "tools" not in sent or not sent["tools"]
+    assert [m["role"] for m in sent["messages"]] == ["system", "user"]
+
+
+@pytest.mark.parametrize(
+    ("failure", "error"),
+    [
+        (httpx.ReadTimeout("timed out"), ChatModelTimeoutError),
+        (httpx.ConnectError("Connection refused"), ChatModelUnavailableError),
+        (httpx.Response(404, json={"error": "model 'qwen3:8b' not found"}), ModelNotFoundError),
+    ],
+    ids=["timeout", "unreachable", "not-pulled"],
+)
+async def test_structured_call_failures_are_translated_to_port_errors(failure, error):
+    stub = StubOllama(failure)
+
+    with pytest.raises(error):
+        await stub.model().complete_json([ChatMessage(role=Role.USER, content="…")], SUMMARY_SCHEMA)

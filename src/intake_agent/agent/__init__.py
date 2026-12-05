@@ -2,5 +2,6 @@
 
 from intake_agent.agent.intake_agent import IntakeAgent, TurnOutcome
 from intake_agent.agent.prompts import PROMPT_VERSION
+from intake_agent.agent.summariser import Summariser
 
-__all__ = ["PROMPT_VERSION", "IntakeAgent", "TurnOutcome"]
+__all__ = ["PROMPT_VERSION", "IntakeAgent", "Summariser", "TurnOutcome"]

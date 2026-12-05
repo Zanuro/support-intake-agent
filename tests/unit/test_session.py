@@ -327,6 +327,62 @@ async def test_read_back_then_yes_closes_complete_and_reads_the_ticket_id_back()
     assert len(channel.sent) == 3  # greeting, read-back, closing with the ticket id
 
 
+class StallsOnTheClosingLine(ScriptedChannel):
+    """Ctrl-C lands while the closing line with the spelled ticket id is being said."""
+
+    def __init__(self, utterances):
+        super().__init__(utterances)
+        self.stalled = asyncio.Event()
+
+    async def send(self, text):
+        if "T K T" in text:
+            self.stalled.set()
+            await asyncio.Event().wait()
+        await super().send(text)
+
+
+async def test_ctrl_c_during_the_confirmed_closing_line_keeps_the_submitted_ticket():
+    repository = InMemoryConversationRepository()
+    channel = StallsOnTheClosingLine(
+        ["NG 123456, tent pole snapped on first use, asap", "Yes, correct"]
+    )
+    runner = make_runner(FakeChatModel([FULL_CALL, SUBMIT]), repository)
+    session = asyncio.create_task(runner.run(channel))
+    await asyncio.wait_for(channel.stalled.wait(), timeout=5)
+
+    session.cancel()  # what asyncio.run does on Ctrl-C
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(session, timeout=5)
+
+    stored = repository.get("id-1")
+    assert (stored.status, stored.close_reason) == ("complete", "confirmed")
+    assert stored.ticket is not None and stored.ticket.ticket_id == "TKT-1"
+    assert len(channel.sent) == 2  # greeting, read-back: never "not submitted" afterwards
+
+
+async def test_a_correction_answered_only_in_prose_is_never_confirmed_by_a_later_thanks():
+    repository = InMemoryConversationRepository()
+    channel = ScriptedChannel(
+        [
+            "NG 123456, tent pole snapped on first use, asap",
+            "Actually please make it medium urgency",
+            "great, thanks",
+        ]
+    )
+    prose_only = ModelResponse(text="Done, I've changed it to medium urgency.")
+    model = FakeChatModel([FULL_CALL, prose_only, SUBMIT])
+
+    record = await make_runner(model, repository).run(channel)
+
+    stored = repository.get(record.conversation_id)
+    reply_to_correction = channel.sent[2]
+    assert "changed it to medium" not in reply_to_correction
+    assert "high urgency" in reply_to_correction  # code read back what the ticket really holds
+    assert "Is that all correct" in reply_to_correction
+    if stored.ticket is not None:  # confirmed only what was just read back
+        assert stored.ticket.urgency == "high"
+
+
 def make_capped_runner(model, repository, caps):
     return SessionRunner(
         agent=IntakeAgent(model),
@@ -434,7 +490,8 @@ async def test_a_refused_submit_is_recorded_and_the_customer_is_asked_to_confirm
     assert [(e.kind, e.message.split(":")[0]) for e in stored.errors] == [
         ("submit_refused", "no_clear_yes")
     ]
-    assert "say yes" in channel.sent[-2] and "Ask the customer" not in channel.sent[-2]
+    # an answer that isn't a clear yes gets the ticket read back again, by code
+    assert "Is that all correct" in channel.sent[-2] and "Ask the customer" not in channel.sent[-2]
     assert stored.status == "complete"
 
 

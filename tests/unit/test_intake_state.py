@@ -327,3 +327,23 @@ def test_an_email_the_customer_never_gave_is_rejected():
 
     assert state.draft.contact_email is None
     assert result.reason_code == "not_from_customer"
+
+
+def test_a_yes_counts_only_when_the_read_back_was_the_last_thing_the_customer_heard():
+    # Read-back, then a correction the model only answered in prose (no update_ticket call):
+    # the ticket still holds the old values, so a later "great, thanks" must not submit it.
+    answered = read_back_state().begin_turn("Actually please make it medium urgency")
+    state = answered.end_turn(call_cap_hit=False)
+
+    assert state.needs_read_back  # code reads the unchanged ticket back again
+    with pytest.raises(SubmitRefusedError) as refused:
+        state.begin_turn("great, thanks").submit()
+    assert refused.value.reason_code is Refusal.NOT_READ_BACK
+
+
+def test_after_a_fresh_read_back_a_clear_yes_submits_again():
+    answered = read_back_state().begin_turn("Actually please make it medium urgency")
+    state = answered.end_turn(call_cap_hit=False).read_back_given()
+
+    assert not state.needs_read_back
+    assert state.begin_turn("yes, that's right").submit().close_reason is CloseReason.CONFIRMED

@@ -6,7 +6,7 @@
 ## Status
 - [ ] Todo
 - [ ] In Progress
-- [ ] Done
+- [x] Done
 
 ## What to build
 Fix the two Blocking defects the TASK-011 review walk found (PRD § Implementation Contract 4, 5, 7), plus the integration-lane flake it hit.
@@ -16,16 +16,16 @@ Fix the two Blocking defects the TASK-011 review walk found (PRD § Implementati
 3. **Integration flake** `invalid_then_valid_order_number` (text): the model sometimes stores category + urgency but not the description from the same message ("My hiking boots came in the wrong size, so it's a wrong item. Medium urgency."), then the scripted lines run out → `abandoned`. Investigate: if a small deterministic improvement helps (e.g. the state brief / nudge explicitly asking the model to save every field the customer gave in that message, or re-asking only what is missing), make it test-first; if it is purely model behaviour, make the scenario spec isolate its intent (invalid → valid order number) without hiding the miss, and record the miss rate as a known issue.
 
 ## Acceptance criteria
-- [ ] Ctrl-C (or channel close) during the confirmed closing line keeps status `complete`, `close_reason` `confirmed` and the ticket id; the customer is never told "not submitted" for a submitted ticket (unit test reproducing the TASK-011 scenario with Fakes, red first)
-- [ ] A prose-only "correction" after the read-back followed by "thanks"/"yes" never submits the stale value: the ticket is not submitted until code reads back the current draft and the customer's very next turn is a clear yes (unit test reproducing the TASK-011 scenario, red first)
-- [ ] A real correction via `update_ticket` after read-back still leads to a fresh read-back and a successful confirm (regression)
-- [ ] `invalid_then_valid_order_number` passes `make scenarios N=5 CHANNEL=text` at ≥ 4/5, or the scenario is re-specified to isolate its intent and the description-miss rate is documented as a known issue in the README
-- [ ] Follow ready architecture decision note `ADR-A: Conversation control`: closing/confirmation rules stay in code (`IntakeState`), not in the prompt.
-- [ ] Error handling for this slice is complete: every failure path it introduces (bad input, vendor/runtime error, I/O error, malformed model output) is caught with a specific exception type, turned into a sensible customer-facing line or a labelled startup message, recorded in `errors[]` where a conversation exists, and covered by a failing-first test — no bare `except`, no swallowed errors, no stack traces shown to the customer
-- [ ] README updated: the task's row in **Progress** is filled (what now works + how to try it), and any decision made or refined in this task is added to **Key design decisions** with a one-line rationale; remove the two items from **Known issues** once fixed
-- [ ] Touched files pass the conformance checklist (`.agents/skills/python-design-patterns/SKILL.md` § Conformance checklist), or deferrals are logged to `.agents/refactor-backlog.md` per the bounded boy-scout rule (`AGENTS.md` § Code Standards)
-- [ ] `make check && make test` green locally **and** `make docker-test` green; `make test-integration` green
-- [ ] Diff conforms to `.agents/docs/review.md` (the PR review rubric)
+- [x] Ctrl-C (or channel close) during the confirmed closing line keeps status `complete`, `close_reason` `confirmed` and the ticket id; the customer is never told "not submitted" for a submitted ticket (unit test reproducing the TASK-011 scenario with Fakes, red first)
+- [x] A prose-only "correction" after the read-back followed by "thanks"/"yes" never submits the stale value: the ticket is not submitted until code reads back the current draft and the customer's very next turn is a clear yes (unit test reproducing the TASK-011 scenario, red first)
+- [x] A real correction via `update_ticket` after read-back still leads to a fresh read-back and a successful confirm (regression)
+- [x] `invalid_then_valid_order_number` passes `make scenarios N=5 CHANNEL=text` at ≥ 4/5, or the scenario is re-specified to isolate its intent and the description-miss rate is documented as a known issue in the README
+- [x] Follow ready architecture decision note `ADR-A: Conversation control`: closing/confirmation rules stay in code (`IntakeState`), not in the prompt.
+- [x] Error handling for this slice is complete: every failure path it introduces (bad input, vendor/runtime error, I/O error, malformed model output) is caught with a specific exception type, turned into a sensible customer-facing line or a labelled startup message, recorded in `errors[]` where a conversation exists, and covered by a failing-first test — no bare `except`, no swallowed errors, no stack traces shown to the customer
+- [x] README updated: the task's row in **Progress** is filled (what now works + how to try it), and any decision made or refined in this task is added to **Key design decisions** with a one-line rationale; remove the two items from **Known issues** once fixed
+- [x] Touched files pass the conformance checklist (`.agents/skills/python-design-patterns/SKILL.md` § Conformance checklist), or deferrals are logged to `.agents/refactor-backlog.md` per the bounded boy-scout rule (`AGENTS.md` § Code Standards)
+- [x] `make check && make test` green locally **and** `make docker-test` green; `make test-integration` green
+- [x] Diff conforms to `.agents/docs/review.md` (the PR review rubric)
 
 ## Testing approach
 - Write tests before implementation (red-green-refactor), one acceptance criterion at a time.

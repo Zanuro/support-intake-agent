@@ -393,3 +393,13 @@
 - Open for TASK-011: confirming-phase tool nudge (rambling case), urgency-only-from-customer-words
   rule, persona tone guard, email spelling in voice + NG prefix repair for es/pt, keep failing
   records from eval runs, LLM-as-judge (not built), refactor-backlog entry for long suite functions.
+
+## 2026-12-06 — TASK-012 Fix review blockers (done)
+- Confirmation gate: IntakeState.awaiting_confirmation (set by read_back_given, cleared by
+  begin_turn) + answers_read_back (the current turn answers it, cleared by end_turn). submit needs
+  answers_read_back; needs_read_back is true in confirming unless the read-back is fresh, so any
+  non-yes answer gets code's read-back again (replaces the model's prose).
+- Session: the Ctrl-C handler only closes `input_ended` when record.close_reason is None.
+- invalid_then_valid_order_number: 4/5 text (model omits description from the multi-field line;
+  no code rejection). Left as a Potential improvement (hint in update_ticket result), not tuned.
+- Changed test: refused-submit test now expects code's read-back after "hmm, not sure".

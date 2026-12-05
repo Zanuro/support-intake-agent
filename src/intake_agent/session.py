@@ -85,7 +85,10 @@ class SessionRunner:
                 else:
                     state = await self._handle(channel, record, state, incoming)
         except asyncio.CancelledError:  # Ctrl-C: asyncio.run cancels the session task
-            await self._close(channel, record, state.input_ended())
+            # A close already decided (e.g. the ticket was submitted and the closing line was
+            # being said) stands; only a conversation still open ends `input_ended`.
+            if record.close_reason is None:
+                await self._close(channel, record, state.input_ended())
             raise
         except ChannelClosedError as exc:  # nobody can read the replies any more
             output_open = False

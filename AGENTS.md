@@ -49,6 +49,10 @@ Fast vs safe → safe. Clever vs simple → simple.
    `monkeypatch`/`setattr` on modules or `sys.modules` tricks in production code.
 7. **Async all the way** where the code is async — no blocking I/O inside `async def`.
 8. **Green gate** — `make check && make test` pass locally and `make docker-test` passes in the container before a task is done. No "pre-existing failure".
+9. **Proper error handling, always** — every failure path is handled with a specific exception, a
+   sensible customer-facing line (or labelled startup message), an `errors[]` record, and a test.
+   No bare `except`, no swallowed errors, no stack traces in front of the customer.
+10. **README after every task** — update **Progress** and **Key design decisions** in `README.md`.
 
 ## Hard constraints
 

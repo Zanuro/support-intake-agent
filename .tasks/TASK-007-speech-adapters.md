@@ -18,6 +18,8 @@
 - [ ] Unit lane uses Fakes only; integration tests skip with a labelled reason when weights are unavailable
 - [ ] Follow ready architecture decision note `ADR-C: Speech — faster-whisper + Kokoro`: local open-source STT/TTS behind `SpeechToText` / `TextToSpeech` ports; model size and voice from settings. Evidence: integration tests on a committed fixture clip / non-empty audio.
 - [ ] Touched files pass the conformance checklist (`.agents/skills/python-design-patterns/SKILL.md` § Conformance checklist), or deferrals are logged to `.agents/refactor-backlog.md` per the bounded boy-scout rule (`AGENTS.md` § Code Standards)
+- [ ] Error handling for this slice is complete: every failure path it introduces (bad input, vendor/runtime error, I/O error, malformed model output) is caught with a specific exception type, turned into a sensible customer-facing line or a labelled startup message, recorded in `errors[]` where a conversation exists, and covered by a failing-first test — no bare `except`, no swallowed errors, no stack traces shown to the customer
+- [ ] README updated: the task's row in **Progress** is filled (what now works + how to try it), and any decision made or refined in this task is added to **Key design decisions** with a one-line rationale
 - [ ] `make check && make test` green locally **and** `make docker-test` green (same gate inside the container)
 - [ ] Diff conforms to `.agents/docs/review.md` (the PR review rubric)
 

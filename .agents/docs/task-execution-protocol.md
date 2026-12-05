@@ -74,7 +74,7 @@ Do NOT batch all tests first, then all implementation. Interleave them.
 
 Run the green gate:
 ```bash
-make check && make test
+make check && make test && make docker-test
 ```
 
 All checks must pass. If the task touched an external-service adapter and credentials are available, also run `make test-integration`.
@@ -82,6 +82,10 @@ All checks must pass. If the task touched an external-service adapter and creden
 If any check fails, fix before proceeding. Then run the verification layers the change touched (`.agents/docs/task-verification-playbook.md`) — skip a layer only with a labelled reason from that playbook's acceptable-skip list.
 
 **Conformance pass.** Run the conformance checklist (`.agents/skills/python-design-patterns/SKILL.md` § Conformance checklist) against every file the task touched. Apply in-bounds fixes as a separate `refactor:` commit or log deferrals to `.agents/refactor-backlog.md`, per the bounded boy-scout rule (`AGENTS.md` § Code Standards). Summarize the outcome in the closing commit's optional `Conformance:` line.
+
+**Error-handling pass.** List every failure path the slice introduced (bad input, runtime/vendor error, I/O error, malformed model output) and confirm each has a failing-first test, a specific exception type, a customer-facing line or labelled startup message, and an `errors[]` entry where a conversation exists.
+
+**README pass.** Update `README.md`: fill this task's row in **Progress** (what works now + how to try it) and add any decision made or refined in **Key design decisions** (one line of rationale, link to the PRD note or ADR). Every task does this — the README is the running record the reviewer reads.
 
 ### 6. Mark done
 

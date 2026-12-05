@@ -19,7 +19,7 @@ If any note has `Status: unresolved`, stop before drafting or creating implement
 
 For each `Status: ready` note, carry the decision into task planning. Any implementation slice whose behavior, module boundary, API contract, data model, runtime verification, dependency choice, or durable process rule is constrained by the note must include an acceptance criterion requiring the implementation to follow that decision and its captured rationale or confirmation evidence. Do not create a standalone ADR-writing task by default; ADR creation remains the archive workflow responsibility after shipped work is confirmed.
 
-When adding architecture-decision criteria, preserve the standing `.agents/docs/review.md` acceptance criterion on every generated task.
+When adding architecture-decision criteria, preserve the standing acceptance criteria on every generated task: error handling for the slice, README Progress + Key design decisions update, and `.agents/docs/review.md`.
 
 ### 2. Explore the codebase
 Read the key modules and integration layers referenced in the PRD. Identify:
@@ -81,6 +81,8 @@ A concise description of this vertical slice. Describe the end-to-end behavior, 
 - [ ] Deterministic evidence that proves the outcome works
 - [ ] Follow ready architecture decision note `[Decision title]`: [decision plus captured rationale/confirmation evidence] (include only when a ready note constrains this task)
 - [ ] Touched files pass the conformance checklist (`.agents/skills/python-design-patterns/SKILL.md` § Conformance checklist), or deferrals are logged to `.agents/refactor-backlog.md` per the bounded boy-scout rule (`AGENTS.md` § Code Standards)
+- [ ] Error handling for this slice is complete: every failure path it introduces (bad input, vendor/runtime error, I/O error, malformed model output) is caught with a specific exception type, turned into a sensible customer-facing line or a labelled startup message, recorded in `errors[]` where a conversation exists, and covered by a failing-first test — no bare `except`, no swallowed errors, no stack traces shown to the customer
+- [ ] README updated: the task's row in **Progress** is filled (what now works + how to try it), and any decision made or refined in this task is added to **Key design decisions** with a one-line rationale
 - [ ] Diff conforms to `.agents/docs/review.md` (the PR review rubric)
 
 ## Testing approach

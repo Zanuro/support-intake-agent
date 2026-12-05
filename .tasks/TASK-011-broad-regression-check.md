@@ -26,6 +26,7 @@ Final regression gate for the PRD. No new code. Run the full gate plus the cross
 - [ ] Storage verification: records validate against schema v1 and hold the expected values.
 - [ ] Walk `.agents/docs/review.md` against `git diff d93558e..HEAD`; either zero items would be Blocking under that rubric, or any deferred items are listed in the closing commit body with a one-line reason.
 - [ ] `Verified:` block in the closing commit lists the gate result + every scenario's evidence consolidated in one place.
+- [ ] README **Progress**, **Key design decisions**, **System architecture overview**, **Potential improvements** and eval results are complete and match what shipped.
 - [ ] Any skipped verification layer is named with an accepted skip reason from `.agents/docs/task-verification-playbook.md`.
 
 ## Testing approach
@@ -41,6 +42,7 @@ No new tests. This task runs existing tests and existing verification rituals â€
 - [ ] TASK-007
 - [ ] TASK-008
 - [ ] TASK-009
+- [ ] TASK-010
 
 ## User stories addressed
 - User story #43 (one-command start for the reviewer) and the consolidated regression gate

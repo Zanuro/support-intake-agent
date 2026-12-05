@@ -33,7 +33,7 @@ Final regression gate for the PRD. No new code. Run the full gate plus the cross
 No new tests. This task runs existing tests and existing verification rituals — see `.agents/docs/task-verification-playbook.md` for the layer-by-layer protocol.
 
 ## Blocked by
-- [ ] TASK-001
+- [x] TASK-001
 - [ ] TASK-002
 - [ ] TASK-003
 - [ ] TASK-004

@@ -30,7 +30,7 @@
 - Follow the `tdd` skill (`.agents/skills/tdd/SKILL.md`) and shape modules with `python-design-patterns` first.
 
 ## Blocked by
-- [ ] TASK-001
+- [x] TASK-001
 
 ## User stories addressed
 - User story #16

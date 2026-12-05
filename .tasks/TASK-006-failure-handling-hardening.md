@@ -32,7 +32,7 @@ Implement the PRD § Error handling matrix for the text path: LLM timeout/connec
 
 ## Blocked by
 - [x] TASK-003
-- [ ] TASK-004
+- [x] TASK-004
 
 ## User stories addressed
 - User story #22

@@ -9,7 +9,7 @@ spec here, plus its slot on the draft/ticket models. Pure code, no I/O.
 import re
 import unicodedata
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 
@@ -106,7 +106,7 @@ def normalise_order_number(raw: str) -> str:
 # --- enums with synonyms (category, urgency) ---------------------------------------------------
 
 
-def _phrase_key(text: str) -> str:
+def phrase_key(text: str) -> str:
     """Lowercase, no accents/apostrophes/punctuation, single spaces: "Hasn't-arrived!" → "hasnt
     arrived". Synonym lookups compare these keys."""
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
@@ -116,9 +116,9 @@ def _phrase_key(text: str) -> str:
 
 def _synonym_table[E: StrEnum](enum: type[E], synonyms: Mapping[E, str]) -> dict[str, E]:
     """Phrase key → member. Synonyms are comma-separated; each canonical value maps to itself."""
-    table = {_phrase_key(member.value): member for member in enum}
+    table = {phrase_key(member.value): member for member in enum}
     for member, phrases in synonyms.items():
-        table.update({_phrase_key(phrase): member for phrase in phrases.split(",")})
+        table.update({phrase_key(phrase): member for phrase in phrases.split(",")})
     return table
 
 
@@ -153,12 +153,25 @@ _URGENCY_SYNONYMS = _synonym_table(
 )
 
 
+# How each value is said to the customer (read-back, closing lines): never the raw enum value.
+CATEGORY_LABELS: Mapping[str, str] = {
+    Category.SHIPPING_DELAY: "a shipping delay",
+    Category.DAMAGED_ITEM: "a damaged item",
+    Category.WRONG_ITEM: "a wrong item",
+    Category.RETURN_REFUND: "a return or refund",
+    Category.BILLING: "a billing problem",
+    Category.ACCOUNT: "an account problem",
+    Category.OTHER: "another kind of problem",
+}
+URGENCY_LABELS: Mapping[str, str] = {urgency: f"{urgency} urgency" for urgency in Urgency}
+
+
 CATEGORY_HINT = f"The category is one of: {', '.join(Category)}."
 URGENCY_HINT = f"Urgency is one of: {', '.join(Urgency)}."
 
 
 def _enum_value[E: StrEnum](raw: str, table: Mapping[str, E], hint: str) -> str:
-    member = table.get(_phrase_key(raw))
+    member = table.get(phrase_key(raw))
     if member is None:
         raise InvalidFieldValueError(ReasonCode.UNKNOWN_VALUE, hint)
     return member.value
@@ -196,7 +209,7 @@ def _is_content_word(word: str) -> bool:
 
 def normalise_description(raw: str) -> str:
     """Kept verbatim (outer whitespace trimmed) once it says more than filler words."""
-    content_words = [w for w in _phrase_key(raw).split() if _is_content_word(w)]
+    content_words = [w for w in phrase_key(raw).split() if _is_content_word(w)]
     if len(content_words) < MIN_CONTENT_WORDS:
         raise InvalidFieldValueError(ReasonCode.NOT_SPECIFIC, DESCRIPTION_HINT)
     return raw.strip()
@@ -236,6 +249,12 @@ class FieldSpec:
     question: str  # how to ask for the field when no model reply is usable
     hint: str  # what a valid value looks like; used when a value is rejected
     normalise: Callable[[str], str]
+    label: str  # how the field is named to the customer, e.g. "order number"
+    value_labels: Mapping[str, str] = field(default_factory=dict)  # canonical → customer words
+
+    def say(self, value: str) -> str:
+        """The value as the customer hears it: 'damaged_item' → 'a damaged item'."""
+        return self.value_labels.get(value, value)
 
 
 # In asking order: the agent asks for the first missing required field.
@@ -247,6 +266,7 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         question="Could you tell me your order number?",
         hint=ORDER_NUMBER_HINT,
         normalise=normalise_order_number,
+        label="order number",
     ),
     FieldSpec(
         FieldName.DESCRIPTION,
@@ -255,6 +275,7 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         question="Could you tell me what went wrong?",
         hint=DESCRIPTION_HINT,
         normalise=normalise_description,
+        label="description",
     ),
     FieldSpec(
         FieldName.CATEGORY,
@@ -263,6 +284,8 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         question="What kind of problem is it, for example a damaged item or a shipping delay?",
         hint=CATEGORY_HINT,
         normalise=normalise_category,
+        label="kind of problem",
+        value_labels=CATEGORY_LABELS,
     ),
     FieldSpec(
         FieldName.URGENCY,
@@ -271,6 +294,8 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         question="How urgent is it: low, medium, high or critical?",
         hint=URGENCY_HINT,
         normalise=normalise_urgency,
+        label="urgency",
+        value_labels=URGENCY_LABELS,
     ),
     FieldSpec(
         FieldName.CUSTOMER_NAME,
@@ -279,6 +304,7 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         question="What name should I put on the ticket?",
         hint=NAME_HINT,
         normalise=normalise_customer_name,
+        label="name",
     ),
     FieldSpec(
         FieldName.CONTACT_EMAIL,
@@ -287,6 +313,7 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         question="What email address can we reach you at?",
         hint=EMAIL_HINT,
         normalise=normalise_contact_email,
+        label="email address",
     ),
 )
 SPECS_BY_NAME: dict[FieldName, FieldSpec] = {spec.name: spec for spec in FIELD_SPECS}

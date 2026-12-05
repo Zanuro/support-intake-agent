@@ -1,0 +1,25 @@
+"""What can go wrong with the model during a turn; the runner records each in `errors[]`."""
+
+from enum import StrEnum
+
+from pydantic import BaseModel
+
+from intake_agent.llm import ChatModelErrorKind
+
+
+class ProblemKind(StrEnum):
+    MALFORMED_TOOL_CALL = "malformed_tool_call"
+    LLM_CALL_CAP_EXCEEDED = "llm_call_cap_exceeded"
+    EMPTY_REPLY = "empty_reply"
+    LEAKED_STATE_BRIEF = "leaked_state_brief"
+    MISSING_TOOL_CALL = "missing_tool_call"
+    SUBMIT_REFUSED = "submit_refused"
+    END_REFUSED = "end_refused"
+    PREMATURE_SUBMIT_CLAIM = "premature_submit_claim"
+
+
+class TurnProblem(BaseModel):
+    """Something that went wrong with the model this turn; the runner records it in `errors[]`."""
+
+    kind: ProblemKind | ChatModelErrorKind
+    message: str

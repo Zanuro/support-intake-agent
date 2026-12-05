@@ -1,15 +1,17 @@
 """IntakeAgent: one customer turn = a bounded loop of model calls and validated tool calls."""
 
 from collections.abc import Sequence
-from enum import StrEnum
 
 from pydantic import BaseModel
 
+from intake_agent.agent.problems import ProblemKind, TurnProblem
 from intake_agent.agent.prompts import SYSTEM_PROMPT, TOOL_NUDGE
+from intake_agent.agent.replies import CONFIRM_QUESTION, claims_submitted, humanise
 from intake_agent.agent.state_brief import HEADER as STATE_BRIEF_HEADER
 from intake_agent.agent.state_brief import render_state_brief
 from intake_agent.agent.tools import TOOLS, run_tool
 from intake_agent.domain.fields import SPECS_BY_NAME
+from intake_agent.domain.intake_state import IntakeState
 from intake_agent.domain.record import FieldEvent, Speaker, Turn
 from intake_agent.domain.ticket import FieldResult, TicketDraft, missing
 from intake_agent.llm import (
@@ -27,26 +29,18 @@ MODEL_FAILED_REPLY = "Sorry, I had a technical problem and missed that. Could yo
 CALLS_NEEDED_AFTER_NUDGE = 2
 
 
-class ProblemKind(StrEnum):
-    MALFORMED_TOOL_CALL = "malformed_tool_call"
-    LLM_CALL_CAP_EXCEEDED = "llm_call_cap_exceeded"
-    EMPTY_REPLY = "empty_reply"
-    LEAKED_STATE_BRIEF = "leaked_state_brief"
-    MISSING_TOOL_CALL = "missing_tool_call"
-
-
-class TurnProblem(BaseModel):
-    """Something that went wrong with the model this turn; the runner records it in `errors[]`."""
-
-    kind: ProblemKind | ChatModelErrorKind
-    message: str
-
-
 class TurnOutcome(BaseModel):
+    """`reply` is empty when the turn ended in a state that code answers itself (closed, or a
+    read-back is due); the session runner writes that reply."""
+
     reply: str
-    draft: TicketDraft
+    state: IntakeState
     field_results: list[FieldResult]
     problems: list[TurnProblem] = []
+
+    @property
+    def draft(self) -> TicketDraft:
+        return self.state.draft
 
 
 class IntakeAgent:
@@ -64,18 +58,18 @@ class IntakeAgent:
 
     async def respond(
         self,
-        draft: TicketDraft,
-        utterance: str,
+        state: IntakeState,
         *,
         history: Sequence[Turn] = (),
         field_events: Sequence[FieldEvent] = (),
     ) -> TurnOutcome:
-        """Run the tool loop for one customer utterance; never more than `max_llm_calls` calls.
+        """Run the tool loop for the customer message `state.utterance`; never more than
+        `max_llm_calls` model calls.
 
-        `history` is the conversation before this utterance; `field_events` feed the state brief.
+        `history` is the conversation before this message; `field_events` feed the state brief.
         """
-        turn = _Turn(draft)
-        messages = _prompt(draft, utterance, history, field_events)
+        turn = _Turn(state)
+        messages = _prompt(state, history, field_events)
         for call in range(self._max_llm_calls):
             try:
                 response = await self._model.complete(messages, TOOLS)
@@ -83,10 +77,12 @@ class IntakeAgent:
                 return turn.model_failed(exc)
             if response.tool_calls:
                 messages.extend(turn.run_tools(response))
+                if turn.state.closed or turn.state.needs_read_back:
+                    return turn.outcome("")  # code writes the closing line / the read-back
             elif turn.should_nudge(response, calls_left=self._max_llm_calls - call - 1):
                 messages.extend(turn.nudge(response))
             else:
-                return turn.finish(response.text)
+                return turn.finish(turn.reply_text(response))
         return turn.fallback(
             ProblemKind.LLM_CALL_CAP_EXCEEDED,
             f"No reply after {self._max_llm_calls} model calls in one turn.",
@@ -94,18 +90,15 @@ class IntakeAgent:
 
 
 def _prompt(
-    draft: TicketDraft,
-    utterance: str,
-    history: Sequence[Turn],
-    field_events: Sequence[FieldEvent],
+    state: IntakeState, history: Sequence[Turn], field_events: Sequence[FieldEvent]
 ) -> list[ChatMessage]:
     """Stable parts first (system prompt, then past turns) so the runtime can reuse its cached
     prefix; the per-turn state brief goes late, right before the customer's message."""
     return [
         ChatMessage(role=Role.SYSTEM, content=SYSTEM_PROMPT),
         *(ChatMessage(role=_ROLES[t.role], content=t.text) for t in history),
-        ChatMessage(role=Role.SYSTEM, content=render_state_brief(draft, field_events)),
-        ChatMessage(role=Role.USER, content=utterance),
+        ChatMessage(role=Role.SYSTEM, content=render_state_brief(state, field_events)),
+        ChatMessage(role=Role.USER, content=state.utterance),
     ]
 
 
@@ -115,12 +108,13 @@ _ROLES = {Speaker.CUSTOMER: Role.USER, Speaker.AGENT: Role.ASSISTANT}
 class _Turn:
     """Accumulates what happened during one turn's tool loop."""
 
-    def __init__(self, draft: TicketDraft) -> None:
-        self.draft = draft
+    def __init__(self, state: IntakeState) -> None:
+        self.state = state
         self.field_results: list[FieldResult] = []
         self.problems: list[TurnProblem] = []
         self.called_tools = False
         self.nudged = False
+        self.answer_before_nudge = ""
 
     def should_nudge(self, response: ModelResponse, calls_left: int) -> bool:
         """A first prose-only answer while required fields are missing may be a skipped call."""
@@ -128,17 +122,25 @@ class _Turn:
             not self.nudged
             and not self.called_tools
             and calls_left >= CALLS_NEEDED_AFTER_NUDGE
-            and bool(missing(self.draft))
+            and bool(self.state.missing)
             and bool(response.text.strip())
             and STATE_BRIEF_HEADER not in response.text
         )
 
     def nudge(self, response: ModelResponse) -> list[ChatMessage]:
         self.nudged = True
+        self.answer_before_nudge = response.text
         return [
             ChatMessage(role=Role.ASSISTANT, content=response.text),
             ChatMessage(role=Role.SYSTEM, content=TOOL_NUDGE),
         ]
+
+    def reply_text(self, response: ModelResponse) -> str:
+        """Prose again after the nudge means no call was missing: the first answer stands
+        (asked to send its reply again, a small model may echo the customer instead)."""
+        if self.nudged and not self.called_tools:
+            return self.answer_before_nudge
+        return response.text
 
     def finish(self, text: str) -> TurnOutcome:
         if STATE_BRIEF_HEADER in text:  # internal state must not reach the customer
@@ -147,7 +149,11 @@ class _Turn:
             )
         if not text.strip():
             return self.fallback(ProblemKind.EMPTY_REPLY, "Model returned an empty reply.")
-        return self.outcome(text.strip())
+        if claims_submitted(text):  # only code announces the ticket, after submit_ticket
+            return self.fallback(
+                ProblemKind.PREMATURE_SUBMIT_CLAIM, "Model claimed the ticket was submitted."
+            )
+        return self.outcome(humanise(text.strip()))
 
     def run_tools(self, response: ModelResponse) -> list[ChatMessage]:
         if self.nudged and not self.called_tools:
@@ -155,11 +161,13 @@ class _Turn:
         self.called_tools = True
         messages = [ChatMessage(role=Role.ASSISTANT, tool_calls=response.tool_calls)]
         for call in response.tool_calls:
-            tool = run_tool(call, self.draft)
-            self.draft = tool.draft
+            if self.state.closed:  # e.g. an update sent after a successful submit
+                break
+            tool = run_tool(call, self.state)
+            self.state = tool.state
             self.field_results.extend(tool.field_results)
-            if tool.error is not None:
-                self.problem(ProblemKind.MALFORMED_TOOL_CALL, tool.error)
+            if tool.problem is not None:
+                self.problems.append(tool.problem)
             messages.append(ChatMessage(role=Role.TOOL, content=tool.content, tool_name=call.name))
         return messages
 
@@ -175,11 +183,11 @@ class _Turn:
 
     def fallback(self, kind: ProblemKind | ChatModelErrorKind, message: str) -> TurnOutcome:
         self.problem(kind, message)
-        return self.outcome(_fallback_reply(self.draft, self.field_results))
+        return self.outcome(_fallback_reply(self.state.draft, self.field_results))
 
     def outcome(self, reply: str) -> TurnOutcome:
         return TurnOutcome(
-            reply=reply, draft=self.draft, field_results=self.field_results, problems=self.problems
+            reply=reply, state=self.state, field_results=self.field_results, problems=self.problems
         )
 
 
@@ -188,6 +196,6 @@ def _fallback_reply(draft: TicketDraft, results: list[FieldResult]) -> str:
     hint = next((r.hint for r in reversed(results) if r.hint), None)
     still_missing = missing(draft)
     if not still_missing:
-        return "Thanks, I have everything I need."
+        return CONFIRM_QUESTION
     ask = f"Sorry, I didn't quite get that. {SPECS_BY_NAME[still_missing[0]].question}"
     return f"{ask} {hint}" if hint else ask

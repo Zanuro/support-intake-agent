@@ -1,0 +1,247 @@
+"""Intake state: the conversation lifecycle (docs/architecture.md § 4) as pure transitions.
+
+Code, not the prompt, owns the phase, the confirmation gate and the caps (ADR-A). Every method
+returns a new state; nothing here does I/O.
+"""
+
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict
+
+from intake_agent.domain.fields import FieldName
+from intake_agent.domain.ticket import FieldResult, ProposedValues, TicketDraft, apply, missing
+from intake_agent.domain.utterances import is_clear_yes
+
+
+class Phase(StrEnum):
+    COLLECTING = "collecting"
+    CONFIRMING = "confirming"
+    CLOSED = "closed"
+
+
+class ConversationStatus(StrEnum):
+    IN_PROGRESS = "in_progress"
+    COMPLETE = "complete"
+    INCOMPLETE = "incomplete"
+    ABANDONED = "abandoned"
+    FAILED = "failed"
+
+
+class CloseReason(StrEnum):
+    """Why the conversation closed; stored in the record next to `status`."""
+
+    CONFIRMED = "confirmed"
+    REASK_CAP = "reask_cap"
+    TURN_CAP = "turn_cap"
+    LLM_CALL_CAP = "llm_call_cap"
+    CUSTOMER_LEFT = "customer_left"
+    CANNOT_PROVIDE = "cannot_provide"
+    OUT_OF_SCOPE = "out_of_scope"
+    INPUT_ENDED = "input_ended"  # EOF or Ctrl-C
+
+
+class EndReason(StrEnum):
+    """Reasons the model may give for `end_conversation` (a subset of `CloseReason`)."""
+
+    CUSTOMER_LEFT = CloseReason.CUSTOMER_LEFT.value
+    CANNOT_PROVIDE = CloseReason.CANNOT_PROVIDE.value
+    OUT_OF_SCOPE = CloseReason.OUT_OF_SCOPE.value
+
+
+_STATUS_BY_REASON = {
+    CloseReason.CONFIRMED: ConversationStatus.COMPLETE,
+    CloseReason.REASK_CAP: ConversationStatus.INCOMPLETE,
+    CloseReason.TURN_CAP: ConversationStatus.INCOMPLETE,
+    CloseReason.LLM_CALL_CAP: ConversationStatus.INCOMPLETE,
+    CloseReason.CUSTOMER_LEFT: ConversationStatus.ABANDONED,
+    CloseReason.CANNOT_PROVIDE: ConversationStatus.INCOMPLETE,
+    CloseReason.OUT_OF_SCOPE: ConversationStatus.INCOMPLETE,
+    CloseReason.INPUT_ENDED: ConversationStatus.ABANDONED,
+}
+
+
+class Refusal(StrEnum):
+    """Why `submit` or `end` was refused; returned to the model and recorded in `errors[]`."""
+
+    FIELDS_MISSING = "fields_missing"
+    NOT_READ_BACK = "not_read_back"
+    CHANGED_SINCE_READ_BACK = "changed_since_read_back"
+    NO_CLEAR_YES = "no_clear_yes"
+    NOTHING_MISSING = "nothing_missing"
+    ALREADY_CLOSED = "already_closed"
+
+
+class TransitionRefusedError(ValueError):
+    """A requested transition breaks a closing rule; the state is unchanged."""
+
+    def __init__(self, reason_code: Refusal, message: str) -> None:
+        super().__init__(f"{reason_code}: {message}")
+        self.reason_code = reason_code
+        self.message = message
+
+
+class SubmitRefusedError(TransitionRefusedError):
+    """`submit` before the ticket is complete, read back and confirmed."""
+
+
+class EndRefusedError(TransitionRefusedError):
+    """`end` with a reason that doesn't fit the state."""
+
+
+class Caps(BaseModel):
+    """Bounds that turn a stuck conversation into a graceful close (PRD contract 6)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    max_reasks_per_field: int = 3  # turns that leave the field being asked for still missing
+    max_customer_turns: int = 20
+    # Consecutive turns in which the model hit the per-turn LLM-call cap (one hit gets a
+    # fallback reply; a second in a row means the model is stuck on this conversation).
+    max_call_cap_turns: int = 2
+
+
+class IntakeState(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    caps: Caps = Caps()
+    draft: TicketDraft = TicketDraft()
+    phase: Phase = Phase.COLLECTING
+    utterance: str = ""  # the customer message this turn answers
+    turn_results: tuple[FieldResult, ...] = ()  # field results of the current turn
+    read_back: TicketDraft | None = None  # the draft the customer was last asked to confirm
+    close_reason: CloseReason | None = None
+    asked: FieldName | None = None  # the field being asked for when the turn began
+    reasks: dict[FieldName, int] = {}  # unproductive turns per field
+    customer_turns: int = 0
+    call_cap_turns: int = 0  # consecutive
+
+    @property
+    def missing(self) -> list[FieldName]:
+        return missing(self.draft)
+
+    @property
+    def closed(self) -> bool:
+        return self.phase is Phase.CLOSED
+
+    def attempts_left(self, field: FieldName) -> int:
+        return max(0, self.caps.max_reasks_per_field - self.reasks.get(field, 0))
+
+    @property
+    def status(self) -> ConversationStatus:
+        if self.close_reason is None:
+            return ConversationStatus.IN_PROGRESS
+        return _STATUS_BY_REASON[self.close_reason]
+
+    @property
+    def needs_read_back(self) -> bool:
+        """All required fields are valid but the customer hasn't heard this exact ticket yet."""
+        return self.phase is Phase.CONFIRMING and self.read_back != self.draft
+
+    def read_back_given(self) -> "IntakeState":
+        """The customer was just read this draft; a later clear yes confirms exactly it."""
+        return self.model_copy(update={"read_back": self.draft})
+
+    def begin_turn(self, utterance: str) -> "IntakeState":
+        """A customer message arrived; the turn's tool calls are judged against it."""
+        asked = self.missing[0] if self.missing else None
+        return self.model_copy(
+            update={
+                "utterance": utterance,
+                "turn_results": (),
+                "asked": asked,
+                "customer_turns": self.customer_turns + 1,
+            }
+        )
+
+    def update(self, proposed: ProposedValues) -> tuple["IntakeState", list[FieldResult]]:
+        """Proposed values go through the ticket domain (`apply` is the only writer of fields)."""
+        self._require_open()
+        draft, results = apply(self.draft, proposed)
+        rejected = any(not r.accepted for r in results)
+        # A rejected value means the customer is still giving or correcting something: keep
+        # collecting, and a read-back given earlier no longer stands (they disputed it).
+        phase = Phase.CONFIRMING if not missing(draft) and not rejected else Phase.COLLECTING
+        state = self.model_copy(
+            update={
+                "draft": draft,
+                "phase": phase,
+                "read_back": None if rejected else self.read_back,
+                "turn_results": (*self.turn_results, *results),
+            }
+        )
+        return state, results
+
+    def submit(self) -> "IntakeState":
+        """Close `complete`; refused unless every required field is valid and confirmed."""
+        self._require_open()
+        if self.missing:
+            raise SubmitRefusedError(
+                Refusal.FIELDS_MISSING,
+                f"required fields still missing: {', '.join(self.missing)}",
+            )
+        if self.read_back is None:
+            raise SubmitRefusedError(
+                Refusal.NOT_READ_BACK,
+                "the ticket has not been read back to the customer yet",
+            )
+        if self.read_back != self.draft:
+            raise SubmitRefusedError(
+                Refusal.CHANGED_SINCE_READ_BACK,
+                "the ticket changed after the read-back: read it back again first",
+            )
+        if not is_clear_yes(self.utterance):
+            raise SubmitRefusedError(
+                Refusal.NO_CLEAR_YES,
+                "the customer's last message is not a clear yes to the read-back",
+            )
+        return self._close(CloseReason.CONFIRMED)
+
+    def end_turn(self, *, call_cap_hit: bool) -> "IntakeState":
+        """Settle the phase after the customer's turn; caps may close the conversation."""
+        if self.closed:
+            return self
+        rejected = any(not r.accepted for r in self.turn_results)
+        if not self.missing and not rejected:
+            state = self.model_copy(update={"phase": Phase.CONFIRMING})
+        else:
+            state = self._count_reask()
+        call_cap_turns = self.call_cap_turns + 1 if call_cap_hit else 0
+        state = state.model_copy(update={"call_cap_turns": call_cap_turns})
+        if state.asked is not None and state.attempts_left(state.asked) == 0:
+            return state._close(CloseReason.REASK_CAP)
+        if call_cap_turns >= self.caps.max_call_cap_turns:
+            return state._close(CloseReason.LLM_CALL_CAP)
+        if state.customer_turns >= self.caps.max_customer_turns:
+            return state._close(CloseReason.TURN_CAP)
+        return state
+
+    def _count_reask(self) -> "IntakeState":
+        """A turn that accepted nothing and left the asked field missing is a re-ask."""
+        progressed = any(r.accepted for r in self.turn_results)
+        if self.asked is None or progressed or self.asked not in self.missing:
+            return self
+        reasks = {**self.reasks, self.asked: self.reasks.get(self.asked, 0) + 1}
+        return self.model_copy(update={"reasks": reasks})
+
+    def end(self, reason: EndReason) -> "IntakeState":
+        """Close without a ticket: the customer left, lacks a required value, or is off-scope."""
+        self._require_open()
+        if reason is EndReason.CANNOT_PROVIDE and not self.missing:
+            raise EndRefusedError(
+                Refusal.NOTHING_MISSING,
+                "every required field is valid: read the ticket back and ask to confirm instead",
+            )
+        return self._close(CloseReason(reason.value))
+
+    def input_ended(self) -> "IntakeState":
+        """The channel closed (EOF, Ctrl-C): the customer is gone."""
+        return self if self.closed else self._close(CloseReason.INPUT_ENDED)
+
+    def _require_open(self) -> None:
+        if self.closed:
+            raise TransitionRefusedError(
+                Refusal.ALREADY_CLOSED, f"the conversation is already closed ({self.close_reason})"
+            )
+
+    def _close(self, reason: CloseReason) -> "IntakeState":
+        return self.model_copy(update={"phase": Phase.CLOSED, "close_reason": reason})

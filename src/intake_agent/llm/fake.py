@@ -4,9 +4,12 @@ With a script it returns the scripted responses in order. Without one (or once t
 up) it plays a simple intake assistant that asks for one field at a time: it proposes the
 customer's whole message as the field it last asked for via `update_ticket`, then phrases its reply
 from the tool result (re-ask with the hint, or ask for the next missing field), so `make chat`
-works offline. A scripted `update_ticket` call can carry several fields at once.
+works offline. Once the state brief says the ticket is being confirmed, it calls `submit_ticket`
+(code decides whether the message was a clear yes) or, for a message with digits, proposes it as
+a corrected order number. A scripted `update_ticket` call can carry several fields at once.
 """
 
+import re
 from collections.abc import Sequence
 
 from pydantic import BaseModel, ValidationError
@@ -21,6 +24,9 @@ from intake_agent.llm.port import (
 )
 
 UPDATE_TICKET_TOOL = "update_ticket"
+SUBMIT_TICKET_TOOL = "submit_ticket"
+CONFIRMING_PHASE = "- Phase: confirming"  # how the state brief says the ticket was read back
+_ORDER_NUMBER = re.compile(r"(ng[\s-]*)?\d[\d\s-]*", re.IGNORECASE)
 FIRST_FIELD = "order_number"
 # How this Fake asks for each field (a real model phrases its own questions from the prompt).
 QUESTIONS = {
@@ -31,6 +37,7 @@ QUESTIONS = {
     "urgency": "How urgent is it: low, medium, high or critical?",
 }
 DONE = "Thanks, I have everything I need."
+CONFIRM_AGAIN = "Is the ticket as I read it correct? Please say yes, or tell me what to change."
 
 
 class _Rejection(BaseModel):
@@ -46,6 +53,7 @@ class _ToolResult(BaseModel):
     rejected: list[_Rejection] = []
     missing: list[str] = []
     error: str | None = None
+    submitted: bool | None = None
 
 
 class FakeChatModel:
@@ -68,9 +76,12 @@ class FakeChatModel:
             if isinstance(scripted, ChatModelError):
                 raise scripted
             return scripted
-        return self._default_response(messages[-1])
+        return self._default_response(messages)
 
-    def _default_response(self, last: ChatMessage) -> ModelResponse:
+    def _default_response(self, messages: Sequence[ChatMessage]) -> ModelResponse:
+        last = messages[-1]
+        if last.role is Role.USER and _confirming(messages):
+            return ModelResponse(tool_calls=[_confirming_call(last.content)])
         if last.role is Role.USER:
             call = ToolCall(name=UPDATE_TICKET_TOOL, arguments={self._asking: last.content})
             return ModelResponse(tool_calls=[call])
@@ -85,6 +96,8 @@ class FakeChatModel:
             result = _ToolResult(error="unreadable tool result")
         if result.error is not None:
             return f"Sorry, I couldn't process that. {_question(self._asking)}"
+        if result.submitted is False:  # e.g. not a clear yes: ask again in customer words
+            return CONFIRM_AGAIN
         if result.rejected:
             rejection = result.rejected[0]
             self._asking = rejection.field
@@ -93,6 +106,21 @@ class FakeChatModel:
             return DONE
         self._asking = result.missing[0]
         return f"Thanks, noted. {_question(self._asking)}"
+
+
+def _confirming(messages: Sequence[ChatMessage]) -> bool:
+    """The latest state brief (a system message) says the ticket was read back."""
+    briefs = [
+        m.content for m in messages if m.role is Role.SYSTEM and "<ticket_state>" in m.content
+    ]
+    return bool(briefs) and CONFIRMING_PHASE in briefs[-1]
+
+
+def _confirming_call(text: str) -> ToolCall:
+    number = _ORDER_NUMBER.search(text)  # "actually it's NG-654321"
+    if number is not None:
+        return ToolCall(name=UPDATE_TICKET_TOOL, arguments={FIRST_FIELD: number.group().strip()})
+    return ToolCall(name=SUBMIT_TICKET_TOOL, arguments={})
 
 
 def _question(field: str) -> str:

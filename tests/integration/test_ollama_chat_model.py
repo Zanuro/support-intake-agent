@@ -14,7 +14,7 @@ from ollama import AsyncClient
 
 from intake_agent.agent import IntakeAgent
 from intake_agent.config import Settings
-from intake_agent.domain.ticket import TicketDraft
+from intake_agent.domain.intake_state import IntakeState
 from intake_agent.llm.ollama_adapter import OllamaChatModel
 
 pytestmark = pytest.mark.integration
@@ -47,7 +47,9 @@ async def test_order_number_round_trips_through_a_real_tool_call():
     async with AsyncClient(host=SETTINGS.ollama_host, timeout=SETTINGS.llm_timeout_s) as client:
         model = OllamaChatModel(client, SETTINGS.llm_model)
         await model.check_ready()
-        outcome = await IntakeAgent(model).respond(TicketDraft(), "Hi, my order is NG-123456.")
+        outcome = await IntakeAgent(model).respond(
+            IntakeState().begin_turn("Hi, my order is NG-123456.")
+        )
 
     assert outcome.draft.order_number == "NG-123456"  # proposed via update_ticket, then validated
     assert outcome.reply.strip()

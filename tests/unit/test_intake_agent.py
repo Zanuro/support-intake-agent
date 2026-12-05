@@ -6,6 +6,7 @@ import pytest
 from intake_agent.agent import IntakeAgent
 from intake_agent.agent.prompts import SYSTEM_PROMPT
 from intake_agent.agent.state_brief import render_state_brief
+from intake_agent.domain.intake_state import IntakeState, Phase
 from intake_agent.domain.record import FieldEvent, Turn
 from intake_agent.domain.ticket import TicketDraft
 from intake_agent.llm import (
@@ -20,6 +21,11 @@ from intake_agent.llm import (
 )
 
 
+def said(draft, text):
+    """The state at the start of a turn in which the customer said `text`."""
+    return IntakeState(draft=draft).begin_turn(text)
+
+
 def update_ticket(**arguments):
     return ModelResponse(tool_calls=[ToolCall(name="update_ticket", arguments=arguments)])
 
@@ -27,7 +33,7 @@ def update_ticket(**arguments):
 async def test_order_number_proposed_through_the_tool_is_accepted_into_the_draft():
     model = FakeChatModel([update_ticket(order_number="ng 123456"), ModelResponse(text="Got it.")])
 
-    outcome = await IntakeAgent(model).respond(TicketDraft(), "it's ng 123456")
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "it's ng 123456"))
 
     assert outcome.draft.order_number == "NG-123456"
     assert outcome.reply == "Got it."
@@ -42,7 +48,7 @@ def last_tool_result(model):
 async def test_rejected_order_number_goes_back_to_the_model_with_reason_and_is_not_stored():
     model = FakeChatModel([update_ticket(order_number="NG-12"), ModelResponse(text="Hmm?")])
 
-    outcome = await IntakeAgent(model).respond(TicketDraft(), "NG-12")
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "NG-12"))
 
     assert outcome.draft.order_number is None
     assert [(r.field, r.accepted) for r in outcome.field_results] == [("order_number", False)]
@@ -64,7 +70,7 @@ async def test_rejected_order_number_goes_back_to_the_model_with_reason_and_is_n
 async def test_malformed_tool_call_is_returned_as_tool_error_and_never_stored(bad_call):
     model = FakeChatModel([ModelResponse(tool_calls=[bad_call]), ModelResponse(text="Sorry?")])
 
-    outcome = await IntakeAgent(model).respond(TicketDraft(), "hello")
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "hello"))
 
     assert outcome.draft == TicketDraft()
     assert outcome.field_results == []
@@ -76,7 +82,7 @@ async def test_malformed_tool_call_is_returned_as_tool_error_and_never_stored(ba
 async def test_model_that_never_stops_calling_tools_is_cut_off_with_a_fallback_reply():
     model = FakeChatModel([update_ticket(order_number="NG-12")] * 10)
 
-    outcome = await IntakeAgent(model, max_llm_calls=3).respond(TicketDraft(), "NG-12")
+    outcome = await IntakeAgent(model, max_llm_calls=3).respond(said(TicketDraft(), "NG-12"))
 
     assert len(model.requests) == 3
     assert "order number" in outcome.reply
@@ -87,7 +93,7 @@ async def test_model_that_never_stops_calling_tools_is_cut_off_with_a_fallback_r
 async def test_empty_model_reply_is_replaced_by_a_fallback_reply_built_from_state():
     model = FakeChatModel([ModelResponse(text="   ")])
 
-    outcome = await IntakeAgent(model).respond(TicketDraft(), "hi")
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "hi"))
 
     assert "order number" in outcome.reply
     assert [p.kind for p in outcome.problems] == ["empty_reply"]
@@ -101,7 +107,7 @@ async def test_several_fields_in_one_call_are_validated_together_and_reported_ba
         ]
     )
 
-    outcome = await IntakeAgent(model).respond(TicketDraft(), "NG 123-456 is late")
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "NG 123-456 is late"))
 
     assert outcome.draft.order_number == "NG-123456"
     assert outcome.draft.category == "shipping_delay"
@@ -117,7 +123,7 @@ async def test_unknown_field_name_is_refused_with_the_list_of_allowed_fields():
     call = ToolCall(name="update_ticket", arguments={"order_number": "NG-123456", "phone": "555"})
     model = FakeChatModel([ModelResponse(tool_calls=[call]), ModelResponse(text="Sorry?")])
 
-    outcome = await IntakeAgent(model).respond(TicketDraft(), "NG-123456, call me on 555")
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "NG-123456, call me on 555"))
 
     assert outcome.draft == TicketDraft()  # the whole call is refused; nothing is stored
     error = last_tool_result(model)["error"]
@@ -138,7 +144,7 @@ async def test_wrong_typed_value_is_refused_naming_the_field(arguments, named_fi
     call = ToolCall(name="update_ticket", arguments=arguments)
     model = FakeChatModel([ModelResponse(tool_calls=[call]), ModelResponse(text="Sorry?")])
 
-    outcome = await IntakeAgent(model).respond(TicketDraft(), "hello")
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "hello"))
 
     assert outcome.draft == TicketDraft()
     error = last_tool_result(model)["error"]
@@ -149,7 +155,7 @@ async def test_wrong_typed_value_is_refused_naming_the_field(arguments, named_fi
 async def test_update_ticket_without_any_field_is_refused_as_a_tool_error():
     model = FakeChatModel([update_ticket(), ModelResponse(text="Sorry?")])
 
-    outcome = await IntakeAgent(model).respond(TicketDraft(), "hello")
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "hello"))
 
     assert "at least one field" in last_tool_result(model)["error"]
     assert [p.kind for p in outcome.problems] == ["malformed_tool_call"]
@@ -170,7 +176,7 @@ async def test_update_ticket_without_any_field_is_refused_as_a_tool_error():
 async def test_fallback_reply_asks_for_the_next_missing_field_in_plain_words(draft, asks_about):
     model = FakeChatModel([ModelResponse(text="")])
 
-    outcome = await IntakeAgent(model).respond(draft, "hmm")
+    outcome = await IntakeAgent(model).respond(said(draft, "hmm"))
 
     assert asks_about in outcome.reply.lower()
 
@@ -183,7 +189,7 @@ async def test_unreadable_tool_call_goes_back_to_the_model_as_a_tool_error_and_i
     )
     model = FakeChatModel([ModelResponse(tool_calls=[unreadable]), ModelResponse(text="Sorry?")])
 
-    outcome = await IntakeAgent(model).respond(TicketDraft(), "NG-123456")
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "NG-123456"))
 
     assert outcome.draft == TicketDraft()
     assert outcome.field_results == []
@@ -204,7 +210,7 @@ async def test_unreadable_tool_call_goes_back_to_the_model_as_a_tool_error_and_i
 async def test_model_failure_gives_the_customer_an_apology_and_records_the_kind(failure):
     model = FakeChatModel([failure])
 
-    outcome = await IntakeAgent(model).respond(TicketDraft(), "my order is NG-123456")
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "my order is NG-123456"))
 
     assert outcome.draft == TicketDraft()
     assert "sorry" in outcome.reply.lower() and "again" in outcome.reply.lower()
@@ -217,7 +223,7 @@ async def test_model_failure_after_an_accepted_value_keeps_it_and_asks_for_the_n
         [update_ticket(order_number="NG-123456"), ChatModelTimeoutError("no answer in 60 s")]
     )
 
-    outcome = await IntakeAgent(model).respond(TicketDraft(), "my order is NG-123456")
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "my order is NG-123456"))
 
     assert outcome.draft.order_number == "NG-123456"
     assert "what went wrong" in outcome.reply.lower()
@@ -247,7 +253,7 @@ async def test_model_sees_system_prompt_first_then_history_then_state_brief_then
     model = FakeChatModel([ModelResponse(text="Thanks!")])
 
     await IntakeAgent(model).respond(
-        TicketDraft(), "NG-123456", history=history, field_events=events
+        said(TicketDraft(), "NG-123456"), history=history, field_events=events
     )
 
     request = model.requests[0]
@@ -258,15 +264,17 @@ async def test_model_sees_system_prompt_first_then_history_then_state_brief_then
         ("assistant", "That needs 6 digits."),
     ]
     brief, message = request[4:6]
-    assert brief.role == "system" and brief.content == render_state_brief(TicketDraft(), events)
+    assert brief.role == "system" and brief.content == render_state_brief(IntakeState(), events)
     assert (message.role, message.content) == ("user", "NG-123456")
 
 
 async def test_reply_that_repeats_the_state_brief_is_never_shown_to_the_customer():
-    brief = render_state_brief(TicketDraft(), [])
+    brief = render_state_brief(IntakeState(), [])
     model = FakeChatModel([ModelResponse(text=brief)])
 
-    outcome = await IntakeAgent(model).respond(TicketDraft(), "Hi, I have a problem with an order")
+    outcome = await IntakeAgent(model).respond(
+        said(TicketDraft(), "Hi, I have a problem with an order")
+    )
 
     assert "ticket_state" not in outcome.reply
     assert "order number" in outcome.reply  # fallback built from state asks for the next field
@@ -284,7 +292,7 @@ async def test_text_only_answer_while_fields_are_missing_gets_one_nudge_to_call_
         ]
     )
 
-    outcome = await IntakeAgent(model).respond(draft, "Medium")
+    outcome = await IntakeAgent(model).respond(said(draft, "Medium"))
 
     assert outcome.draft.urgency == "medium"
     assert outcome.reply == "Thanks, noted as medium."
@@ -293,15 +301,16 @@ async def test_text_only_answer_while_fields_are_missing_gets_one_nudge_to_call_
     assert [p.kind for p in outcome.problems] == ["missing_tool_call"]
 
 
-async def test_prose_again_after_the_nudge_is_the_reply_and_no_problem_is_recorded():
+async def test_prose_again_after_the_nudge_keeps_the_first_answer_and_records_no_problem():
+    """Asked to 'send the reply again', qwen3 sometimes echoes the customer's message instead."""
     model = FakeChatModel(
-        [ModelResponse(text="We sell tents."), ModelResponse(text="We sell tents and boots.")]
+        [ModelResponse(text="We sell tents."), ModelResponse(text="What do you sell?")]
     )
 
-    outcome = await IntakeAgent(model).respond(TicketDraft(), "What do you sell?")
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "What do you sell?"))
 
     assert len(model.requests) == 2
-    assert outcome.reply == "We sell tents and boots."
+    assert outcome.reply == "We sell tents."
     assert outcome.problems == []
 
 
@@ -314,7 +323,192 @@ async def test_no_nudge_when_every_required_field_is_already_accepted():
     )
     model = FakeChatModel([ModelResponse(text="Thanks, that's everything.")])
 
-    outcome = await IntakeAgent(model).respond(draft, "Thanks")
+    outcome = await IntakeAgent(model).respond(said(draft, "Thanks"))
 
     assert len(model.requests) == 1
     assert outcome.reply == "Thanks, that's everything."
+
+
+FULL_DRAFT = TicketDraft(
+    order_number="NG-123456",
+    description="The tent pole snapped on first use",
+    category="damaged_item",
+    urgency="high",
+)
+
+
+def read_back_then(text):
+    """The ticket was read back last turn; now the customer says `text`."""
+    state = IntakeState(draft=FULL_DRAFT, phase=Phase.CONFIRMING).read_back_given()
+    return state.begin_turn(text)
+
+
+def tool_call(name, **arguments):
+    return ModelResponse(tool_calls=[ToolCall(name=name, arguments=arguments)])
+
+
+async def test_submit_ticket_after_a_clear_yes_closes_complete_without_another_model_call():
+    model = FakeChatModel(
+        [tool_call("submit_ticket"), ModelResponse(text="Your ticket is created!")]
+    )
+
+    outcome = await IntakeAgent(model).respond(read_back_then("Yes, that's right"))
+
+    assert outcome.state.close_reason == "confirmed"
+    assert len(model.requests) == 1  # the closing line is code's, not the model's
+    assert outcome.problems == []
+
+
+async def test_tool_calls_after_a_successful_submit_in_the_same_response_are_ignored():
+    calls = [
+        ToolCall(name="submit_ticket", arguments={}),
+        ToolCall(name="update_ticket", arguments={"urgency": "low"}),
+    ]
+    model = FakeChatModel([ModelResponse(tool_calls=calls)])
+
+    outcome = await IntakeAgent(model).respond(read_back_then("yes"))
+
+    assert outcome.state.closed
+    assert outcome.draft.urgency == "high"  # the submitted ticket is not changed afterwards
+    assert outcome.field_results == []
+
+
+@pytest.mark.parametrize(
+    ("state", "reason_code"),
+    [
+        (said(TicketDraft(order_number="NG-123456"), "yes"), "fields_missing"),
+        (said(FULL_DRAFT, "yes"), "not_read_back"),  # e.g. a bad email kept it collecting
+        (read_back_then("No, wait"), "no_clear_yes"),
+    ],
+    ids=["too-early", "not-read-back", "no-clear-yes"],
+)
+async def test_refused_submit_goes_back_to_the_model_with_a_reason_and_is_recorded(
+    state, reason_code
+):
+    model = FakeChatModel([tool_call("submit_ticket"), ModelResponse(text="What should I change?")])
+
+    outcome = await IntakeAgent(model).respond(state)
+
+    assert not outcome.state.closed
+    result = last_tool_result(model)
+    assert result["submitted"] is False and result["reason_code"] == reason_code
+    assert result["next_step"]
+    assert outcome.reply == "What should I change?"
+    assert [p.kind for p in outcome.problems] == ["submit_refused"]
+    assert reason_code in outcome.problems[0].message
+
+
+async def test_submit_ticket_with_arguments_is_refused_as_a_malformed_call():
+    model = FakeChatModel(
+        [tool_call("submit_ticket", urgency="low"), ModelResponse(text="Shall I submit it?")]
+    )
+
+    outcome = await IntakeAgent(model).respond(read_back_then("yes"))
+
+    assert not outcome.state.closed
+    assert "takes no arguments" in last_tool_result(model)["error"]
+    assert [p.kind for p in outcome.problems] == ["malformed_tool_call"]
+
+
+@pytest.mark.parametrize(
+    ("reason", "status"),
+    [
+        ("customer_left", "abandoned"),
+        ("cannot_provide", "incomplete"),
+        ("out_of_scope", "incomplete"),
+    ],
+)
+async def test_end_conversation_closes_with_the_given_reason(reason, status):
+    model = FakeChatModel([tool_call("end_conversation", reason=reason)])
+
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "I have to go"))
+
+    assert (outcome.state.close_reason, outcome.state.status) == (reason, status)
+    assert len(model.requests) == 1
+    assert outcome.problems == []
+
+
+@pytest.mark.parametrize(
+    "arguments", [{}, {"reason": "bored"}, {"reason": "customer_left", "x": 1}]
+)
+async def test_end_conversation_with_a_missing_or_unknown_reason_is_a_malformed_call(arguments):
+    model = FakeChatModel([tool_call("end_conversation", **arguments), ModelResponse(text="Ok?")])
+
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "meh"))
+
+    assert not outcome.state.closed
+    error = last_tool_result(model)["error"]
+    assert all(reason in error for reason in ["customer_left", "cannot_provide", "out_of_scope"])
+    assert [p.kind for p in outcome.problems] == ["malformed_tool_call"]
+
+
+async def test_cannot_provide_with_every_field_valid_is_refused_and_recorded():
+    model = FakeChatModel(
+        [tool_call("end_conversation", reason="cannot_provide"), ModelResponse(text="Is it ok?")]
+    )
+
+    outcome = await IntakeAgent(model).respond(read_back_then("hmm"))
+
+    assert not outcome.state.closed
+    result = last_tool_result(model)
+    assert result["ended"] is False and result["reason_code"] == "nothing_missing"
+    assert [p.kind for p in outcome.problems] == ["end_refused"]
+
+
+async def test_update_that_completes_the_ticket_ends_the_turn_for_the_read_back():
+    draft = FULL_DRAFT.model_copy(update={"urgency": None})
+    model = FakeChatModel([update_ticket(urgency="asap"), ModelResponse(text="Ticket created!")])
+
+    outcome = await IntakeAgent(model).respond(said(draft, "asap"))
+
+    assert outcome.state.needs_read_back
+    assert len(model.requests) == 1  # no model reply: code reads the ticket back
+
+
+async def test_raw_enum_values_and_field_names_in_a_reply_are_said_in_customer_words():
+    reply = ModelResponse(text="Noted damaged_item, return_refund? What's your order_number?")
+    model = FakeChatModel([reply, reply])  # the second answer follows the one-time tool nudge
+
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "it broke"))
+
+    assert outcome.reply == "Noted a damaged item, a return or refund? What's your order number?"
+
+
+@pytest.mark.parametrize(
+    ("state", "claim", "asks"),
+    [
+        (said(TicketDraft(), "hi"), "Your ticket has been created.", "order number"),
+        (read_back_then("what now?"), "I've submitted your ticket, all done!", "yes"),
+        (read_back_then("ok?"), "Your request is now logged.", "yes"),
+    ],
+)
+async def test_a_reply_claiming_the_ticket_is_submitted_before_it_is_gets_replaced(
+    state, claim, asks
+):
+    model = FakeChatModel([ModelResponse(text=claim), ModelResponse(text=claim)])
+
+    outcome = await IntakeAgent(model).respond(state)
+
+    assert claim not in outcome.reply and asks in outcome.reply.lower()
+    assert [p.kind for p in outcome.problems] == ["premature_submit_claim"]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    ["Once you confirm, your ticket will be created.", "Shall I submit your ticket?"],
+)
+async def test_talking_about_submitting_later_is_not_a_claim(reply):
+    model = FakeChatModel([ModelResponse(text=reply)])
+
+    outcome = await IntakeAgent(model).respond(read_back_then("what happens next?"))
+
+    assert outcome.reply == reply
+
+
+async def test_plain_words_that_are_also_field_names_are_left_alone():
+    reply = ModelResponse(text="What category is it, and how urgent? Any description helps.")
+    model = FakeChatModel([reply, reply])
+
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "it broke"))
+
+    assert outcome.reply == reply.text

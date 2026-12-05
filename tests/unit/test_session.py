@@ -6,14 +6,15 @@ import pytest
 from intake_agent.agent import IntakeAgent
 from intake_agent.channels import EndOfInput, ScriptedChannel, Utterance
 from intake_agent.clock import FakeClock, SequentialIds
+from intake_agent.domain.intake_state import Caps
 from intake_agent.llm import ChatModelTimeoutError, FakeChatModel, ModelResponse, ToolCall
 from intake_agent.session import GREETING, SessionRunner
 from intake_agent.storage import InMemoryConversationRepository, StorageError
 
 START = datetime(2026, 12, 5, 10, 0, tzinfo=UTC)
 DESCRIPTION = "The tent pole snapped the first time I set it up"
-# Answers to the unscripted Fake, which asks for one missing field at a time.
-REST_OF_TICKET = [DESCRIPTION, "broken", "asap"]
+# Answers to the unscripted Fake, which asks for one missing field at a time, then confirms.
+REST_OF_TICKET = [DESCRIPTION, "broken", "asap", "yes"]
 
 
 def update_ticket(**arguments):
@@ -26,6 +27,7 @@ def make_runner(model, repository):
         repository=repository,
         clock=FakeClock(START),
         ids=SequentialIds(),
+        ticket_ids=SequentialIds(prefix="TKT"),
     )
 
 
@@ -58,6 +60,7 @@ async def test_invalid_order_number_is_rejected_with_a_reason_then_a_valid_one_i
         (7, "broken", True, None),
         (9, "asap", True, None),
     ]
+    assert "a damaged item" in stored.turns[10].text  # read back before submitting
     assert stored.status == "complete"
     assert stored.ticket is not None
     assert stored.ticket.order_number == "NG-123456"
@@ -148,11 +151,11 @@ async def test_one_message_with_several_fields_fills_them_all_in_one_turn():
                 category="arrived broken",
                 urgency="asap",
             ),
-            ModelResponse(text="Thanks, I've got all of that."),
+            ModelResponse(tool_calls=[ToolCall(name="submit_ticket", arguments={})]),
         ]
     )
 
-    record = await make_runner(model, repository).run(ScriptedChannel([said]))
+    record = await make_runner(model, repository).run(ScriptedChannel([said, "yes"]))
 
     stored = repository.get(record.conversation_id)
     assert [(e.turn, e.field, e.accepted) for e in stored.field_events] == [
@@ -220,3 +223,138 @@ async def test_model_timeout_mid_conversation_is_recorded_and_the_conversation_g
     ]
     assert stored.status == "complete"
     assert stored.ticket is not None and stored.ticket.order_number == "NG-123456"
+
+
+FULL_CALL = update_ticket(
+    order_number="ng 123456",
+    description="the tent pole snapped on first use",
+    category="arrived broken",
+    urgency="asap",
+)
+SUBMIT = ModelResponse(tool_calls=[ToolCall(name="submit_ticket", arguments={})])
+
+
+async def test_read_back_then_yes_closes_complete_and_reads_the_ticket_id_back():
+    repository = InMemoryConversationRepository()
+    channel = ScriptedChannel(["NG 123456, tent pole snapped on first use, asap", "Yes, correct"])
+
+    record = await make_runner(FakeChatModel([FULL_CALL, SUBMIT]), repository).run(channel)
+
+    stored = repository.get(record.conversation_id)
+    read_back = channel.sent[1]
+    assert "NG-123456" in read_back and "a damaged item" in read_back
+    assert "high urgency" in read_back and "yes" in read_back.lower()
+    assert stored.status == "complete" and stored.close_reason == "confirmed"
+    assert stored.ticket is not None and stored.ticket.ticket_id == "TKT-1"
+    assert "TKT-1" in channel.sent[-1]
+    assert len(channel.sent) == 3  # greeting, read-back, closing with the ticket id
+
+
+def make_capped_runner(model, repository, caps):
+    return SessionRunner(
+        agent=IntakeAgent(model),
+        repository=repository,
+        clock=FakeClock(START),
+        ids=SequentialIds(),
+        ticket_ids=SequentialIds(prefix="TKT"),
+        caps=caps,
+    )
+
+
+async def run_with_fake(utterances, model=None):
+    repository = InMemoryConversationRepository()
+    channel = ScriptedChannel(utterances)
+    record = await make_runner(model or FakeChatModel(), repository).run(channel)
+    return repository.get(record.conversation_id), channel
+
+
+async def test_correction_after_the_read_back_replaces_the_value_and_is_read_back_again():
+    stored, channel = await run_with_fake(
+        ["NG-123456", *REST_OF_TICKET[:-1], "actually it's NG-654321", "yes"]
+    )
+
+    assert "NG-654321" in channel.sent[-2] and "a damaged item" in channel.sent[-2]
+    assert stored.status == "complete"
+    assert stored.ticket is not None and stored.ticket.order_number == "NG-654321"
+    order_events = [
+        (e.proposed, e.accepted) for e in stored.field_events if e.field == "order_number"
+    ]
+    assert order_events == [("NG-123456", True), ("NG-654321", True)]  # old value kept
+
+
+async def test_customer_who_cannot_give_the_order_number_is_closed_incomplete_on_the_cap():
+    stored, channel = await run_with_fake(["I don't know it", "no idea", "I really can't find it"])
+
+    assert stored.status == "incomplete" and stored.close_reason == "reask_cap"
+    assert stored.missing_fields == ["order_number", "description", "category", "urgency"]
+    assert stored.ticket is None
+    closing = channel.sent[-1]
+    assert "order number, description, kind of problem and urgency" in closing
+    assert len(channel.sent) == 4  # greeting, two re-asks, the closing line (no re-ask after it)
+
+
+@pytest.mark.parametrize(
+    "utterances",
+    [["NG-123456", "bye"], ["NG-123456", *REST_OF_TICKET[:-1], "ok thanks, bye"]],
+    ids=["collecting", "confirming"],
+)
+async def test_bye_closes_abandoned_without_asking_the_model(utterances):
+    model = FakeChatModel()
+
+    stored, channel = await run_with_fake(utterances, model)
+
+    assert stored.status == "abandoned" and stored.close_reason == "customer_left"
+    assert stored.ticket is None
+    assert "stop here" in channel.sent[-1] and "saved" in channel.sent[-1]
+    asked_about_bye = [r for r in model.requests if r[-1].content == utterances[-1]]
+    assert asked_about_bye == []
+
+
+async def test_end_of_input_closes_abandoned_with_its_own_reason():
+    stored, _ = await run_with_fake(["NG-123456"])
+
+    assert (stored.status, stored.close_reason) == ("abandoned", "input_ended")
+
+
+async def test_the_turn_cap_closes_incomplete_and_states_the_missing_fields():
+    repository = InMemoryConversationRepository()
+    channel = ScriptedChannel(["NG-123456", DESCRIPTION, "hmm"])
+    runner = make_capped_runner(FakeChatModel(), repository, Caps(max_customer_turns=3))
+
+    record = await runner.run(channel)
+
+    stored = repository.get(record.conversation_id)
+    assert (stored.status, stored.close_reason) == ("incomplete", "turn_cap")
+    assert "kind of problem and urgency" in channel.sent[-1]
+    assert stored.metadata.caps["max_customer_turns"] == 3
+
+
+async def test_the_llm_call_cap_on_two_turns_in_a_row_closes_incomplete():
+    looping = [update_ticket(order_number="NG-12")] * 6  # never stops calling the tool
+    stored, channel = await run_with_fake(["NG-12", "NG-12 again"], FakeChatModel(looping))
+
+    assert (stored.status, stored.close_reason) == ("incomplete", "llm_call_cap")
+    assert [e.kind for e in stored.errors] == ["llm_call_cap_exceeded"] * 2
+    assert "technical trouble" in channel.sent[-1] and "order number" in channel.sent[-1]
+
+
+async def test_end_conversation_from_the_model_closes_with_the_line_written_by_code():
+    end = ModelResponse(
+        tool_calls=[ToolCall(name="end_conversation", arguments={"reason": "out_of_scope"})]
+    )
+    stored, channel = await run_with_fake(["Can you sell me a car?"], FakeChatModel([end]))
+
+    assert (stored.status, stored.close_reason) == ("incomplete", "out_of_scope")
+    assert "isn't something I can file" in channel.sent[-1]
+
+
+async def test_a_refused_submit_is_recorded_and_the_customer_is_asked_to_confirm():
+    stored, channel = await run_with_fake(
+        ["NG-123456", *REST_OF_TICKET[:-1], "hmm, not sure", "yes"]
+    )
+
+    assert [(e.kind, e.message.split(":")[0]) for e in stored.errors] == [
+        ("submit_refused", "no_clear_yes")
+    ]
+    assert "say yes" in channel.sent[-2] and "Ask the customer" not in channel.sent[-2]
+    assert stored.status == "complete"

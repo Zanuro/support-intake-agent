@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup check format lint typecheck test test-unit test-integration next-task run-tasks
+.PHONY: help setup check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -29,6 +29,12 @@ test-unit: ## Hermetic tests: Fake adapters, no network, no keys
 
 test-integration: ## Real local models (Ollama LLM, Whisper STT, Kokoro TTS); needs them installed
 	uv run pytest tests/integration -q -m integration
+
+docker-test: ## Green gate (check + unit tests) inside a clean container
+	docker compose run --rm --build test
+
+docker-test-integration: ## Integration lane in a container; Ollama runs on the host
+	docker compose run --rm --build integration
 
 next-task: ## Show the next unblocked task in .tasks/
 	@bash .agents/scripts/next-task.sh

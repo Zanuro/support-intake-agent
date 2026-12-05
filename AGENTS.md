@@ -48,7 +48,7 @@ Fast vs safe → safe. Clever vs simple → simple.
 6. **Composition over runtime mutation** — swap behaviour via constructor injection, never
    `monkeypatch`/`setattr` on modules or `sys.modules` tricks in production code.
 7. **Async all the way** where the code is async — no blocking I/O inside `async def`.
-8. **Green gate** — `make check && make test` pass before a task is done. No "pre-existing failure".
+8. **Green gate** — `make check && make test` pass locally and `make docker-test` passes in the container before a task is done. No "pre-existing failure".
 
 ## Hard constraints
 
@@ -83,6 +83,8 @@ Python 3.12, `uv` + `ruff` + `ty` + `pytest`. All commands from the repo root.
 | `make check` | format check + lint + typecheck (**green gate**) |
 | `make format` | auto-format + autofix |
 | `make test` / `make test-unit` | hermetic unit lane (**green gate**) |
+| `make docker-test` | the green gate (check + unit) inside a clean Linux container (**green gate**) |
+| `make docker-test-integration` | integration lane in a container; Ollama stays on the host |
 | `make test-integration` | real local models (Ollama, Whisper, Kokoro); needs them installed/pulled |
 | `make next-task` | show the next unblocked task |
 | `make run-tasks` | run all pending tasks, fresh CLI per task (`CLI=claude\|codex`) |

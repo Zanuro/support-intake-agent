@@ -1,0 +1,36 @@
+# Speech adapters: faster-whisper STT and Kokoro TTS
+
+## Parent PRD
+../.prds/001-intake-agent-foundation.md
+
+## Status
+- [ ] Todo
+- [ ] In Progress
+- [ ] Done
+
+## What to build
+`SpeechToText` and `TextToSpeech` ports with Fakes plus real adapters (PRD § ADR-C): faster-whisper returns text, detected language and confidence; Kokoro returns audio for a reply. Model size / voice from settings. A short committed fixture clip under `tests/fixtures/` drives the STT integration test.
+
+## Acceptance criteria
+- [ ] STT turns the fixture clip into the expected text with language and confidence
+- [ ] TTS returns non-empty audio at the expected sample rate for a reply string
+- [ ] Empty or silent audio returns an empty transcript rather than an exception
+- [ ] Unit lane uses Fakes only; integration tests skip with a labelled reason when weights are unavailable
+- [ ] Follow ready architecture decision note `ADR-C: Speech — faster-whisper + Kokoro`: local open-source STT/TTS behind `SpeechToText` / `TextToSpeech` ports; model size and voice from settings. Evidence: integration tests on a committed fixture clip / non-empty audio.
+- [ ] Touched files pass the conformance checklist (`.agents/skills/python-design-patterns/SKILL.md` § Conformance checklist), or deferrals are logged to `.agents/refactor-backlog.md` per the bounded boy-scout rule (`AGENTS.md` § Code Standards)
+- [ ] `make check && make test` green locally **and** `make docker-test` green (same gate inside the container)
+- [ ] Diff conforms to `.agents/docs/review.md` (the PR review rubric)
+
+## Testing approach
+- Write tests before implementation (red-green-refactor), one acceptance criterion at a time.
+- Tests should fail for the business intent in the acceptance criteria, not for incidental implementation shape.
+- Use deterministic tools for deterministic checks: file search, tests, typecheck, running the entry point, and inspecting persisted output as applicable.
+- Follow the `tdd` skill (`.agents/skills/tdd/SKILL.md`) and shape modules with `python-design-patterns` first.
+
+## Blocked by
+- [ ] TASK-001
+
+## User stories addressed
+- User story #16
+- User story #17
+- User story #34

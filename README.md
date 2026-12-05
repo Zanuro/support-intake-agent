@@ -13,6 +13,7 @@ uv sync               # Python 3.12 + deps into .venv
 cp .env.example .env  # INTAKE_USE_FAKES=false switches to the real local models
 make check            # format + lint + typecheck
 make test             # hermetic unit tests
+make docker-test      # same gate inside a clean container (Docker)
 ```
 
 Real conversations use local open-source models only, so no API keys are needed

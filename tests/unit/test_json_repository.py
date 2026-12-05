@@ -3,7 +3,13 @@ from datetime import UTC, datetime
 
 import pytest
 
-from intake_agent.domain.record import ChannelKind, ConversationRecord, Metadata
+from intake_agent.domain.record import (
+    ChannelKind,
+    ConversationRecord,
+    Metadata,
+    Summary,
+    SummarySource,
+)
 from intake_agent.domain.ticket import Ticket, TicketDraft
 from intake_agent.storage import JsonFileConversationRepository, StorageError
 
@@ -24,9 +30,12 @@ V1_TOP_LEVEL_FIELDS = {
     "missing_fields",
     "field_events",
     "turns",
+    "summary",
+    "summary_error",
     "errors",
     "metadata",
 }
+V1_SUMMARY_FIELDS = {"summary", "key_points", "customer_goal", "next_action", "generated_by"}
 
 V1_DRAFT_FIELDS = {
     "order_number",
@@ -95,3 +104,22 @@ async def test_failed_replace_raises_storage_error_and_leaves_no_temp_file(tmp_p
         await JsonFileConversationRepository(tmp_path).save(make_record("c-1"))
 
     assert [p.name for p in blocked_target.parent.iterdir()] == ["c-1.json"]
+
+
+async def test_summary_is_written_with_the_v1_summary_field_set(tmp_path):
+    record = make_record("c-3")
+    record.summary = Summary(
+        summary="Tent pole snapped; ticket TKT-1 submitted.",
+        key_points=["Order number: NG-123456"],
+        customer_goal="Get the tent fixed.",
+        next_action="Follow up on ticket TKT-1.",
+        generated_by=SummarySource.FALLBACK,
+    )
+    record.summary_error = "summary_timeout: no summary within 15 s"
+
+    await JsonFileConversationRepository(tmp_path).save(record)
+
+    raw = json.loads((tmp_path / "2026-12-05" / "c-3.json").read_text())
+    assert set(raw["summary"]) == V1_SUMMARY_FIELDS
+    assert raw["summary"]["generated_by"] == "fallback"
+    assert raw["summary_error"] == "summary_timeout: no summary within 15 s"

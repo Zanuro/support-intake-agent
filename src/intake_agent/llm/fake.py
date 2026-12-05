@@ -9,10 +9,11 @@ works offline. Once the state brief says the ticket is being confirmed, it calls
 a corrected order number. A scripted `update_ticket` call can carry several fields at once.
 """
 
+import json
 import re
 from collections.abc import Sequence
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, JsonValue, ValidationError
 
 from intake_agent.llm.port import (
     ChatMessage,
@@ -37,6 +38,7 @@ QUESTIONS = {
     "urgency": "How urgent is it: low, medium, high or critical?",
 }
 DONE = "Thanks, I have everything I need."
+MAX_OFFLINE_KEY_POINTS = 6
 CONFIRM_AGAIN = "Is the ticket as I read it correct? Please say yes, or tell me what to change."
 
 
@@ -62,10 +64,16 @@ class FakeChatModel:
 
     model_id = "fake-scripted"
 
-    def __init__(self, script: Sequence[ModelResponse | ChatModelError] = ()) -> None:
+    def __init__(
+        self,
+        script: Sequence[ModelResponse | ChatModelError] = (),
+        summaries: Sequence[str | ChatModelError] = (),
+    ) -> None:
         self._script = list(script)
+        self._summaries = list(summaries)
         self._asking = FIRST_FIELD
         self.requests: list[list[ChatMessage]] = []
+        self.json_requests: list[tuple[list[ChatMessage], dict[str, JsonValue]]] = []
 
     async def complete(
         self, messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]
@@ -77,6 +85,19 @@ class FakeChatModel:
                 raise scripted
             return scripted
         return self._default_response(messages)
+
+    async def complete_json(
+        self, messages: Sequence[ChatMessage], schema: dict[str, JsonValue]
+    ) -> str:
+        """Returns the scripted summaries in order (a scripted `ChatModelError` is raised), then
+        a summary made of the ticket-detail lines ("- ...") of the conversation it is sent."""
+        self.json_requests.append((list(messages), schema))
+        if not self._summaries:
+            return _offline_summary(messages[-1].content)
+        scripted = self._summaries.pop(0)
+        if isinstance(scripted, ChatModelError):
+            raise scripted
+        return scripted
 
     def _default_response(self, messages: Sequence[ChatMessage]) -> ModelResponse:
         last = messages[-1]
@@ -125,3 +146,18 @@ def _confirming_call(text: str) -> ToolCall:
 
 def _question(field: str) -> str:
     return QUESTIONS.get(field, f"Could you tell me your {field.replace('_', ' ')}?")
+
+
+def _offline_summary(conversation: str) -> str:
+    """A deterministic summary that repeats what it was sent, so it invents nothing."""
+    lines = conversation.splitlines()
+    details = [line.removeprefix("- ") for line in lines if line.startswith("- ")]
+    outcome = lines[0] if lines else "Outcome unknown"
+    return json.dumps(
+        {
+            "summary": f"Offline summary (fake model). {outcome}.",
+            "key_points": details[:MAX_OFFLINE_KEY_POINTS] or ["No ticket details were given."],
+            "customer_goal": "Not judged offline: see the ticket details.",
+            "next_action": "Review the ticket details in this record.",
+        }
+    )

@@ -16,3 +16,6 @@ class Settings(BaseSettings):
     llm_model: str = "qwen3:8b"
     llm_timeout_s: float = Field(default=60.0, gt=0)  # per model request
     llm_keep_alive: str | None = None  # how long Ollama keeps the model loaded, e.g. "30m"
+    summary_model: str = "qwen3:8b"  # end-of-conversation summary (JSON-schema output)
+    # Short on purpose: closing (also on Ctrl-C) waits at most this long, then uses the fallback.
+    summary_timeout_s: float = Field(default=15.0, gt=0)

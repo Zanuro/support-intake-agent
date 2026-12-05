@@ -37,6 +37,11 @@ def test_chat_with_fakes_collects_every_required_field_and_saves_the_record(tmp_
     assert roles == ["agent", *["customer", "agent"] * 6]
     assert path.parent.name == record["started_at"][:10]
     assert path.stem == record["conversation_id"]
+    # offline, the Fake summary model builds its summary from the ticket details it is sent
+    assert record["summary"]["generated_by"] == "llm"
+    assert "Order number: NG-123456" in record["summary"]["key_points"]
+    assert record["summary_error"] is None
+    assert record["metadata"]["models"] == {"chat": "fake-scripted", "summary": "fake-scripted"}
 
 
 # A closed loopback port: the connection is refused at once, nothing leaves the machine.
@@ -83,3 +88,11 @@ def test_ctrl_c_at_the_prompt_exits_quietly_and_saves_an_abandoned_record(tmp_pa
     assert "Traceback" not in stderr
     [path] = (tmp_path / "out").glob("*/*.json")
     assert json.loads(path.read_text())["status"] == "abandoned"
+
+
+def test_summary_timeout_must_be_positive(tmp_path):
+    result = run_chat(tmp_path, "", INTAKE_USE_FAKES="true", INTAKE_SUMMARY_TIMEOUT_S="0")
+
+    assert result.returncode == 2
+    assert "INTAKE_SUMMARY_TIMEOUT_S" in result.stderr
+    assert "Traceback" not in result.stderr

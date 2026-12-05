@@ -138,3 +138,34 @@
   consecutive vendor errors (state has no FAILED transition yet), ticket-id collision check needs
   an index. TASK-009/010: model sometimes doesn't infer category from "arrived broken" and asks;
   "fairly urgent" is unknown_value (synonym table); model prose mentions "the system".
+
+## 2026-12-05 — TASK-005 End-of-conversation summary with key points (Done)
+- agent/summariser.py: Summariser(model: StructuredChatModel, timeout_s).summarise(record) ->
+  SummaryOutcome(summary, problem | None); never raises. One schema-constrained call (system =
+  SUMMARY_PROMPT summary-v1 in prompts.py, user = render_conversation(record): outcome + close_reason
+  in words, ticket id, accepted details in plain words, missing fields, transcript). Validation:
+  json.loads → ModelSummary (extra=forbid, 1–6 key points, length limits) → grounding (every
+  NG-###### / TKT-… in the answer must appear in the rendered conversation) → snake_case enum values
+  in prose → plain words. Failures → typed SummaryError subclasses, kinds summary_unavailable /
+  summary_timeout (asyncio.timeout or ChatModelTimeoutError) / summary_invalid_json /
+  summary_invalid / summary_ungrounded / summary_empty_transcript (no customer turn: no model call).
+  fallback_summary(record) is pure: ticket id + order, facts per field, "Still missing", goal from
+  description, next action by ticket/contact/missing.
+- llm/port.py: new StructuredChatModel Protocol (model_id, complete_json(messages, schema) -> str raw
+  text). OllamaChatModel.complete_json = chat(format=schema, think=False, no tools) through the same
+  error translation. FakeChatModel(summaries=[str | ChatModelError]); unscripted it returns a summary
+  made of the "- " detail lines it is sent (so `make chat` offline stores generated_by llm with model
+  fake-scripted).
+- Record: summary (Summary | null while open) + summary_error (str | null), additive, schema "1",
+  pinned in test_json_repository (V1_SUMMARY_FIELDS too). metadata.models gains "summary".
+- Session: SessionRunner(..., summariser=...) required; summary runs in `finally` after the closing
+  line and before the final save (also Ctrl-C / EOF); problem → summary_error + errors[] (stage llm).
+- Settings: INTAKE_SUMMARY_MODEL (qwen3:8b), INTAKE_SUMMARY_TIMEOUT_S (15, >0). Factory open_models()
+  yields Models(chat, summary) sharing one AsyncClient; startup checks both models.
+- Real qwen3:8b: complete / incomplete (reask_cap) / abandoned (EOF) / Ctrl-C runs all generated_by
+  llm, grounded; 12/12 repeated summaries valid, 5.4–7.6 s. Tiny timeout → fallback + summary_timeout.
+- Open: the model may list a value the customer said but code didn't accept as a ticket fact
+  ("Kind of problem: stove leaks gas" after Ctrl-C mid-turn) — prompt tweak or check for TASK-010;
+  summary prompt version is not stored in metadata (prompt_version is a single string); the chat
+  model offered an email lookup during a reask (TASK-009/010 prompt work); TASK-006 `failed` status
+  will reuse the fallback (close_reason None → "ended unexpectedly").

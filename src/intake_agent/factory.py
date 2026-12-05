@@ -3,14 +3,15 @@
 import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 
 from ollama import AsyncClient
 
-from intake_agent.agent import IntakeAgent
+from intake_agent.agent import IntakeAgent, Summariser
 from intake_agent.channels import Channel, TextChannel
 from intake_agent.clock import SpeakableTicketIds, SystemClock, UuidIds
 from intake_agent.config import Settings
-from intake_agent.llm import ChatModel, ChatModelError, FakeChatModel
+from intake_agent.llm import ChatModel, ChatModelError, FakeChatModel, StructuredChatModel
 from intake_agent.llm.ollama_adapter import OllamaChatModel
 from intake_agent.session import SessionRunner
 from intake_agent.storage import JsonFileConversationRepository
@@ -20,30 +21,40 @@ class StartupError(Exception):
     """The app can't start with these settings; the message tells the user how to fix it."""
 
 
+@dataclass(frozen=True)
+class Models:
+    chat: ChatModel  # conversation turns (tool calling)
+    summary: StructuredChatModel  # end-of-conversation summary (JSON-schema output)
+
+
 @asynccontextmanager
-async def open_chat_model(settings: Settings) -> AsyncGenerator[ChatModel]:
-    """The configured model, checked to be ready; its HTTP client is closed on exit."""
+async def open_models(settings: Settings) -> AsyncGenerator[Models]:
+    """The configured models, checked to be ready; their HTTP client is closed on exit."""
     if settings.use_fakes:
-        yield FakeChatModel()
+        yield Models(chat=FakeChatModel(), summary=FakeChatModel())
         return
     async with AsyncClient(host=settings.ollama_host, timeout=settings.llm_timeout_s) as client:
-        model = OllamaChatModel(client, settings.llm_model, keep_alive=settings.llm_keep_alive)
+        keep_alive = settings.llm_keep_alive
+        chat = OllamaChatModel(client, settings.llm_model, keep_alive=keep_alive)
+        summary = OllamaChatModel(client, settings.summary_model, keep_alive=keep_alive)
         try:
-            await model.check_ready()
+            await chat.check_ready()
+            await summary.check_ready()
         except ChatModelError as exc:
             raise StartupError(f"{exc} (INTAKE_OLLAMA_HOST={settings.ollama_host})") from exc
-        yield model
+        yield Models(chat=chat, summary=summary)
 
 
 @asynccontextmanager
 async def open_session_runner(settings: Settings) -> AsyncGenerator[SessionRunner]:
-    async with open_chat_model(settings) as model:
+    async with open_models(settings) as models:
         yield SessionRunner(
-            agent=IntakeAgent(model, max_llm_calls=settings.max_llm_calls_per_turn),
+            agent=IntakeAgent(models.chat, max_llm_calls=settings.max_llm_calls_per_turn),
             repository=JsonFileConversationRepository(settings.data_dir),
             clock=SystemClock(),
             ids=UuidIds(),
             ticket_ids=SpeakableTicketIds(),
+            summariser=Summariser(models.summary, timeout_s=settings.summary_timeout_s),
         )
 
 

@@ -4,7 +4,7 @@ import asyncio
 from datetime import datetime
 
 from intake_agent import __version__
-from intake_agent.agent import PROMPT_VERSION, IntakeAgent, TurnOutcome
+from intake_agent.agent import PROMPT_VERSION, IntakeAgent, Summariser, TurnOutcome
 from intake_agent.agent.problems import ProblemKind
 from intake_agent.agent.replies import closing_line, read_back
 from intake_agent.channels import Channel, EndOfInput
@@ -43,9 +43,11 @@ class SessionRunner:
         clock: Clock,
         ids: IdGenerator,
         ticket_ids: IdGenerator,
+        summariser: Summariser,
         caps: Caps | None = None,
     ) -> None:
         self._agent = agent
+        self._summariser = summariser
         self._repository = repository
         self._clock = clock
         self._ids = ids
@@ -69,6 +71,7 @@ class SessionRunner:
             raise
         finally:
             record.ended_at = self._clock.now()
+            await self._summarise(record)
             if not await self._save(record):
                 await channel.send(SAVE_FAILED)
         return record
@@ -141,6 +144,22 @@ class SessionRunner:
         await self._save(record)
         return turn
 
+    async def _summarise(self, record: ConversationRecord) -> None:
+        """Every close gets a summary: the model's, or the fallback built from the record."""
+        outcome = await self._summariser.summarise(record)
+        record.summary = outcome.summary
+        if outcome.problem is not None:
+            problem = outcome.problem
+            record.summary_error = f"{problem.kind}: {problem.message}"
+            record.errors.append(
+                ErrorEntry(
+                    at=self._clock.now(),
+                    stage=ErrorStage.LLM,
+                    kind=problem.kind,
+                    message=problem.message,
+                )
+            )
+
     async def _save(self, record: ConversationRecord) -> bool:
         """Save the record; a failure is recorded in `errors[]` and never stops the conversation."""
         try:
@@ -165,7 +184,7 @@ class SessionRunner:
             metadata=Metadata(
                 app_version=__version__,
                 prompt_version=PROMPT_VERSION,
-                models={"chat": self._agent.model_id},
+                models={"chat": self._agent.model_id, "summary": self._summariser.model_id},
                 caps={
                     "max_llm_calls_per_turn": self._agent.max_llm_calls,
                     **self._caps.model_dump(),

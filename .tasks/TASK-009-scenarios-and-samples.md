@@ -32,7 +32,7 @@ Scenario runner using `ScriptedChannel` that replays the six PRD § Testing Deci
 
 ## Blocked by
 - [x] TASK-003
-- [ ] TASK-005
+- [x] TASK-005
 - [ ] TASK-006
 
 ## User stories addressed

@@ -10,9 +10,19 @@ extracts a validated support ticket, and stores the conversation + ticket + summ
 
 ```bash
 uv sync               # Python 3.12 + deps into .venv
-cp .env.example .env  # keys only needed for real vendors (INTAKE_USE_FAKES=false)
+cp .env.example .env  # INTAKE_USE_FAKES=false switches to the real local models
 make check            # format + lint + typecheck
 make test             # hermetic unit tests
+```
+
+Real conversations use local open-source models only, so no API keys are needed
+(lands with PRD 001):
+
+```bash
+brew install ollama && ollama serve   # LLM runtime (separate terminal)
+ollama pull qwen3:8b                  # ~5 GB, default conversation + summary model
+brew install espeak-ng                # phonemes for Kokoro TTS
+# faster-whisper and Kokoro weights download on first voice run (~0.8 GB)
 ```
 
 ## Working in this repo (agentic workflow)

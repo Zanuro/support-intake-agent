@@ -100,8 +100,8 @@ To be decided in the first PRD (ADR in `docs/adr/`). Options worth weighing:
   surface area.
 - *Speech-to-speech model* — one realtime model; weakest control over extraction.
 
-**Vendors (pick per latency / quality / language coverage)** — LLM (Claude Haiku/Sonnet, GPT,
-Gemini), STT (ElevenLabs Scribe, Deepgram, Whisper), TTS (ElevenLabs, OpenAI, Cartesia).
+**Models** — owner decision (PRD 001): open-source and local. LLM via Ollama (Qwen3 8B default),
+STT faster-whisper, TTS Kokoro. Hosted vendors stay possible later as extra adapters.
 
 Whatever is chosen, external services sit behind a port with a Fake adapter so the unit lane stays
 hermetic (see `.agents/docs/external-service-di-pattern.md`).

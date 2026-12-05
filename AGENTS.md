@@ -83,7 +83,7 @@ Python 3.12, `uv` + `ruff` + `ty` + `pytest`. All commands from the repo root.
 | `make check` | format check + lint + typecheck (**green gate**) |
 | `make format` | auto-format + autofix |
 | `make test` / `make test-unit` | hermetic unit lane (**green gate**) |
-| `make test-integration` | real vendors; needs keys in `.env` |
+| `make test-integration` | real local models (Ollama, Whisper, Kokoro); needs them installed/pulled |
 | `make next-task` | show the next unblocked task |
 | `make run-tasks` | run all pending tasks, fresh CLI per task (`CLI=claude\|codex`) |
 | _run targets_ | added by the PRD that builds each channel (e.g. `make chat`) |
@@ -128,7 +128,7 @@ Before declaring a task done, verify every layer it touched:
 - **storage** — open the JSON written to `data/conversations/` and check the values, not just the
   shape (no empty fields, right status, right enum values).
 - **voice** — when audio code changed: STT on a sample clip and TTS output actually played/listened.
-- **integration** — `make test-integration` when an adapter or prompt contract changed and keys exist.
+- **integration** — `make test-integration` when an adapter or prompt contract changed and the local models are available.
 
 Record it in the task-closing commit body:
 
@@ -141,7 +141,7 @@ Skipped: voice — no audio code touched
 ```
 
 Acceptable skip reasons: "no conversation behaviour changed", "no storage write touched", "no audio
-code touched", "pure refactor — no runtime layer applies", "no API key available — <which>". Any
+code touched", "pure refactor — no runtime layer applies", "local model runtime unavailable — <which>". Any
 other skip counts as unverified.
 
 Playbook: `.agents/docs/task-verification-playbook.md`.

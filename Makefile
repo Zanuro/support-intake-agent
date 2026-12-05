@@ -27,7 +27,7 @@ test: test-unit ## Default test lane (hermetic unit tests)
 test-unit: ## Hermetic tests: Fake adapters, no network, no keys
 	uv run pytest tests/unit -q
 
-test-integration: ## Real-boundary tests (LLM / STT / TTS); needs keys in .env
+test-integration: ## Real local models (Ollama LLM, Whisper STT, Kokoro TTS); needs them installed
 	uv run pytest tests/integration -q -m integration
 
 next-task: ## Show the next unblocked task in .tasks/

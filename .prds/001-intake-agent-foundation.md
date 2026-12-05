@@ -1,6 +1,6 @@
 # PRD 001 — Intake agent foundation and core conversation (text + voice)
 
-- Status: **draft** — the architecture decision notes below are `unresolved` until the owner confirms them
+- Status: **draft** — ADR-A/B/C/D/G confirmed (2026-12-05); ADR-E and ADR-F await owner confirmation
 - Source brief: [`docs/assignment/`](../docs/assignment/README.md) · Scope checklist: [`docs/SCOPE.md`](../docs/SCOPE.md)
 - Proposed architecture + diagrams: [`docs/architecture.md`](../docs/architecture.md)
 - Covers: core requirements C1–C10 from SCOPE.md. Bonus features B1–B4 get their own PRDs; this PRD
@@ -109,25 +109,34 @@ A Python conversational intake agent the customer can talk to in a terminal, by 
   `asyncio_mode = auto`). Green gate is `make check && make test`. `make test-integration` runs tests
   marked `integration` against real vendors. CI runs check + unit tests on every push.
 - **Package:** `src/intake_agent/` (only `__init__` today). Layout inside it is decided here.
-- **Settings:** env vars with the `INTAKE_` prefix plus vendor keys (`ANTHROPIC_API_KEY`,
-  `ELEVENLABS_API_KEY`), see `.env.example`. `INTAKE_USE_FAKES=true` selects Fake adapters everywhere.
+- **Settings:** env vars with the `INTAKE_` prefix, see `.env.example`. `INTAKE_USE_FAKES=true`
+  selects Fake adapters everywhere. No paid API keys are needed: all models run locally.
 - **External-service pattern:** port (Protocol) + real adapter + Fake adapter + one factory that
   chooses by settings; constructor injection below the composition root; no monkeypatching
   (`.agents/docs/external-service-di-pattern.md`, `.agents/skills/python-design-patterns/`).
 - **Runtime output:** `data/conversations/` is git-ignored. Curated samples go to `docs/samples/`.
 - **Knowledge base folder** `knowledge_base/` exists (empty) for the later RAG PRD.
-- **Claude API facts relevant to design** (checked against the current API reference):
-  - Current models: Haiku 5.5 (`claude-haiku-5-5`, $0.10 / $0.50 per MTok in/out), Sonnet 5.5
-    (`claude-sonnet-5-5`, $2 / $10), Opus 5.5 (`claude-opus-5-5`, $4 / $20).
-  - Strict tool use (`strict: true` on the tool definition) guarantees tool inputs match the JSON
-    schema. Structured outputs (`output_config.format`, `messages.parse`) guarantee a response shape.
-  - On the 5.5 models, forcing a specific tool (`tool_choice` `any` / `tool`) returns a 400. Use
-    `auto` + strict tools + prompt instructions instead.
-  - Mid-conversation `system` messages are supported on the 5.5 models. They let per-turn state
-    ("still missing: urgency") be injected without breaking the prompt-cache prefix (tools → system →
-    history).
-  - The SDK retries retryable errors (default 2) and takes per-request timeouts, so we don't write our
-    own retry loop around the HTTP call.
+- **Owner decision: open-source, locally run models** for the LLM, STT and TTS (no hosted vendors for
+  now). Hosted vendors stay possible later as extra adapters behind the same ports.
+- **Target machine:** Apple Silicon (M3 Pro, 18 GB RAM). Everything (LLM, STT, TTS, plus the app)
+  must fit in memory at once. `espeak-ng` and `ffmpeg` are already installed. Ollama is not yet.
+- **LLM runtime facts relevant to design** (Ollama):
+  - Serves open-weight models locally over HTTP (`/api/chat`). The official `ollama` Python client has
+    an async client.
+  - Supports native **tool calling** for models trained for it (e.g. Qwen3, Llama 3.1+, gpt-oss),
+    and **structured output** by passing a JSON schema as `format`, which constrains decoding.
+  - Small open models produce malformed or missing tool calls more often than hosted frontier models.
+    Domain validation, tool errors fed back to the model, and per-turn caps absorb this; scenario evals
+    measure it.
+  - There is no prompt caching across requests in the hosted-API sense. Ollama keeps the model loaded
+    (`keep_alive`) and reuses the KV cache for a shared prefix, so keep the system prompt and tool list
+    stable and first.
+  - Reasoning models (Qwen3) can have thinking switched off per request for lower latency on
+    conversational turns.
+- **Speech runtime facts:** faster-whisper (CTranslate2) runs Whisper on CPU with int8, returns the
+  detected language, and is pip-installable on every platform. Kokoro (82M parameters, ONNX build)
+  speaks en / es / pt and more on CPU using `espeak-ng` for phonemes. Model weights download on first
+  use (about 0.5 GB for Whisper `small`, about 0.3 GB for Kokoro, about 5 GB for an 8B LLM at Q4).
 
 ## Implementation Contract
 
@@ -160,7 +169,9 @@ What must stay true, however the code is shaped:
     above debug level.
 11. **Channel independence.** The agent and session logic must not know whether input came from a
     keyboard, a microphone or a test script.
-12. **Hermetic unit lane.** `make test` never touches the network or needs keys.
+12. **Hermetic unit lane.** `make test` never touches the network, a model runtime or model weights.
+13. **Runs fully offline once models are pulled.** No customer data leaves the machine; no paid keys.
+    Missing runtime or model → a clear startup message saying exactly what to install or pull.
 
 ## Implementation Decisions
 
@@ -179,7 +190,7 @@ this section changes with them.
 | **Summariser** | End-of-conversation summary with structured output (`summary`, `key_points`, `customer_goal`, `next_action`); deterministic fallback from the ticket if the LLM call fails | `summarise(record) → Summary` | Uses `ChatModel` |
 | **Session runner** | Channel-agnostic loop: greet → receive → agent → send → persist; caps, Ctrl-C, closing, summary, final save | `run(channel) → ConversationRecord` | Orchestrates ports |
 | **Channels** | `TextChannel` (stdin/stdout), `VoiceChannel` (audio in → STT, TTS → audio out, prints text alongside), `ScriptedChannel` (list of utterances, for tests and demos) | `receive() → Utterance | EndOfInput`; `send(reply)` | Edge |
-| **Ports + adapters** | `ChatModel` (Anthropic / Fake scripted), `SpeechToText` (ElevenLabs / Fake), `TextToSpeech` (ElevenLabs / Fake), `AudioIO` (sounddevice / Fake), `ConversationRepository` (JSON files / in-memory), `Clock` + `IdGenerator` (system / fixed) | Protocols | Edge |
+| **Ports + adapters** | `ChatModel` (Ollama / Fake scripted), `SpeechToText` (faster-whisper / Fake), `TextToSpeech` (Kokoro / Fake), `AudioIO` (sounddevice / Fake), `ConversationRepository` (JSON files / in-memory), `Clock` + `IdGenerator` (system / fixed) | Protocols | Edge |
 | **Settings + composition root** | `Settings` (pydantic-settings, `INTAKE_` prefix); one factory module builds the app for a channel | `build_session(settings, channel_kind)` | Edge |
 
 Extension points reserved for the bonus PRDs (no code in this PRD):
@@ -224,7 +235,9 @@ One file per conversation at `data/conversations/<YYYY-MM-DD>/<conversation_id>.
 
 | Failure | Behaviour |
 |---|---|
-| LLM timeout / 5xx / rate limit (after SDK retries) | Reply with a fixed apology + ask to repeat; record error; after N consecutive failures close as `failed` with a goodbye line |
+| Ollama not running / model not pulled (startup) | Refuse to start with the exact fix (`ollama serve`, `ollama pull <model>`); never a stack trace |
+| LLM timeout / connection error mid-conversation (after one bounded retry) | Reply with a fixed apology + ask to repeat; record error; after N consecutive failures close as `failed` with a goodbye line |
+| LLM returns malformed tool-call JSON, an unknown tool, or text-only when a tool was needed | Tool error fed back once; then a fallback reply generated from state |
 | LLM returns no usable reply or exceeds the per-turn call cap | Fixed fallback reply asking for the next missing field (generated from state, no LLM) |
 | Tool input fails strict schema / domain validation | Returned to the model as a tool error with reasons; never stored |
 | STT empty / low-confidence / error | "Sorry, I didn't catch that" (TTS); error recorded; after N failures offer to switch to typing |
@@ -236,14 +249,14 @@ One file per conversation at `data/conversations/<YYYY-MM-DD>/<conversation_id>.
 
 ## Architecture Decision Notes
 
-### ADR-A: Conversation control — code-owned state, LLM-driven dialogue via strict tool calls
-Status: unresolved
+### ADR-A: Conversation control — code-owned state, LLM-driven dialogue via tool calls
+Status: ready
 Archive action: create ADR if shipped
 
 Decision:
-Code holds the ticket draft, phase and caps. Each turn the LLM sees a state brief and may call strict
-tools (`update_ticket`, `submit_ticket`, `end_conversation`); code validates each call and returns the
-result before the LLM writes its reply.
+Code holds the ticket draft, phase and caps. Each turn the LLM sees a state brief and may call tools
+(`update_ticket`, `submit_ticket`, `end_conversation`). Code validates each call against the tool
+schema and the domain rules and returns the result before the LLM writes its reply.
 
 Context:
 The brief grades natural conversation and reliable validated extraction. Voice adds a latency budget
@@ -263,76 +276,98 @@ Consequences:
 - Negative: turns that update fields cost two LLM calls (tool call → reply), adding latency.
 - Risks: model skips calling the tool and "remembers" a value only in prose → state brief makes
   missing fields explicit every turn; scenario tests assert on the stored ticket, not on reply text.
+  Small local models (ADR-B) make this more likely → if scenario evals show unreliable tool calls,
+  the agent can switch to a two-step turn (JSON-schema-constrained extraction call, then reply call)
+  behind the same `respond` interface without touching the domain.
 
 Confirmation:
 Unit tests drive the agent with a scripted Fake model and assert state transitions; no code path
 writes ticket fields except the domain `apply`; scenario runs show rejection → re-ask → acceptance.
 
 Missing info:
-Owner confirmation of this option over the single structured-output call.
+None (confirmed by owner 2026-12-05).
 
-### ADR-B: LLM vendor and model per job
-Status: unresolved
+### ADR-B: LLM — open-weight model served locally by Ollama
+Status: ready
 Archive action: create ADR if shipped
 
 Decision:
-Anthropic Claude via the official `anthropic` Python SDK behind the `ChatModel` port. Model per job
-configurable by settings. Proposed: conversation turns on Claude Haiku 5.5 (lowest latency and
-cost, low effort); summary on Claude Sonnet 5.5 (quality of key points matters more than speed,
-runs once). Prompt caching on tools + system prompt.
+The `ChatModel` port gets an Ollama adapter (official async `ollama` client) using native tool calling,
+and JSON-schema `format` for the summary. The model is a setting per job (`INTAKE_LLM_MODEL`,
+`INTAKE_SUMMARY_MODEL`). Default for both: **Qwen3 8B** (`qwen3:8b`), with thinking off for
+conversation turns. **gpt-oss 20B** (`gpt-oss:20b`) is the quality option if evals show the 8B model
+mis-extracting.
 
 Context:
-The brief asks to choose "considering the use case". Voice turns are latency-bound and run up to two
-calls per turn; the summary runs once per conversation off the critical path.
+Owner decision: open-source models for now, run locally. The machine has 18 GB of memory shared by
+the LLM, Whisper and Kokoro. Voice turns are latency-bound and run up to two LLM calls. The brief
+asks for a model chosen "considering the use case", so the rationale is written down.
 
 Alternatives considered:
-- Opus 5.5 for everything: best quality, the API's default choice, but slower and ~40× Haiku's
-  price per turn; worth it only if Haiku mis-extracts in the scenario evals.
-- Sonnet 5.5 for turns: middle ground if Haiku proves unreliable.
-- OpenAI / Gemini: viable; no advantage for this case and splits tooling.
+- Llama 3.1 8B: solid tool calling, weaker Spanish and Portuguese, which matters for B2.
+- Mistral Small 24B / Gemma 27B class: better quality, but around 14–17 GB at Q4 leaves no room for
+  speech models on 18 GB.
+- gpt-oss 20B as the default: strongest tool use in this size class, about 13 GB and slower per turn.
+  Kept as the setting-level upgrade.
+- llama.cpp server or vLLM directly: more control, more setup for the grader. Ollama is one
+  `brew install` plus `ollama pull`.
+- Hosted Claude (originally proposed): better extraction, but needs paid keys and sends data off the
+  machine. Remains possible later as another adapter behind the same port.
 
 Consequences:
-- Positive: fast, cheap turns; summary quality where it shows.
-- Negative: two models to prompt-test.
-- Risks: Haiku misses subtle extractions → scenario evals in the integration lane; model ids are
-  settings, so upgrading the turn model is a config change.
+- Positive: free, offline, private (no customer data leaves the machine); grader needs no keys.
+- Negative: weaker tool-call reliability than frontier hosted models; first run downloads about 5 GB;
+  latency depends on the grader's hardware.
+- Risks: malformed or missing tool calls → schema validation + tool errors fed back + caps + fallback
+  replies; scenario evals in the integration lane measure the extraction success rate per model.
+  The two-step fallback in ADR-A stays available.
 
 Confirmation:
-`metadata.models` in every record; integration scenarios pass on the configured models.
+`metadata.models` in every record; integration scenarios pass on the configured model; no hosted-LLM
+SDK in `pyproject.toml` unless a later ADR adds one.
 
 Missing info:
-Owner choice of turn model (Haiku 5.5 vs Sonnet 5.5 vs Opus 5.5) and summary model.
+None. The model tag is a setting; changing the default needs no new ADR.
 
-### ADR-C: Speech vendor — ElevenLabs Scribe (STT) + ElevenLabs Flash TTS
-Status: unresolved
+### ADR-C: Speech — faster-whisper (STT) + Kokoro (TTS), both local and open-source
+Status: ready
 Archive action: create ADR if shipped
 
 Decision:
-Use ElevenLabs for both STT (Scribe, batch per utterance, returns detected language) and TTS (Flash,
-low-latency multilingual voice) behind `SpeechToText` / `TextToSpeech` ports.
+`SpeechToText` adapter on **faster-whisper** (Whisper `small` by default, int8 on CPU, language
+detection on). `TextToSpeech` adapter on **Kokoro** (ONNX build, one voice per supported language).
+Model sizes and voices are settings.
 
 Context:
-Core requirement; voice quality dominates the demo; multi-language is a bonus. One vendor means one
-key and one SDK.
+Owner decision: open-source speech, run locally. Voice is a core requirement and voice quality carries
+the demo. Multi-language (B2) needs STT language detection and TTS voices for es/pt.
 
 Alternatives considered:
-- Deepgram (STT) + Cartesia/ElevenLabs (TTS): strong streaming latency, two vendors.
-- OpenAI transcription + OpenAI TTS: one vendor, fewer voices.
-- Local Whisper: offline and free, slow on CPU, heavier setup for the grader.
+- mlx-whisper: fastest on Apple Silicon, but Mac-only. Could be added later as a second STT adapter.
+- whisper.cpp: fast, but needs a native build or binary bindings; more setup.
+- Piper TTS: very fast and light, with many language voices; sounds more robotic. Fallback if Kokoro
+  is too slow on the grader's hardware.
+- Coqui XTTS: voice cloning and high quality, but heavy (needs torch) and the licence restricts
+  commercial use.
+- Hosted ElevenLabs (originally proposed): best voices, but needs a paid key and network access.
 
 Consequences:
-- Positive: natural voices, built-in language detection helps B2.
-- Negative: two network round-trips per voice turn; requires a paid key.
-- Risks: order numbers mis-transcribed → domain normaliser + mandatory read-back of critical fields.
+- Positive: free, offline, private; language detection and multilingual voices come built in.
+- Negative: CPU inference adds latency (rough budget on an M3 Pro: STT about 0.5–1.5 s per utterance,
+  TTS about 0.3–1 s per reply); about 0.8 GB of weights to download.
+- Risks: order numbers mis-transcribed → domain normaliser + mandatory read-back of critical fields;
+  slow hardware → smaller Whisper model setting, Piper fallback adapter.
 
 Confirmation:
-Integration tests: STT on a fixture clip returns expected text; TTS returns playable audio.
+Integration tests: STT on a committed fixture clip returns the expected text and language; TTS returns
+non-empty audio at the expected sample rate. Turn latency is measured in slice 8 and recorded in
+the README.
 
 Missing info:
-Owner confirmation of vendor (and whether an ElevenLabs key is available).
+None. Engines are swappable behind the ports.
 
 ### ADR-D: Voice interaction mode — turn-based terminal (push-to-talk)
-Status: unresolved
+Status: ready
 Archive action: create ADR if shipped
 
 Decision:
@@ -356,7 +391,7 @@ Confirmation:
 `make voice` runs a full conversation; channel code contains no agent logic.
 
 Missing info:
-Owner choice: terminal push-to-talk vs a small web UI.
+None (confirmed by owner 2026-12-05).
 
 ### ADR-E: Persistence — one JSON record per conversation, schema v1, saved every turn
 Status: unresolved
@@ -389,8 +424,8 @@ Status: unresolved
 Archive action: create ADR if shipped
 
 Decision:
-Implement the turn loop directly on the Anthropic SDK (manual tool loop, bounded) instead of
-LangGraph or another framework.
+Implement the turn loop directly on the `ChatModel` port (manual tool loop, bounded; the Ollama
+adapter uses the plain `ollama` client) instead of LangGraph, LangChain or another framework.
 
 Context:
 The loop is small (≤3 model calls per turn, three tools). Graders read the code; fewer layers make
@@ -399,8 +434,8 @@ the design visible.
 Alternatives considered:
 - LangGraph: built-in checkpointing and graph visualisation; adds a dependency and concepts for little
   gain here. Skills exist in the repo if this changes.
-- Anthropic SDK tool runner (beta helper): less loop code, but less control over caps, state injection
-  and error mapping.
+- LangChain / LlamaIndex agent wrappers over Ollama: less loop code, but hide the prompt and tool-call
+  handling we need to control and test, and add heavy dependencies.
 
 Consequences:
 - Positive: full control over caps, errors and state; easy to test with a scripted Fake.
@@ -429,7 +464,7 @@ Alternatives considered:
 
 Consequences:
 - Positive: fast, free CI; real behaviour still checked before a PR.
-- Negative: integration lane needs keys and costs a little per run.
+- Negative: integration lane needs Ollama running and model weights pulled, and is slow on CPU.
 - Risks: Fakes drift from reality → adapter contract tests in the integration lane.
 
 Confirmation:
@@ -452,8 +487,9 @@ None
   stored record for happy path, correction, incomplete, abandoned (EOF), vendor failure.
 - **Summariser:** structured output parsed; fallback used when the Fake raises.
 - **Schema test:** record JSON field set and `schema_version` pinned.
-- **Integration lane:** Anthropic tool-call round-trip; ElevenLabs STT on a fixture clip and TTS
-  returns audio; 6 scripted scenarios against the real LLM (happy path, multi-field first turn,
+- **Integration lane** (needs Ollama running with the model pulled; skips with a clear reason
+  otherwise): Ollama tool-call round-trip; faster-whisper on a committed fixture clip; Kokoro returns
+  audio; 6 scripted scenarios against the real local LLM (happy path, multi-field first turn,
   invalid order number then valid, correction after read-back, refuses order number → incomplete,
   prompt injection attempt) asserting on the stored record.
 - No prior-art tests yet besides the smoke test; the first slice sets the pattern.
@@ -469,25 +505,30 @@ Suggested slices, in order. Each one ends green on `make check && make test`.
    domain validation and JSON repository → one record on disk. Establishes module layout, settings,
    composition root and the Fake pattern.
 2. **Full ticket schema + validators:** all fields, normalisers, rejection reasons, field history.
-3. **Real LLM adapter + prompts:** Anthropic `ChatModel` with strict tools, prompt caching, error
-   mapping; state brief; first integration test; manual conversation run.
+3. **Real LLM adapter + prompts:** Ollama `ChatModel` with tool calling, tool-schema validation,
+   startup checks (runtime up, model pulled), error mapping; state brief; first integration test;
+   manual conversation run.
 4. **Flow rules:** confirmation read-back, corrections, caps, `incomplete` / `abandoned` closes,
    ticket id.
 5. **Summary:** summariser with structured output + fallback; stored in the record.
 6. **Error-handling hardening:** LLM failure fallbacks, Ctrl-C/EOF, storage failure, injection scenario.
-7. **Speech ports + ElevenLabs adapters:** STT/TTS with Fakes and integration tests.
+7. **Speech ports + local adapters:** faster-whisper STT and Kokoro TTS with Fakes, a fixture clip and
+   integration tests.
 8. **Voice channel:** audio I/O, `make voice`, STT failure → retry / switch to typing, TTS failure → text.
 9. **Scenario runner + samples:** scripted scenarios in the integration lane; curated records in
    `docs/samples/`.
 10. **Regression task:** run every verification layer end to end (unit, conversation, storage, voice).
 
-Risky areas: tool-loop prompt quality on the turn model (slice 3), audio devices (slice 8), latency
-budget per voice turn (measure in slice 8, record in the README).
+Risky areas: tool-call reliability of the local 8B model (slice 3; measure with scenarios early and
+switch to the ADR-A two-step fallback if needed), audio devices (slice 8), latency per voice turn on
+CPU/Metal (measure in slice 8, record in the README), memory pressure with LLM + Whisper + Kokoro
+loaded together.
 
 Expected verification layers per slice: unit always; conversation from slice 1; storage from slice 1;
 voice in slices 7–8; integration whenever an adapter or prompt changes.
 
-Slices 1–6 depend on ADR-A, B, E, F being confirmed; 7–8 on ADR-C and D.
+Slices 1–6 depend on ADR-E and ADR-F being confirmed (A and B are). Slices 7–8 depend on C and D,
+which are confirmed.
 
 ## Out of Scope
 
@@ -501,9 +542,10 @@ Slices 1–6 depend on ADR-A, B, E, F being confirmed; 7–8 on ADR-C and D.
 
 - Default product framing (Nimbus Gear, the `NG-` order format, the category list) is invented for the
   case and can change before slice 2 at no cost.
-- Rough cost per conversation with the proposed models (~10 turns, ~1.5 LLM calls per turn, ~3k input
-  tokens each, cached prefix): well under one cent on Haiku 5.5; speech costs dominate. Worth stating in
-  the README.
-- Scalability notes for the README (not built): stateless session workers behind a queue, record store
+- Running cost is zero (local models); the trade is hardware and latency. The README should give the
+  measured turn latency and memory footprint, and name hosted LLM/speech adapters as the obvious
+  upgrade path behind the existing ports.
+- Scalability notes for the README (not built): stateless session workers behind a queue, model
+  serving moved from local Ollama to a GPU inference server (vLLM / TGI) or a hosted API, record store
   moved to object storage or a database, per-tenant prompts/config, tracing per turn, streaming
   STT/LLM/TTS for latency.

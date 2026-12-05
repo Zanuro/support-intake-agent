@@ -1,7 +1,7 @@
 # Architecture
 
 > **Status: proposed** in [PRD 001](../.prds/001-intake-agent-foundation.md). The decisions behind it
-> (ADR-A…F in the PRD) are still `unresolved`. When the PRD ships, `/archive` turns the confirmed ones
+> are ADR-A…F in the PRD: A–D are confirmed, E–F are pending. When the PRD ships, `/archive` turns the confirmed ones
 > into ADRs in [adr/](adr/) and this file becomes the description of what was built.
 
 ## 1. Idea in one paragraph
@@ -47,8 +47,8 @@ flowchart TB
 
     subgraph vendors["⑤ Outside world"]
         direction LR
-        anthropic[("Anthropic Claude")]
-        eleven[("ElevenLabs · mic / speaker")]
+        ollama[("Ollama · local open model<br/>qwen3:8b default")]
+        eleven[("faster-whisper · Kokoro · mic / speaker")]
         files[("data/conversations/*.json")]
     end
 
@@ -61,7 +61,7 @@ flowchart TB
     agent --> tools --> domain
     agent --> llm
     summariser --> llm
-    llm --> anthropic
+    llm --> ollama
     speech --> eleven
     repo --> files
 
@@ -82,13 +82,13 @@ sequenceDiagram
     participant V as VoiceChannel
     participant S as Session runner
     participant A as Intake agent
-    participant L as ChatModel (Claude)
+    participant L as ChatModel (Ollama)
     participant D as Ticket domain
     participant R as Repository
 
     C->>V: speaks
     V->>V: record utterance (AudioIO)
-    V->>V: SpeechToText → text, language, confidence
+    V->>V: SpeechToText (faster-whisper) → text, language, confidence
     V->>S: Utterance
     S->>A: respond(state, utterance)
     A->>L: system + tools + history + state brief
@@ -100,11 +100,11 @@ sequenceDiagram
     A-->>S: TurnOutcome(reply, state', field_events)
     S->>R: save(record) — atomic, every turn
     S->>V: reply
-    V->>V: TextToSpeech → audio → speaker
+    V->>V: TextToSpeech (Kokoro) → audio → speaker
     V-->>C: hears reply
 ```
 
-Per-turn limits are at most 3 LLM calls and SDK timeouts with built-in retries. On failure, the agent
+Per-turn limits are at most 3 LLM calls, a request timeout and one bounded retry. On failure, the agent
 uses a fallback reply built from state, with no LLM call.
 
 ## 4. Conversation lifecycle
@@ -203,9 +203,9 @@ classDiagram
 
 | Port | Real adapter (proposed) | Fake (unit lane) |
 |---|---|---|
-| `ChatModel` | Anthropic SDK: strict tools, prompt caching, timeouts | Scripted responses and tool calls; can raise on demand |
-| `SpeechToText` | ElevenLabs Scribe | Returns scripted text / language / confidence; can return empty or raise |
-| `TextToSpeech` | ElevenLabs Flash | Records the text it was asked to speak |
+| `ChatModel` | Ollama (`ollama` async client): native tool calling, JSON-schema `format` for the summary, `keep_alive` | Scripted responses and tool calls; can return malformed calls or raise on demand |
+| `SpeechToText` | faster-whisper (`small`, int8, CPU) | Returns scripted text / language / confidence; can return empty or raise |
+| `TextToSpeech` | Kokoro (ONNX) | Records the text it was asked to speak |
 | `AudioIO` | `sounddevice` mic + speaker | Feeds fixture bytes; swallows playback |
 | `ConversationRepository` | JSON files, atomic replace | In-memory dict |
 | `Clock`, `IdGenerator` | System time, ULID/UUID | Fixed values for reproducible records |
@@ -221,6 +221,9 @@ classDiagram
 
 ## 8. Scaling path (for the README, not built)
 
+- **Model serving:** local Ollama is a single-user setup. At scale the same `ChatModel` port points
+  at a GPU inference server (vLLM / TGI) or a hosted API, and speech moves to GPU workers or a speech
+  vendor behind the same ports.
 - **Concurrency:** the session runner is per-conversation and stateless between turns apart from the
   record, so it can run as N workers behind a websocket or telephony gateway.
 - **State and storage:** move the record from local JSON to object storage or Postgres (JSONB) behind

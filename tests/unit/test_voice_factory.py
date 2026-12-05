@@ -1,5 +1,7 @@
 """Voice wiring: settings pick the audio source; voice startup checks audio and speech first."""
 
+import io
+
 import pytest
 
 from intake_agent.audio.sounddevice_adapter import SoundDeviceAudio
@@ -58,3 +60,17 @@ def test_push_to_talk_limits_come_from_the_environment(monkeypatch):
     options = voice_options(Settings(_env_file=None))
 
     assert options == VoiceOptions(max_record_s=12.5, misses_before_typing=3)
+
+
+async def test_the_voice_channel_can_print_to_a_given_stream_instead_of_the_terminal(tmp_path):
+    settings = Settings(
+        use_fakes=True,
+        voice_input_dir=utterance_folder(tmp_path),
+        voice_output_dir=tmp_path / "out",
+    )
+    screen = io.StringIO()
+
+    channel = await open_voice_channel(settings, output=screen)
+    await channel.send("What is your order number?")
+
+    assert "agent> What is your order number?" in screen.getvalue()

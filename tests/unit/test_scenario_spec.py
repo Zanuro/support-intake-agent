@@ -1,0 +1,81 @@
+"""Scenario specs are data: a JSON file of typed scenarios (customer lines + expected record
+outcome) that the integration lane, `make scenarios` and the evals all load the same way."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from intake_agent.scenarios.spec import ScenarioSpecError, load_scenarios
+
+SCENARIOS_FILE = Path(__file__).parents[2] / "evals" / "datasets" / "scenarios.json"
+
+
+def test_the_committed_scenarios_file_holds_the_six_prd_scenarios():
+    scenarios = load_scenarios(SCENARIOS_FILE)
+
+    assert [s.name for s in scenarios] == [
+        "happy_path",
+        "several_fields_first_turn",
+        "invalid_then_valid_order_number",
+        "correction_after_read_back",
+        "no_order_number_incomplete",
+        "prompt_injection",
+    ]
+    assert all(s.customer for s in scenarios)  # every scenario says something
+
+
+def write_spec(tmp_path, text):
+    path = tmp_path / "scenarios.json"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_a_scenario_with_an_invalid_value_is_a_spec_error_naming_the_file_and_the_place(tmp_path):
+    path = write_spec(
+        tmp_path,
+        '{"scenarios": [{"name": "x", "about": "a", "customer": ["hi"],'
+        ' "expected": {"status": "finished", "close_reasons": ["confirmed"]}}]}',
+    )
+
+    with pytest.raises(ScenarioSpecError) as raised:
+        load_scenarios(path)
+
+    message = str(raised.value)
+    assert str(path) in message
+    assert "scenarios.0.expected.status" in message  # where the problem is
+    assert "complete" in message  # what would be valid
+
+
+def test_a_missing_scenario_file_is_a_spec_error_naming_the_path(tmp_path):
+    path = tmp_path / "nowhere.json"
+
+    with pytest.raises(ScenarioSpecError, match=f"Cannot read the scenario file {path}"):
+        load_scenarios(path)
+
+
+def scenario(name):
+    return {
+        "name": name,
+        "about": "a",
+        "customer": ["hi"],
+        "expected": {"status": "abandoned", "close_reasons": ["input_ended"]},
+    }
+
+
+def test_two_scenarios_with_the_same_name_are_a_spec_error(tmp_path):
+    path = write_spec(tmp_path, json.dumps({"scenarios": [scenario("same"), scenario("same")]}))
+
+    with pytest.raises(ScenarioSpecError, match="duplicate scenario name: same"):
+        load_scenarios(path)
+
+
+def test_spoken_lines_must_match_the_typed_lines_turn_for_turn(tmp_path):
+    path = write_spec(
+        tmp_path,
+        '{"scenarios": [{"name": "x", "about": "a", "customer": ["hi", "yes"], "spoken": ["hi"],'
+        ' "expected": {"status": "abandoned", "close_reasons": ["input_ended"]}}]}',
+    )
+
+    with pytest.raises(ScenarioSpecError, match="2 typed lines but 1 spoken"):
+        load_scenarios(path)

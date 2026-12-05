@@ -141,6 +141,14 @@ def test_unknown_category_is_rejected_with_the_allowed_values():
         ("emergency", "critical"),
         ("no rush", "low"),
         ("normal", "medium"),
+        # Hedged everyday phrasing (qwen3 passed "fairly urgent" through verbatim in TASK-003).
+        ("fairly urgent", "high"),
+        ("quite urgent", "high"),
+        ("pretty urgent", "high"),
+        ("somewhat urgent", "medium"),
+        ("kind of urgent", "medium"),
+        ("not very urgent", "low"),
+        ("not that urgent", "low"),
     ],
 )
 def test_urgency_synonyms_map_to_the_fixed_scale(said, urgency):

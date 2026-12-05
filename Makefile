@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup chat voice check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
+.PHONY: help setup chat voice scenarios check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -12,6 +12,11 @@ chat: ## Text conversation in the terminal
 
 voice: ## Push-to-talk voice conversation (real local models: Ollama, Whisper, Kokoro)
 	INTAKE_USE_FAKES=false uv run python -m intake_agent --voice
+
+N ?= 3
+CHANNEL ?= both
+scenarios: ## Replay the PRD scenarios N times on the real local models, print the table (N=3 CHANNEL=both|text|voice)
+	INTAKE_USE_FAKES=false uv run python -m intake_agent.scenarios --runs $(N) --channel $(CHANNEL)
 
 check: ## Green gate: format check + lint + typecheck
 	uv run ruff format --check src tests

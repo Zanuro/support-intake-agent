@@ -5,6 +5,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from functools import partial
+from typing import TextIO
 
 from ollama import AsyncClient
 
@@ -134,9 +135,10 @@ def make_audio(settings: Settings) -> AudioIO:
     return WavFileAudio(settings.voice_input_dir, speaker=speaker)
 
 
-async def open_voice_channel(settings: Settings) -> Channel:
+async def open_voice_channel(settings: Settings, output: TextIO | None = None) -> Channel:
     """The push-to-talk channel (ADR-D), its audio and speech models checked to be ready, so a
-    missing microphone or model stops startup instead of the conversation."""
+    missing microphone or model stops startup instead of the conversation. It prints to `output`
+    (default: the terminal)."""
     audio = make_audio(settings)
     speech = make_speech(settings)
     try:
@@ -151,7 +153,7 @@ async def open_voice_channel(settings: Settings) -> Channel:
         tts=speech.tts,
         audio=audio,
         read_line=press_enter if file_driven else partial(read_line, sys.stdin),
-        output=sys.stdout,
+        output=output if output is not None else sys.stdout,
         options=voice_options(settings),
     )
 

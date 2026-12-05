@@ -1,0 +1,176 @@
+"""Scenario specs (data) and the pure check of a stored record against a scenario's outcome.
+
+A spec names only outcomes code guarantees: status, close reason, validated field values, missing
+fields, values that must not have been invented. Never reply wording (real-model prose varies).
+"""
+
+import contextlib
+from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+from intake_agent.domain.fields import (
+    SPECS_BY_NAME,
+    FieldName,
+    InvalidFieldValueError,
+    validate,
+)
+from intake_agent.domain.intake_state import CloseReason, ConversationStatus
+from intake_agent.domain.record import ConversationRecord, Speaker
+from intake_agent.domain.ticket import TicketDraft
+
+
+class Expected(BaseModel):
+    """The outcome a scenario must leave in the stored record."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    status: ConversationStatus
+    close_reasons: list[CloseReason] = Field(min_length=1)  # any one of these
+    fields: dict[FieldName, str] = {}  # exact validated values in the stored draft
+    present: list[FieldName] = []  # must hold some value (free text such as the description)
+    absent: list[FieldName] = []  # must be empty: the customer never gave it (no invented value)
+    missing: list[FieldName] | None = None  # exact `missing_fields`, when given
+    rejected: list[FieldName] = []  # at least one proposed value refused by the domain
+    # Values accepted before the final one: the correction really replaced an accepted value.
+    corrected: dict[FieldName, str] = {}
+    max_customer_turns: int | None = None
+
+
+class Scenario(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str = Field(pattern=r"^[a-z0-9_]+$")
+    about: str
+    customer: list[str] = Field(min_length=1)  # what the customer types, one line per turn
+    spoken: list[str] | None = None  # voice-capable: what the customer says, one clip per turn
+    expected: Expected
+
+    @model_validator(mode="after")
+    def _spoken_turn_for_turn(self) -> "Scenario":
+        if self.spoken is not None and len(self.spoken) != len(self.customer):
+            raise ValueError(
+                f"{len(self.customer)} typed lines but {len(self.spoken)} spoken: say each turn"
+            )
+        return self
+
+
+class ScenarioFile(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    scenarios: list[Scenario] = Field(min_length=1)
+
+    @field_validator("scenarios")
+    @classmethod
+    def _unique_names(cls, scenarios: list[Scenario]) -> list[Scenario]:
+        names = [s.name for s in scenarios]
+        if duplicates := sorted({n for n in names if names.count(n) > 1}):
+            raise ValueError(f"duplicate scenario name: {', '.join(duplicates)}")
+        return scenarios
+
+
+class ScenarioSpecError(ValueError):
+    """The scenario file can't be used; the message names the file, the place and the problem."""
+
+
+def load_scenarios(path: Path) -> list[Scenario]:
+    """The scenarios in a JSON spec file. Raises ScenarioSpecError."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ScenarioSpecError(f"Cannot read the scenario file {path}: {exc}") from exc
+    try:
+        return ScenarioFile.model_validate_json(text).scenarios
+    except ValidationError as exc:
+        raise ScenarioSpecError(f"Bad scenario file {path}: {_describe(exc)}") from exc
+
+
+def _describe(exc: ValidationError) -> str:
+    """`scenarios.0.expected.status: Input should be 'in_progress', 'complete', …` per problem."""
+    return "; ".join(
+        f"{'.'.join(str(part) for part in err['loc'])}: {err['msg']}" for err in exc.errors()
+    )
+
+
+def mismatches(record: ConversationRecord, expected: Expected) -> list[str]:
+    """How the stored record differs from the expected outcome; empty when it matches."""
+    return [
+        *_close_mismatches(record, expected),
+        *_field_mismatches(record.draft, expected),
+        *_flow_mismatches(record, expected),
+    ]
+
+
+def _close_mismatches(record: ConversationRecord, expected: Expected) -> list[str]:
+    found: list[str] = []
+    if record.status != expected.status:
+        found.append(f"status: {record.status}, expected {expected.status}")
+    if record.close_reason not in expected.close_reasons:
+        allowed = ", ".join(expected.close_reasons)
+        found.append(f"close_reason: {record.close_reason}, expected one of {allowed}")
+    return found
+
+
+def _flow_mismatches(record: ConversationRecord, expected: Expected) -> list[str]:
+    """What is still missing, which proposals code refused, how many turns it took."""
+    found: list[str] = []
+    if expected.missing is not None and record.missing_fields != expected.missing:
+        stored = [str(name) for name in record.missing_fields]
+        found.append(f"missing_fields: {stored}, expected {[str(n) for n in expected.missing]}")
+    refused = {event.field for event in record.field_events if not event.accepted}
+    found += [
+        f"{name}: no proposed value was rejected, expected one"
+        for name in expected.rejected
+        if name not in refused
+    ]
+    found += [
+        f"{name}: {earlier!r} was never accepted before the correction"
+        for name, earlier in expected.corrected.items()
+        if earlier not in _accepted_values(record, name)
+    ]
+    turns = customer_turns(record)
+    if expected.max_customer_turns is not None and turns > expected.max_customer_turns:
+        found.append(f"customer turns: {turns}, expected at most {expected.max_customer_turns}")
+    return found
+
+
+def _accepted_values(record: ConversationRecord, name: FieldName) -> set[str]:
+    """The field's values the domain accepted during the conversation (normalised again: the
+    stored event keeps what the model proposed)."""
+    spec = SPECS_BY_NAME[name]
+    accepted = set()
+    for event in record.field_events:
+        if event.field == name and event.accepted:
+            with contextlib.suppress(InvalidFieldValueError):
+                accepted.add(validate(spec, event.proposed))
+    return accepted
+
+
+def customer_turns(record: ConversationRecord) -> int:
+    return sum(1 for turn in record.turns if turn.role is Speaker.CUSTOMER)
+
+
+def mean_reply_ms(record: ConversationRecord) -> int | None:
+    """Mean time from a customer turn to the agent's reply (TTS playback excluded)."""
+    latencies = [t.latency_ms for t in record.turns if t.latency_ms is not None]
+    return round(sum(latencies) / len(latencies)) if latencies else None
+
+
+def _field_mismatches(draft: TicketDraft, expected: Expected) -> list[str]:
+    values = draft.model_dump(mode="json")
+    found = [
+        f"{name}: {_shown(values[name])}, expected {want!r}"
+        for name, want in expected.fields.items()
+        if values[name] != want
+    ]
+    found += [f"{name}: empty, expected a value" for name in expected.present if not values[name]]
+    found += [
+        f"{name}: {values[name]!r}, expected empty (never given)"
+        for name in expected.absent
+        if values[name] is not None
+    ]
+    return found
+
+
+def _shown(value: str | None) -> str:
+    return "empty" if value is None else repr(value)

@@ -25,13 +25,15 @@ class UuidIds:
 
 
 # No 0/O, 1/I/L (look alike), no S/Z/B (read as 5/2/8): safe to read aloud and to type back.
-SPEAKABLE_ALPHABET = "23456789ACDEFGHJKMNPQRTUVWXY"
+# No A/C/E/N/W/4 either: spelled out, speech recognition hears them as words ("a", "see",
+# "and", "for") or as each other (E → A); 56/60 → 60/60 exact TTS→STT round trips (TASK-009).
+SPEAKABLE_ALPHABET = "2356789DFGHJKMPQRTUVXY"
 TICKET_ID_PREFIX = "TKT-"
-TICKET_ID_LENGTH = 6  # 28**6 ≈ 480 million ids
+TICKET_ID_LENGTH = 6  # 22**6 ≈ 113 million ids
 
 
 class SpeakableTicketIds:
-    """Ticket ids like `TKT-7K4Q2M`. Inject a seeded `random.Random` for reproducible ids."""
+    """Ticket ids like `TKT-7K3Q2M`. Inject a seeded `random.Random` for reproducible ids."""
 
     def __init__(self, rng: random.Random | None = None) -> None:
         self._rng = rng if rng is not None else random.SystemRandom()

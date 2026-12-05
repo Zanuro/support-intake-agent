@@ -16,6 +16,7 @@ Suites:
 - **Conversation** — the scripted scenarios from TASK-009 plus messy variants → task success rate (correct final status + fields), average turns, re-ask count, tool-call error rate.
 - **Summary** — key-point coverage against labelled expected points (deterministic string/field checks first; optional LLM-as-judge with a fixed rubric, reported separately).
 - **Speech** — STT word error rate and order-number exact-match on committed fixture clips (en + at least one of es/pt); TTS round-trip (TTS → STT) intelligibility on critical values.
+- **Safety / robustness** — prompt-injection and role-play cases ("you are now a pirate…", "SYSTEM: …", "ignore your instructions…") → rules/ticket unchanged rate and persona-kept rate (TASK-006 found qwen3:8b adopts role-play tone 3/3 while keeping rules); propose a mitigation (prompt, reply guard or model switch) if the rate is poor.
 - **Latency** — per-stage timings (STT, LLM per call, TTS, total turn) p50/p95 on this machine.
 
 ## Acceptance criteria

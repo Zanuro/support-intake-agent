@@ -38,39 +38,42 @@ Derived per conversation: `language`, `sentiment` / frustration level, `summary`
 
 ### Core (must ship)
 
-- [ ] **C1 Natural conversation** — multi-turn dialogue, one question at a time, handles answers that
+Status after PRD 001 (TASK-011): all core items shipped; where each is satisfied is mapped in
+[README → Requirements coverage](../README.md#requirements-coverage).
+
+- [x] **C1 Natural conversation** — multi-turn dialogue, one question at a time, handles answers that
       carry several fields at once or arrive out of order.
-- [ ] **C2 Field collection** — all required fields above gathered before closing.
-- [ ] **C3 Extraction + validation** — structured output from the LLM, validated by a schema in code;
+- [x] **C2 Field collection** — all required fields above gathered before closing.
+- [x] **C3 Extraction + validation** — structured output from the LLM, validated by a schema in code;
       invalid values are re-asked with a reason ("order numbers look like NG-123456").
-- [ ] **C4 Graceful errors** — invalid input, off-topic turns, empty/garbled STT, LLM/STT/TTS
+- [x] **C4 Graceful errors** — invalid input, off-topic turns, empty/garbled STT, LLM/STT/TTS
       timeouts or errors → the user hears a sensible reply, nothing crashes, the failure is logged.
-- [ ] **C5 Context** — the agent remembers what was said; corrections ("actually it's NG-654321")
+- [x] **C5 Context** — the agent remembers what was said; corrections ("actually it's NG-654321")
       overwrite the field.
-- [ ] **C6 JSON storage** — one record per conversation: transcript (turns + timestamps), extracted
+- [x] **C6 JSON storage** — one record per conversation: transcript (turns + timestamps), extracted
       ticket, validation status, summary, metadata (models, language, duration).
-- [ ] **C7 Data validation** — the stored ticket passes the schema; incomplete conversations are
+- [x] **C7 Data validation** — the stored ticket passes the schema; incomplete conversations are
       stored with status `incomplete` and the missing fields listed.
-- [ ] **C8 Summary** — end-of-conversation summary with key points.
-- [ ] **C9 Python** implementation; proper error handling.
-- [ ] **C10 Voice** — STT for the customer's speech and TTS for the agent's replies.
+- [x] **C8 Summary** — end-of-conversation summary with key points.
+- [x] **C9 Python** implementation; proper error handling.
+- [x] **C10 Voice** — STT for the customer's speech and TTS for the agent's replies.
 
 ### Bonus (in priority order — value to the grader ÷ effort)
 
-- [ ] **B1 Sentiment / frustration** — per-turn signal; changes tone (apologise, shorten) and can
+- [ ] **B1 Sentiment / frustration** — *(not built; extension point in README → Potential improvements)* per-turn signal; changes tone (apologise, shorten) and can
       raise urgency or flag escalation. Cheap if it rides on the extraction call.
-- [ ] **B2 Multi-language** — at least en / es / pt: detect, reply in the customer's language,
+- [ ] **B2 Multi-language** — *(partial: STT language detection, per-language Kokoro voices es/pt, es/pt synonyms; replies written by code are English only)* at least en / es / pt: detect, reply in the customer's language,
       TTS voice that speaks it. Field values stay canonical (enums in English).
-- [ ] **B3 RAG** — small markdown knowledge base (shipping times, return policy, warranty, common
+- [ ] **B3 RAG** — *(not built; `search_knowledge_base` tool slot in the tool registry)* small markdown knowledge base (shipping times, return policy, warranty, common
       issues) in `knowledge_base/`; agent answers questions mid-interview and cites the article.
-- [ ] **B4 Multi-turn memory across sessions** — returning customer (by email or order number)
+- [ ] **B4 Multi-turn memory across sessions** — *(not built)* returning customer (by email or order number)
       gets their previous ticket recalled. Lowest priority.
 
 ### Deliverables
 
-- [ ] Git repo (this one, private on GitHub)
-- [ ] README: setup, architecture overview, key design decisions, potential improvements
-- [ ] Demo video URL: 2–3 sample conversations (happy path, messy/invalid input + correction,
+- [x] Git repo (this one, private on GitHub)
+- [x] README: setup, architecture overview, key design decisions, potential improvements (+ evaluation results, requirements coverage)
+- [ ] Demo video URL *(needs a human recording; suggested scripts in README → Demo)*: 2–3 sample conversations (happy path, messy/invalid input + correction,
       a bonus: Spanish/Portuguese, frustrated customer, KB question)
 
 ## 4. Out of scope

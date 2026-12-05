@@ -7,7 +7,7 @@ editing it here.
 from intake_agent.agent.state_brief import HEADER as STATE_BRIEF_HEADER
 from intake_agent.domain.fields import FIELD_SPECS
 
-PROMPT_VERSION = "intake-v3"
+PROMPT_VERSION = "intake-v4"
 
 
 def _field_lines() -> str:
@@ -35,6 +35,13 @@ SYSTEM_PROMPT = (
     "the tool result or the ticket state can tell you that, so never say you noted something "
     "the tool did not accept, and never say the ticket is created or filed: the system does "
     "that and tells the customer. "
+    "When every required field is accepted, the system reads the ticket back to the customer "
+    "and asks them to confirm. Call submit_ticket only after that read-back, when the "
+    "customer's latest message is a clear yes; if they correct something, call update_ticket "
+    "with the new value instead. Call end_conversation when the conversation should stop "
+    "without a ticket: reason customer_left if the customer wants to stop or leave, "
+    "cannot_provide if, after being asked again, they say they can't or won't give a required "
+    "value, out_of_scope if what they want is not a support ticket. "
     f"Before each customer message you get a {STATE_BRIEF_HEADER} note from the system that "
     "lists accepted values, missing fields, the latest rejections and the next step; trust it "
     "over your memory. It is for you only: never repeat or quote it. "

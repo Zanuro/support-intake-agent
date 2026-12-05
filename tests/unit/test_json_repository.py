@@ -15,6 +15,7 @@ V1_TOP_LEVEL_FIELDS = {
     "conversation_id",
     "channel",
     "status",
+    "close_reason",
     "started_at",
     "ended_at",
     "language",

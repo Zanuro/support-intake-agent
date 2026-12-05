@@ -8,7 +8,7 @@ from ollama import AsyncClient
 
 from intake_agent.agent import IntakeAgent
 from intake_agent.channels import Channel, TextChannel
-from intake_agent.clock import SystemClock, UuidIds
+from intake_agent.clock import SpeakableTicketIds, SystemClock, UuidIds
 from intake_agent.config import Settings
 from intake_agent.llm import ChatModel, ChatModelError, FakeChatModel
 from intake_agent.llm.ollama_adapter import OllamaChatModel
@@ -43,6 +43,7 @@ async def open_session_runner(settings: Settings) -> AsyncGenerator[SessionRunne
             repository=JsonFileConversationRepository(settings.data_dir),
             clock=SystemClock(),
             ids=UuidIds(),
+            ticket_ids=SpeakableTicketIds(),
         )
 
 

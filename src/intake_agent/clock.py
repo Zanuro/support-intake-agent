@@ -1,5 +1,6 @@
 """Clock and IdGenerator ports with system and deterministic implementations."""
 
+import random
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
@@ -21,6 +22,23 @@ class SystemClock:
 class UuidIds:
     def new_id(self) -> str:
         return uuid.uuid4().hex
+
+
+# No 0/O, 1/I/L (look alike), no S/Z/B (read as 5/2/8): safe to read aloud and to type back.
+SPEAKABLE_ALPHABET = "23456789ACDEFGHJKMNPQRTUVWXY"
+TICKET_ID_PREFIX = "TKT-"
+TICKET_ID_LENGTH = 6  # 28**6 ≈ 480 million ids
+
+
+class SpeakableTicketIds:
+    """Ticket ids like `TKT-7K4Q2M`. Inject a seeded `random.Random` for reproducible ids."""
+
+    def __init__(self, rng: random.Random | None = None) -> None:
+        self._rng = rng if rng is not None else random.SystemRandom()
+
+    def new_id(self) -> str:
+        chars = self._rng.choices(SPEAKABLE_ALPHABET, k=TICKET_ID_LENGTH)
+        return TICKET_ID_PREFIX + "".join(chars)
 
 
 class FakeClock:

@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from intake_agent.domain.fields import FieldName, ReasonCode
+from intake_agent.domain.intake_state import CloseReason, ConversationStatus
 from intake_agent.domain.ticket import Ticket, TicketDraft
 
 SCHEMA_VERSION = "1"
@@ -19,14 +20,6 @@ SCHEMA_VERSION = "1"
 class ChannelKind(StrEnum):
     TEXT = "text"
     VOICE = "voice"
-
-
-class ConversationStatus(StrEnum):
-    IN_PROGRESS = "in_progress"
-    COMPLETE = "complete"
-    INCOMPLETE = "incomplete"
-    ABANDONED = "abandoned"
-    FAILED = "failed"
 
 
 class Speaker(StrEnum):
@@ -77,6 +70,7 @@ class ConversationRecord(BaseModel):
     conversation_id: str
     channel: ChannelKind
     status: ConversationStatus = ConversationStatus.IN_PROGRESS
+    close_reason: CloseReason | None = None  # why it closed: confirmed, reask_cap, turn_cap, ...
     started_at: datetime
     ended_at: datetime | None = None
     language: str = "en"

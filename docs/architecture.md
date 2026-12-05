@@ -132,6 +132,13 @@ Code enforces the closing rules. `submit_ticket` is rejected unless every requir
 the customer has confirmed. Every terminal state goes through the summary, which falls back to a
 deterministic summary if the LLM fails, and then the final save.
 
+The phases and transitions live in `domain/intake_state.py` (pure, unit-tested arrow by arrow). Code
+writes the read-back when the phase becomes `confirming`, and a confirmation counts only for the exact
+ticket that was read back, answered by a clear yes in a later turn. Any change to the ticket, or a
+rejected correction, needs a new read-back. Caps: 3 turns without a valid value for the field being
+asked for, 20 customer turns, and the per-turn LLM-call cap hit on 2 turns in a row. Each one closes
+`incomplete` with a `close_reason`, and the closing line names the missing fields.
+
 ## 5. Stored record (schema v1)
 
 ```mermaid
@@ -141,6 +148,7 @@ classDiagram
         conversation_id
         channel: text | voice
         status: in_progress | complete | incomplete | abandoned | failed
+        close_reason: confirmed | reask_cap | turn_cap | llm_call_cap | cannot_provide | out_of_scope | customer_left | input_ended
         started_at / ended_at
         language
         missing_fields[]

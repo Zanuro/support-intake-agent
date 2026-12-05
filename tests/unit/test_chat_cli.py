@@ -20,7 +20,7 @@ def run_chat(tmp_path, stdin, **env):
 
 
 def test_chat_with_fakes_collects_every_required_field_and_saves_the_record(tmp_path):
-    answers = "NG-12\nng 123456\nThe tent pole snapped on first use\nbroken\nasap\n"
+    answers = "NG-12\nng 123456\nThe tent pole snapped on first use\nbroken\nasap\nyes\n"
     result = run_chat(tmp_path, answers, INTAKE_USE_FAKES="true")
 
     assert result.returncode == 0, result.stderr
@@ -31,8 +31,10 @@ def test_chat_with_fakes_collects_every_required_field_and_saves_the_record(tmp_
     assert record["ticket"]["order_number"] == "NG-123456"
     assert record["ticket"]["category"] == "damaged_item"
     assert record["ticket"]["urgency"] == "high"
+    assert "a damaged item" in result.stdout  # read back before submitting
+    assert record["ticket"]["ticket_id"] in result.stdout  # ticket id read back
     roles = [t["role"] for t in record["turns"]]
-    assert roles == ["agent", *["customer", "agent"] * 5, "agent"]
+    assert roles == ["agent", *["customer", "agent"] * 6]
     assert path.parent.name == record["started_at"][:10]
     assert path.stem == record["conversation_id"]
 

@@ -5,12 +5,14 @@ from datetime import datetime
 
 from intake_agent import __version__
 from intake_agent.agent import PROMPT_VERSION, IntakeAgent, TurnOutcome
+from intake_agent.agent.problems import ProblemKind
+from intake_agent.agent.replies import closing_line, read_back
 from intake_agent.channels import Channel, EndOfInput
 from intake_agent.clock import Clock, IdGenerator
+from intake_agent.domain.intake_state import Caps, CloseReason, EndReason, IntakeState
 from intake_agent.domain.record import (
     ChannelKind,
     ConversationRecord,
-    ConversationStatus,
     ErrorEntry,
     ErrorStage,
     FieldEvent,
@@ -19,14 +21,13 @@ from intake_agent.domain.record import (
     Turn,
 )
 from intake_agent.domain.ticket import TicketDraft, missing, to_ticket
+from intake_agent.domain.utterances import is_farewell
 from intake_agent.storage import ConversationRepository, StorageError
 
 GREETING = (
     "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how "
     "urgent it is. Let's start with your order number: it looks like NG-123456."
 )
-CLOSING = "Your request for order {order_number} is logged. Thanks for contacting Nimbus Gear!"
-ABANDONED = "Okay, we'll stop here. What you've told me so far is saved. Goodbye!"
 SAVE_FAILED = (
     "Sorry, I couldn't save our conversation because of a technical problem. "
     "Please contact Nimbus Gear support directly so nothing gets lost."
@@ -41,25 +42,30 @@ class SessionRunner:
         repository: ConversationRepository,
         clock: Clock,
         ids: IdGenerator,
+        ticket_ids: IdGenerator,
+        caps: Caps | None = None,
     ) -> None:
         self._agent = agent
         self._repository = repository
         self._clock = clock
         self._ids = ids
+        self._ticket_ids = ticket_ids
+        self._caps = caps if caps is not None else Caps()
 
     async def run(self, channel: Channel) -> ConversationRecord:
         """Hold one conversation; the record is saved after every turn and once more at the end."""
         record = self._new_record(channel.kind)
+        state = IntakeState(caps=self._caps)
         try:
             await self._agent_says(channel, record, GREETING)
-            while record.status is ConversationStatus.IN_PROGRESS:
+            while not state.closed:
                 incoming = await channel.receive()
                 if isinstance(incoming, EndOfInput):
-                    await self._close_abandoned(channel, record)
+                    state = await self._close(channel, record, state.input_ended())
                 else:
-                    await self._handle(channel, record, incoming.text)
+                    state = await self._handle(channel, record, state, incoming.text)
         except asyncio.CancelledError:  # Ctrl-C: asyncio.run cancels the session task
-            await self._close_abandoned(channel, record)
+            await self._close(channel, record, state.input_ended())
             raise
         finally:
             record.ended_at = self._clock.now()
@@ -67,29 +73,52 @@ class SessionRunner:
                 await channel.send(SAVE_FAILED)
         return record
 
-    async def _handle(self, channel: Channel, record: ConversationRecord, text: str) -> None:
+    async def _handle(
+        self, channel: Channel, record: ConversationRecord, state: IntakeState, text: str
+    ) -> IntakeState:
         customer_turn = await self._append(record, Speaker.CUSTOMER, text)
+        state = state.begin_turn(text)
+        if is_farewell(text):  # no model call needed to hear a plain goodbye
+            return await self._close(channel, record, state.end(EndReason.CUSTOMER_LEFT))
         outcome = await self._agent.respond(
-            record.draft, text, history=record.turns[:-1], field_events=record.field_events
+            state, history=record.turns[:-1], field_events=record.field_events
         )
-        _apply_outcome(record, outcome, turn_index=len(record.turns) - 1)
+        _apply_outcome(record, outcome, turn_index=customer_turn.index)
         record.errors.extend(
             ErrorEntry(at=self._clock.now(), stage=ErrorStage.LLM, kind=p.kind, message=p.message)
             for p in outcome.problems
         )
-        await self._agent_says(channel, record, outcome.reply, reply_to=customer_turn)
-        if not record.missing_fields:
-            await self._close_complete(channel, record)
+        call_cap_hit = any(p.kind is ProblemKind.LLM_CALL_CAP_EXCEEDED for p in outcome.problems)
+        state = outcome.state.end_turn(call_cap_hit=call_cap_hit)
+        if state.closed:
+            return await self._close(channel, record, state, reply_to=customer_turn)
+        reply = outcome.reply
+        if state.needs_read_back:  # code reads the ticket back: the confirmation applies to it
+            reply, state = read_back(state.draft), state.read_back_given()
+        _sync(record, state)
+        await self._agent_says(channel, record, reply, reply_to=customer_turn)
+        return state
 
-    async def _close_complete(self, channel: Channel, record: ConversationRecord) -> None:
-        ticket = to_ticket(record.draft, self._ids.new_id())
-        record.ticket = ticket
-        record.status = ConversationStatus.COMPLETE
-        await self._agent_says(channel, record, CLOSING.format(order_number=ticket.order_number))
-
-    async def _close_abandoned(self, channel: Channel, record: ConversationRecord) -> None:
-        record.status = ConversationStatus.ABANDONED
-        await self._agent_says(channel, record, ABANDONED)
+    async def _close(
+        self,
+        channel: Channel,
+        record: ConversationRecord,
+        state: IntakeState,
+        reply_to: Turn | None = None,
+    ) -> IntakeState:
+        """Store the outcome (and the ticket, when confirmed) and say why the conversation ends."""
+        if state.close_reason is CloseReason.CONFIRMED:
+            record.ticket = to_ticket(state.draft, self._ticket_ids.new_id())
+        _sync(record, state)
+        if state.close_reason is None:
+            raise ValueError("only a closed intake state can be closed")
+        line = closing_line(
+            state.close_reason,
+            missing=state.missing,
+            ticket_id=record.ticket.ticket_id if record.ticket else None,
+        )
+        await self._agent_says(channel, record, line, reply_to=reply_to)
+        return state
 
     async def _agent_says(
         self,
@@ -137,15 +166,25 @@ class SessionRunner:
                 app_version=__version__,
                 prompt_version=PROMPT_VERSION,
                 models={"chat": self._agent.model_id},
-                caps={"max_llm_calls_per_turn": self._agent.max_llm_calls},
+                caps={
+                    "max_llm_calls_per_turn": self._agent.max_llm_calls,
+                    **self._caps.model_dump(),
+                },
             ),
         )
 
 
+def _sync(record: ConversationRecord, state: IntakeState) -> None:
+    """Copy what the intake state decided into the stored record."""
+    record.draft = state.draft
+    record.missing_fields = state.missing
+    record.status = state.status
+    record.close_reason = state.close_reason
+
+
 def _apply_outcome(record: ConversationRecord, outcome: TurnOutcome, turn_index: int) -> None:
     """Copy the domain-validated result of one agent turn into the record."""
-    record.draft = outcome.draft
-    record.missing_fields = missing(outcome.draft)
+    _sync(record, outcome.state)
     record.field_events.extend(
         FieldEvent(
             turn=turn_index,

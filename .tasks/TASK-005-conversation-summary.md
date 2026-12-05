@@ -30,7 +30,7 @@ On every close (complete, incomplete, abandoned, failed) the summariser produces
 - Follow the `tdd` skill (`.agents/skills/tdd/SKILL.md`) and shape modules with `python-design-patterns` first.
 
 ## Blocked by
-- [ ] TASK-004
+- [x] TASK-004
 
 ## User stories addressed
 - User story #28

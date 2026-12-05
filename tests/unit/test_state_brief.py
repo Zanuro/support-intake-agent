@@ -1,6 +1,8 @@
 """The per-turn state brief: what the model is told about the ticket before each customer turn."""
 
 from intake_agent.agent.state_brief import render_state_brief
+from intake_agent.domain.fields import FieldName
+from intake_agent.domain.intake_state import IntakeState, Phase
 from intake_agent.domain.record import FieldEvent
 from intake_agent.domain.ticket import TicketDraft
 
@@ -8,7 +10,7 @@ from intake_agent.domain.ticket import TicketDraft
 def test_brief_lists_accepted_values_and_the_required_fields_still_missing():
     draft = TicketDraft(order_number="NG-123456", category="damaged_item")
 
-    brief = render_state_brief(draft, field_events=[])
+    brief = render_state_brief(IntakeState(draft=draft), field_events=[])
 
     assert "order_number = NG-123456" in brief
     assert "category = damaged_item" in brief
@@ -28,27 +30,33 @@ def test_brief_shows_last_turns_rejections_with_hint_and_attempts_left():
         rejected(3, "urgency", "purple", "unknown_value"),
     ]
 
-    brief = render_state_brief(TicketDraft(), field_events=events)
+    state = IntakeState(reasks={FieldName.ORDER_NUMBER: 2})  # the cap the state enforces
+
+    brief = render_state_brief(state, field_events=events)
 
     assert '"NG-12"' not in brief  # an older turn's rejection is history, not news
     assert 'order_number "12345" (wrong_length)' in brief
     assert "NG- followed by 6 digits" in brief  # the field's hint
-    assert "attempts left: 1" in brief  # 3 per field, 2 used
+    assert "attempts left: 1" in brief  # 3 per field, 2 turns without a valid order number
     assert 'urgency "purple" (unknown_value)' in brief
-    assert "attempts left: 2" in brief
+    assert "attempts left: 3" in brief
 
 
 def test_brief_has_no_rejection_line_when_the_last_turn_was_accepted():
     events = [rejected(1, "order_number", "NG-12", "wrong_length")]
     accepted = FieldEvent(turn=3, field="order_number", proposed="NG-123456", accepted=True)
 
-    brief = render_state_brief(TicketDraft(order_number="NG-123456"), [*events, accepted])
+    brief = render_state_brief(
+        IntakeState(draft=TicketDraft(order_number="NG-123456")), [*events, accepted]
+    )
 
     assert "Rejected" not in brief
 
 
 def test_brief_ends_with_the_next_step_naming_the_first_missing_field():
-    brief = render_state_brief(TicketDraft(order_number="NG-123456"), field_events=[])
+    brief = render_state_brief(
+        IntakeState(draft=TicketDraft(order_number="NG-123456")), field_events=[]
+    )
 
     last_line = brief.splitlines()[-2]
     assert last_line.startswith("- Next step:")
@@ -65,13 +73,63 @@ def test_brief_next_step_when_nothing_required_is_missing_does_not_ask_for_more(
         urgency="high",
     )
 
-    last_line = render_state_brief(draft, field_events=[]).splitlines()[-2]
+    last_line = render_state_brief(IntakeState(draft=draft), field_events=[]).splitlines()[-2]
 
     assert last_line.startswith("- Next step:") and "all required fields are accepted" in last_line
 
 
 def test_brief_is_a_tagged_note_the_model_must_not_repeat():
-    lines = render_state_brief(TicketDraft(), field_events=[]).splitlines()
+    lines = render_state_brief(IntakeState(), field_events=[]).splitlines()
 
     assert lines[0] == "<ticket_state>" and lines[-1] == "</ticket_state>"
     assert "never repeat" in lines[1]
+
+
+def full_draft():
+    return TicketDraft(
+        order_number="NG-123456",
+        description="Pole snapped",
+        category="damaged_item",
+        urgency="high",
+    )
+
+
+def test_brief_names_the_phase():
+    collecting = render_state_brief(IntakeState(), field_events=[])
+    confirming = render_state_brief(
+        IntakeState(draft=full_draft(), phase=Phase.CONFIRMING).read_back_given(), field_events=[]
+    )
+
+    assert "- Phase: collecting" in collecting
+    assert "- Phase: confirming" in confirming
+
+
+def test_brief_while_confirming_allows_submit_only_after_a_clear_yes():
+    state = IntakeState(draft=full_draft(), phase=Phase.CONFIRMING).read_back_given()
+
+    last_line = render_state_brief(state, field_events=[]).splitlines()[-2]
+
+    assert last_line.startswith("- Next step:")
+    assert "read back" in last_line
+    assert "clear yes" in last_line and "submit_ticket" in last_line
+    assert "update_ticket" in last_line  # a correction
+    assert "a damaged item" in last_line and "high urgency" in last_line  # customer words
+
+
+def test_brief_says_when_attempts_are_running_out_and_how_to_end():
+    state = IntakeState(reasks={FieldName.ORDER_NUMBER: 2})
+
+    brief = render_state_brief(state, field_events=[])
+
+    assert "order_number: 1 attempt left" in brief
+    assert "end_conversation" in brief and "cannot_provide" in brief
+
+
+def test_brief_next_step_after_a_re_ask_helps_instead_of_repeating_the_question():
+    state = IntakeState(reasks={FieldName.ORDER_NUMBER: 1})
+
+    last_line = render_state_brief(state, field_events=[]).splitlines()[-2]
+
+    assert "Could you tell me your order number?" not in last_line
+    assert "not word for word" in last_line
+    assert "end_conversation" in last_line and "never say goodbye without" in last_line

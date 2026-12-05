@@ -1,7 +1,7 @@
 """The system prompt carries the instructions the agent relies on (pinned, not worded)."""
 
 from intake_agent.agent.prompts import PROMPT_VERSION, SYSTEM_PROMPT
-from intake_agent.agent.tools import UPDATE_TICKET
+from intake_agent.agent.tools import TOOLS, UPDATE_TICKET
 from intake_agent.domain.fields import FIELD_SPECS, Category, FieldName, Urgency
 from intake_agent.llm.ollama_adapter import to_ollama_tool
 
@@ -45,9 +45,7 @@ def test_update_ticket_fields_reach_ollama_as_described_strings():
 def test_system_prompt_explains_the_state_brief_and_forbids_claiming_unsaved_values():
     assert "<ticket_state>" in SYSTEM_PROMPT and "never repeat or quote it" in SYSTEM_PROMPT
     assert "only the tool result" in SYSTEM_PROMPT
-    assert (
-        PROMPT_VERSION == "intake-v3"
-    )  # bumped: history + state brief changed what the model sees
+    assert PROMPT_VERSION == "intake-v4"  # bumped: submit/end tools and the confirmation phase
 
 
 def test_system_prompt_lets_the_model_infer_category_and_urgency_but_not_announce_the_ticket():
@@ -59,3 +57,19 @@ def test_system_prompt_lets_the_model_infer_category_and_urgency_but_not_announc
 def test_prompt_and_tool_say_to_pass_only_what_the_customer_actually_said():
     assert "leave out every field the customer has not given" in SYSTEM_PROMPT
     assert "Only include fields the customer actually gave" in UPDATE_TICKET.description
+
+
+def test_model_gets_the_submit_and_end_tools_and_the_rules_for_them():
+    assert [tool.name for tool in TOOLS] == ["update_ticket", "submit_ticket", "end_conversation"]
+    assert "submit_ticket only after" in SYSTEM_PROMPT and "clear yes" in SYSTEM_PROMPT
+    assert "end_conversation" in SYSTEM_PROMPT
+    for reason in ["customer_left", "cannot_provide", "out_of_scope"]:
+        assert reason in SYSTEM_PROMPT
+
+
+def test_end_conversation_reasons_reach_ollama_as_an_enum():
+    sent = to_ollama_tool(TOOLS[2]).model_dump(exclude_none=True)
+    reason = sent["function"]["parameters"]["properties"]["reason"]
+
+    assert reason["enum"] == ["customer_left", "cannot_provide", "out_of_scope"]
+    assert sent["function"]["parameters"]["required"] == ["reason"]

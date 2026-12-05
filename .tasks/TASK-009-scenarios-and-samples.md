@@ -31,7 +31,7 @@ Scenario runner using `ScriptedChannel` that replays the six PRD § Testing Deci
 - Follow the `tdd` skill (`.agents/skills/tdd/SKILL.md`) and shape modules with `python-design-patterns` first.
 
 ## Blocked by
-- [ ] TASK-003
+- [x] TASK-003
 - [ ] TASK-005
 - [ ] TASK-006
 

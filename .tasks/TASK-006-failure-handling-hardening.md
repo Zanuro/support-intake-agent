@@ -31,7 +31,7 @@ Implement the PRD § Error handling matrix for the text path: LLM timeout/connec
 - Follow the `tdd` skill (`.agents/skills/tdd/SKILL.md`) and shape modules with `python-design-patterns` first.
 
 ## Blocked by
-- [ ] TASK-003
+- [x] TASK-003
 - [ ] TASK-004
 
 ## User stories addressed

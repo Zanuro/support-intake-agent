@@ -6,8 +6,8 @@ import pytest
 from intake_agent.agent import IntakeAgent
 from intake_agent.channels import EndOfInput, ScriptedChannel, Utterance
 from intake_agent.clock import FakeClock, SequentialIds
-from intake_agent.llm import FakeChatModel, ModelResponse, ToolCall
-from intake_agent.session import SessionRunner
+from intake_agent.llm import ChatModelTimeoutError, FakeChatModel, ModelResponse, ToolCall
+from intake_agent.session import GREETING, SessionRunner
 from intake_agent.storage import InMemoryConversationRepository, StorageError
 
 START = datetime(2026, 12, 5, 10, 0, tzinfo=UTC)
@@ -181,3 +181,42 @@ async def test_greeting_tells_the_customer_what_the_agent_needs():
 
     greeting = channel.sent[0].lower()
     assert all(need in greeting for need in ["order number", "what went wrong", "how urgent"])
+
+
+async def test_second_turn_sends_the_model_the_earlier_turns_and_a_brief_of_the_rejection():
+    model = FakeChatModel(
+        [
+            update_ticket(order_number="NG-12"),
+            ModelResponse(text="That needs 6 digits."),
+            ModelResponse(text="Could you check the number?"),
+        ]
+    )
+    channel = ScriptedChannel(["my order is NG-12", "I'm not sure"])
+
+    await make_runner(model, InMemoryConversationRepository()).run(channel)
+
+    second_turn = [(m.role, m.content) for m in model.requests[-1]]
+    assert second_turn[1:4] == [
+        ("assistant", GREETING),
+        ("user", "my order is NG-12"),
+        ("assistant", "That needs 6 digits."),
+    ]
+    brief_role, brief = second_turn[4]
+    assert brief_role == "system" and 'order_number "NG-12" (wrong_length)' in brief
+    assert second_turn[5] == ("user", "I'm not sure")
+
+
+async def test_model_timeout_mid_conversation_is_recorded_and_the_conversation_goes_on():
+    repository = InMemoryConversationRepository()
+    model = FakeChatModel([ChatModelTimeoutError("no answer from Ollama in time")])
+    channel = ScriptedChannel(["NG-123456", "NG-123456", *REST_OF_TICKET])
+
+    record = await make_runner(model, repository).run(channel)
+
+    stored = repository.get(record.conversation_id)
+    assert "sorry" in stored.turns[2].text.lower()
+    assert [(e.stage, e.kind, e.message) for e in stored.errors] == [
+        ("llm", "timeout", "no answer from Ollama in time")
+    ]
+    assert stored.status == "complete"
+    assert stored.ticket is not None and stored.ticket.order_number == "NG-123456"

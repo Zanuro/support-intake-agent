@@ -37,12 +37,17 @@ def test_chat_with_fakes_collects_every_required_field_and_saves_the_record(tmp_
     assert path.stem == record["conversation_id"]
 
 
-def test_real_models_requested_before_they_exist_gives_a_labelled_startup_message(tmp_path):
-    result = run_chat(tmp_path, "", INTAKE_USE_FAKES="false")
+# A closed loopback port: the connection is refused at once, nothing leaves the machine.
+UNREACHABLE_OLLAMA = "http://127.0.0.1:9"
+
+
+def test_real_model_with_ollama_not_running_exits_with_the_command_to_start_it(tmp_path):
+    result = run_chat(tmp_path, "", INTAKE_USE_FAKES="false", INTAKE_OLLAMA_HOST=UNREACHABLE_OLLAMA)
 
     assert result.returncode == 2
     assert "Cannot start" in result.stderr
-    assert "INTAKE_USE_FAKES=true" in result.stderr
+    assert "ollama serve" in result.stderr
+    assert UNREACHABLE_OLLAMA in result.stderr
     assert "Traceback" not in result.stderr
     assert not (tmp_path / "out").exists()
 

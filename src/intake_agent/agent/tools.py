@@ -1,19 +1,34 @@
 """Tools the model can call, and their pure handlers. Handlers route values to the domain."""
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, JsonValue, ValidationError
 
-from intake_agent.domain.fields import FieldName, ReasonCode
+from intake_agent.domain.fields import FIELD_SPECS, FieldName, FieldSpec, ReasonCode
 from intake_agent.domain.ticket import FieldResult, ProposedValues, TicketDraft, apply, missing
 from intake_agent.llm import ToolCall, ToolSpec
+
+
+def _field_schema(spec: FieldSpec) -> JsonValue:
+    need = "Required" if spec.required else "Optional"
+    return {"type": "string", "description": f"{need}. {spec.hint}"}
+
+
+# Plain `type` + `description` per field: Ollama's tool model drops richer JSON-schema keywords
+# (e.g. the `anyOf` pydantic emits for optional fields). `ProposedValues` still validates the call.
+UPDATE_TICKET_PARAMETERS: dict[str, JsonValue] = {
+    "type": "object",
+    "properties": {spec.name.value: _field_schema(spec) for spec in FIELD_SPECS},
+    "additionalProperties": False,
+}
 
 UPDATE_TICKET = ToolSpec(
     name="update_ticket",
     description=(
         "Propose ticket values the customer gave; pass several fields at once when they gave "
-        "several. Returns accepted values, rejected values with a reason and hint, and the "
-        "required fields still missing."
+        "several. Only include fields the customer actually gave in their messages. Returns "
+        "accepted values, rejected values with a reason and hint, and the required fields still "
+        "missing."
     ),
-    parameters=ProposedValues.model_json_schema(),
+    parameters=UPDATE_TICKET_PARAMETERS,
 )
 
 TOOLS: tuple[ToolSpec, ...] = (UPDATE_TICKET,)
@@ -49,6 +64,12 @@ class ToolOutcome(BaseModel):
 
 def run_tool(call: ToolCall, draft: TicketDraft) -> ToolOutcome:
     """Validate the call against the tool schema, then let the domain apply the values."""
+    if call.parse_error is not None:
+        return _tool_error(
+            draft,
+            f"Your tool call could not be read: {call.parse_error}. Nothing was saved; call "
+            "update_ticket again with a JSON object of string values.",
+        )
     if call.name != UPDATE_TICKET.name:
         available = ", ".join(tool.name for tool in TOOLS)
         return _tool_error(draft, f"Unknown tool {call.name!r}. Available tools: {available}.")

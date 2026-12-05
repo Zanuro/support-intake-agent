@@ -11,7 +11,14 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, ValidationError
 
-from intake_agent.llm.port import ChatMessage, ModelResponse, Role, ToolCall, ToolSpec
+from intake_agent.llm.port import (
+    ChatMessage,
+    ChatModelError,
+    ModelResponse,
+    Role,
+    ToolCall,
+    ToolSpec,
+)
 
 UPDATE_TICKET_TOOL = "update_ticket"
 FIRST_FIELD = "order_number"
@@ -42,11 +49,12 @@ class _ToolResult(BaseModel):
 
 
 class FakeChatModel:
-    """Returns scripted responses in order and records every request it receives."""
+    """Returns scripted responses in order (a scripted `ChatModelError` is raised instead) and
+    records every request it receives."""
 
     model_id = "fake-scripted"
 
-    def __init__(self, script: Sequence[ModelResponse] = ()) -> None:
+    def __init__(self, script: Sequence[ModelResponse | ChatModelError] = ()) -> None:
         self._script = list(script)
         self._asking = FIRST_FIELD
         self.requests: list[list[ChatMessage]] = []
@@ -56,7 +64,10 @@ class FakeChatModel:
     ) -> ModelResponse:
         self.requests.append(list(messages))
         if self._script:
-            return self._script.pop(0)
+            scripted = self._script.pop(0)
+            if isinstance(scripted, ChatModelError):
+                raise scripted
+            return scripted
         return self._default_response(messages[-1])
 
     def _default_response(self, last: ChatMessage) -> ModelResponse:

@@ -519,7 +519,14 @@ Suggested slices, in order. Each one ends green on `make check && make test`.
 8. **Voice channel:** audio I/O, `make voice`, STT failure → retry / switch to typing, TTS failure → text.
 9. **Scenario runner + samples:** scripted scenarios in the integration lane; curated records in
    `docs/samples/`.
-10. **Regression task:** run every verification layer end to end (unit, conversation, storage, voice).
+10. **Evals:** `make eval` harness — extraction precision/recall, conversation success rate, summary
+    key-point coverage, STT WER / order-number exact match, per-stage latency; dated reports in
+    `docs/evals/`, model comparisons. Evidence for ADR-B/ADR-C.
+11. **Regression task:** run every verification layer end to end (unit, conversation, storage, voice).
+
+Standing criteria on every task: proper error handling for the slice (tested failure paths, specific
+exceptions, customer-facing fallbacks, `errors[]` records) and a README update (**Progress** row +
+**Key design decisions**).
 
 Risky areas: tool-call reliability of the local 8B model (slice 3; measure with scenarios early and
 switch to the ADR-A two-step fallback if needed), audio devices (slice 8), latency per voice turn on

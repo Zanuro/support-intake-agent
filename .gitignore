@@ -20,6 +20,7 @@ data/conversations/*
 !data/conversations/.gitkeep
 *.wav
 *.mp3
+!tests/fixtures/**/*.wav
 
 # Agent / editor local state
 .claude/settings.local.json

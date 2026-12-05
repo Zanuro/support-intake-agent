@@ -1,0 +1,15 @@
+services:
+  test:
+    build: .
+    image: support-intake-agent:dev
+    environment:
+      INTAKE_USE_FAKES: "true"
+  integration:
+    build: .
+    image: support-intake-agent:dev
+    environment:
+      INTAKE_USE_FAKES: "false"
+      INTAKE_OLLAMA_HOST: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["make", "test-integration"]

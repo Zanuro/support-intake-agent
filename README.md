@@ -3,8 +3,8 @@
 Conversational agent for a fictional business that interviews a customer by voice or text,
 extracts a validated support ticket, and stores the conversation + ticket + summary as JSON.
 
-> **Status: repo base only.** Scope, agent workflow and tooling are in place; no feature code yet.
-> Work starts from `/write-a-prd` → `/prd-to-tasks` → `/next-task`. See [docs/SCOPE.md](docs/SCOPE.md).
+> **Status: building PRD 001** (text + voice core). See **Progress** below, the brief in
+> [docs/assignment/](docs/assignment/README.md) and the scope in [docs/SCOPE.md](docs/SCOPE.md).
 
 ## Setup
 
@@ -13,6 +13,7 @@ uv sync               # Python 3.12 + deps into .venv
 cp .env.example .env  # INTAKE_USE_FAKES=false switches to the real local models
 make check            # format + lint + typecheck
 make test             # hermetic unit tests
+make docker-test      # same gate inside a clean container (Docker)
 ```
 
 Real conversations use local open-source models only, so no API keys are needed
@@ -38,14 +39,45 @@ brew install espeak-ng                # phonemes for Kokoro TTS
 
 Rules for agents and humans: [AGENTS.md](AGENTS.md) (`CLAUDE.md` is a symlink to it).
 
+## Progress
+
+Updated by every task (`.tasks/`, [PRD 001](.prds/001-intake-agent-foundation.md)).
+
+| Task | What works after it | Try it | Status |
+|---|---|---|---|
+| 001 Tracer bullet (text) | | | todo |
+| 002 Full ticket schema | | | todo |
+| 003 Local LLM (Ollama) | | | todo |
+| 004 Conversation rules | | | todo |
+| 005 Summary | | | todo |
+| 006 Failure handling | | | todo |
+| 007 Speech adapters | | | todo |
+| 008 Voice channel | | | todo |
+| 009 Scenarios + samples | | | todo |
+| 010 Evals | | | todo |
+| 011 Regression check | | | todo |
+
 ## System architecture overview
 
-_Proposed in [docs/architecture.md](docs/architecture.md) (diagrams) by
-[PRD 001](.prds/001-intake-agent-foundation.md); final once its decisions are confirmed._
+Diagrams and component description: [docs/architecture.md](docs/architecture.md). In short: a
+channel-agnostic session runner drives an intake agent; the LLM proposes ticket values only through
+tool calls; deterministic domain code validates them and decides when the conversation ends; every
+turn is saved to a JSON record; all models (LLM, STT, TTS) run locally behind ports with Fakes.
 
 ## Key design decisions
 
-_Recorded as ADRs in [docs/adr/](docs/adr/) as they are made._
+Each task adds or refines entries here. Full rationale: PRD 001 § Architecture Decision Notes (turned
+into ADRs in [docs/adr/](docs/adr/) when the PRD ships).
+
+| # | Decision | Why |
+|---|---|---|
+| A | Code owns the ticket; the LLM changes it only via validated tool calls | Replies always match what was accepted; closing rules testable without a model |
+| B | Local open-weight LLM via Ollama (`qwen3:8b` default, `gpt-oss:20b` option) | Free, offline, private; fits 18 GB alongside speech models; good es/pt for multi-language |
+| C | faster-whisper (STT) + Kokoro (TTS), local | Open-source, multilingual, language detection built in, no keys |
+| D | Turn-based terminal voice (push-to-talk) | Smallest surface; same session code as text; easy for a grader to run |
+| E | One JSON record per conversation, saved atomically every turn, `schema_version` | Brief asks for JSON; crash-safe; human-readable samples |
+| F | No agent framework — small bounded tool loop | Full control of caps/fallbacks with a small model; whole design visible in one file |
+| G | Fakes for every port in unit tests; real models only in the integration lane; same gate in Docker | Fast, free, deterministic CI; real behaviour still checked |
 
 ## Potential improvements
 

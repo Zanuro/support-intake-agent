@@ -110,9 +110,13 @@ Append a brief summary to `.tasks/progress.txt` (what was done, what changed, an
 This file serves as cross-session memory — each fresh CLI session reads it to
 understand what happened in prior iterations.
 
-### 9. Commit
+### 9. Commit, PR, merge
 
-One atomic commit per task. Reference the task ID in the commit message and put the `Verified:` block in the body.
+One atomic commit per task on its own branch `task/TASK-XXX-<slug>` (created from an up-to-date
+`main` before step 4). Reference the task ID in the commit message and put the `Verified:` block in
+the body. Then push the branch, open a PR to `main` using `.github/PULL_REQUEST_TEMPLATE.md` (paste the
+`Verified:` block), and merge it (merge commit, delete the branch) after the green gate passed locally
+and in Docker. Pull `main` before the next task. One task per PR — never stack two tasks in one PR.
 
 ### 10. Report
 

@@ -179,8 +179,13 @@ ln -s ../../.agents/skills/<name> .claude/skills/<name>
 
 ## Git
 
-- Branch per PRD/task; `main` stays green. Conventional commits (`feat:`, `fix:`, `refactor:`,
-  `test:`, `docs:`, `chore:`).
+- **One task = one branch = one PR = one merge into `main`.** Branch `task/TASK-XXX-<slug>` from an
+  up-to-date `main`, build the task test-first (red → green → refactor), make the task commit, then
+  push, open a PR (template: `.github/PULL_REQUEST_TEMPLATE.md`, `Verified:` block in the body) and
+  merge it into `main` (merge commit, branch deleted) once the green gate passes locally and in
+  Docker (`make check && make test && make docker-test` — the same commands CI runs). The next task
+  starts only from the merged `main`. `main` always stays green.
+- Conventional commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`).
 - Never commit `.env`, audio recordings with real voices, or `data/conversations/` output.
   Curated sample conversations for the README go in `docs/samples/`.
 

@@ -1,11 +1,14 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
+.PHONY: help setup chat check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
 
 setup: ## Install deps into .venv (uv)
 	uv sync
+
+chat: ## Text conversation in the terminal
+	uv run python -m intake_agent
 
 check: ## Green gate: format check + lint + typecheck
 	uv run ruff format --check src tests

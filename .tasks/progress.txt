@@ -1,0 +1,26 @@
+# Task progress log (append-only; read at the start of each task session)
+
+## 2026-12-05 — TASK-001 Tracer bullet: text chat collects the order number (Done)
+- Built the package layout (README Key design decisions row H): domain/{ticket,record}.py (pure),
+  agent/{intake_agent,tools,prompts}.py (bounded tool loop, max 3 LLM calls/turn), llm/{port,fake}.py,
+  storage/{port,json_files,memory}.py, channels/{port,text,scripted}.py, session.py (runner),
+  clock.py (Clock/IdGenerator + System/Fake), config.py (Settings, INTAKE_ prefix), factory.py
+  (only composition root), __main__.py (edge). `make chat` = `uv run python -m intake_agent`.
+- Domain: only order_number (NG- + 6 digits; spaces/case/missing dash normalised). Reason codes
+  empty/bad_format + hint. TASK-002 extends ProposedValues/TicketDraft/Ticket and REQUIRED_FIELDS.
+- Record schema v1: top-level field set pinned in tests/unit/test_json_repository.py
+  (V1_TOP_LEVEL_FIELDS). summary/summary_error (TASK-005) and turn stt/signals (TASK-007/008, bonus)
+  are not in the record yet: add them to the record and the pinned set when those slices land.
+- Temporary rule: the session closes `complete` as soon as no required field is missing (no
+  confirmation yet); ticket_id comes from IdGenerator. TASK-004 replaces this with
+  confirming -> submit_ticket.
+- Agent gets only system prompt + current utterance (no transcript/state brief yet): TASK-003 adds
+  history + state brief when the real model needs them. respond(draft, utterance) signature will grow.
+- Error paths done: rejection -> tool result; malformed tool call -> tool error + errors[llm];
+  empty reply / call cap -> fallback reply from state + errors[llm]; StorageError -> errors[storage]
+  + customer line if the final save fails; EOF / Ctrl-C (task cancel) -> abandoned + final save, CLI
+  exit 130; unreadable stdin -> end of input; invalid settings / INTAKE_USE_FAKES=false -> labelled
+  startup message, exit 2.
+- Known gaps for TASK-006: no retry/fallback path for storage; ChatModel has no error type yet
+  (add ChatModelError with the Ollama adapter in TASK-003); stdout BrokenPipe not handled.
+- Gotcha: a test of a daemon-thread reader can hang when the thread dies; wrap in asyncio.wait_for.

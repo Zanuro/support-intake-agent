@@ -14,7 +14,7 @@ Closing rules from PRD § Implementation Contract 4–6 and § Conversation flow
 ## Acceptance criteria
 - [ ] A correction after read-back ("actually it's NG-654321") replaces the value; the old value stays in field history
 - [ ] `submit_ticket` before all required fields are valid or before confirmation is refused with a reason
-- [ ] Confirmed conversations close `complete` with a `ticket_id` that the agent reads back
+- [ ] Confirmed conversations close `complete` with a `ticket_id` that the agent reads back (short and speakable, e.g. `TKT-7K4Q2M`; TASK-001 currently uses a 32-hex id from the IdGenerator)
 - [ ] Hitting the re-ask or turn cap closes `incomplete` with `missing_fields` and a polite explanation; saying bye closes `abandoned`
 - [ ] State-transition unit tests cover every arrow in the lifecycle diagram (`docs/architecture.md` § 4)
 - [ ] Follow ready architecture decision note `ADR-A: Conversation control`: code owns the ticket draft, phase and caps; the LLM changes fields only through tool calls that the domain validates before the reply is written. Evidence: no code path writes ticket fields except the domain `apply`; unit tests drive the agent with a scripted Fake model.
@@ -32,7 +32,7 @@ Closing rules from PRD § Implementation Contract 4–6 and § Conversation flow
 - Follow the `tdd` skill (`.agents/skills/tdd/SKILL.md`) and shape modules with `python-design-patterns` first.
 
 ## Blocked by
-- [ ] TASK-002
+- [x] TASK-002
 
 ## User stories addressed
 - User story #6

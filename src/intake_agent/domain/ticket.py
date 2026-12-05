@@ -1,30 +1,23 @@
 """Ticket domain: the only code that accepts values into the ticket draft (ADR-A).
 
-The LLM proposes values; `apply` normalises and validates them and returns the new draft plus a
-result per proposed field. Pure functions, no I/O.
+The LLM proposes values; `apply` normalises and validates them (rules per field live in
+`domain.fields`) and returns the new draft plus a result per proposed field. Pure functions, no I/O.
 """
-
-import re
-from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
-ORDER_NUMBER_PATTERN = re.compile(r"NG-?(\d{6})")
-ORDER_NUMBER_HINT = "An order number is NG- followed by 6 digits, for example NG-123456."
+from intake_agent.domain.fields import (
+    FIELD_SPECS,
+    Category,
+    FieldName,
+    FieldSpec,
+    InvalidFieldValueError,
+    ReasonCode,
+    Urgency,
+    validate,
+)
 
-
-class FieldName(StrEnum):
-    ORDER_NUMBER = "order_number"
-
-
-REQUIRED_FIELDS: tuple[FieldName, ...] = (FieldName.ORDER_NUMBER,)
-
-
-class ReasonCode(StrEnum):
-    """Machine-readable rejection reasons, stored in `field_events`."""
-
-    EMPTY = "empty"
-    BAD_FORMAT = "bad_format"
+REQUIRED_FIELDS: tuple[FieldName, ...] = tuple(spec.name for spec in FIELD_SPECS if spec.required)
 
 
 class TicketDraft(BaseModel):
@@ -33,6 +26,11 @@ class TicketDraft(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     order_number: str | None = None
+    description: str | None = None
+    category: Category | None = None
+    urgency: Urgency | None = None
+    customer_name: str | None = None
+    contact_email: str | None = None
 
 
 class Ticket(BaseModel):
@@ -42,6 +40,11 @@ class Ticket(BaseModel):
 
     ticket_id: str
     order_number: str
+    description: str
+    category: Category
+    urgency: Urgency
+    customer_name: str | None = None
+    contact_email: str | None = None
 
 
 class IncompleteTicketError(ValueError):
@@ -54,6 +57,11 @@ class ProposedValues(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     order_number: str | None = None
+    description: str | None = None
+    category: str | None = None
+    urgency: str | None = None
+    customer_name: str | None = None
+    contact_email: str | None = None
 
 
 class FieldResult(BaseModel):
@@ -69,28 +77,30 @@ class FieldResult(BaseModel):
 
 def apply(draft: TicketDraft, proposed: ProposedValues) -> tuple[TicketDraft, list[FieldResult]]:
     """Validate each proposed value; accepted ones replace the draft value, rejected ones don't."""
-    if proposed.order_number is None:
-        return draft, []
-    result = _validate_order_number(proposed.order_number)
-    if result.accepted:
-        draft = draft.model_copy(update={"order_number": result.value})
-    return draft, [result]
+    results: list[FieldResult] = []
+    for spec in FIELD_SPECS:
+        raw = getattr(proposed, spec.name.value)
+        if raw is None:
+            continue
+        result = _check(spec, raw)
+        if result.accepted:  # re-validated so enum fields hold enum members
+            draft = TicketDraft.model_validate({**draft.model_dump(), spec.name: result.value})
+        results.append(result)
+    return draft, results
 
 
-def _validate_order_number(raw: str) -> FieldResult:
-    compact = "".join(raw.split()).upper()
-    if not compact:
-        return _rejected(FieldName.ORDER_NUMBER, raw, ReasonCode.EMPTY, ORDER_NUMBER_HINT)
-    match = ORDER_NUMBER_PATTERN.fullmatch(compact)
-    if match is None:
-        return _rejected(FieldName.ORDER_NUMBER, raw, ReasonCode.BAD_FORMAT, ORDER_NUMBER_HINT)
-    return FieldResult(
-        field=FieldName.ORDER_NUMBER, proposed=raw, accepted=True, value=f"NG-{match.group(1)}"
-    )
-
-
-def _rejected(field: FieldName, raw: str, reason: ReasonCode, hint: str) -> FieldResult:
-    return FieldResult(field=field, proposed=raw, accepted=False, reason_code=reason, hint=hint)
+def _check(spec: FieldSpec, raw: str) -> FieldResult:
+    try:
+        value = validate(spec, raw)
+    except InvalidFieldValueError as rejection:
+        return FieldResult(
+            field=spec.name,
+            proposed=raw,
+            accepted=False,
+            reason_code=rejection.reason_code,
+            hint=rejection.hint,
+        )
+    return FieldResult(field=spec.name, proposed=raw, accepted=True, value=value)
 
 
 def missing(draft: TicketDraft) -> list[FieldName]:
@@ -100,6 +110,6 @@ def missing(draft: TicketDraft) -> list[FieldName]:
 
 def to_ticket(draft: TicketDraft, ticket_id: str) -> Ticket:
     still_missing = missing(draft)
-    if still_missing or draft.order_number is None:
+    if still_missing:
         raise IncompleteTicketError(f"missing fields: {', '.join(still_missing)}")
-    return Ticket(ticket_id=ticket_id, order_number=draft.order_number)
+    return Ticket.model_validate({"ticket_id": ticket_id, **draft.model_dump()})

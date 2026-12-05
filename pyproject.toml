@@ -40,6 +40,7 @@ ignore = ["ANN401"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+filterwarnings = ["error"]  # e.g. a pydantic serializer warning means a model holds a wrong type
 markers = [
     "integration: uses a real model runtime (Ollama LLM, Whisper STT, Kokoro TTS); needs them installed",
 ]

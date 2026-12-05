@@ -2,20 +2,17 @@
 
 from pydantic import BaseModel, ValidationError
 
-from intake_agent.domain.ticket import (
-    FieldName,
-    FieldResult,
-    ProposedValues,
-    ReasonCode,
-    TicketDraft,
-    apply,
-    missing,
-)
+from intake_agent.domain.fields import FieldName, ReasonCode
+from intake_agent.domain.ticket import FieldResult, ProposedValues, TicketDraft, apply, missing
 from intake_agent.llm import ToolCall, ToolSpec
 
 UPDATE_TICKET = ToolSpec(
     name="update_ticket",
-    description="Propose ticket values the customer gave. Returns accepted and rejected values.",
+    description=(
+        "Propose ticket values the customer gave; pass several fields at once when they gave "
+        "several. Returns accepted values, rejected values with a reason and hint, and the "
+        "required fields still missing."
+    ),
     parameters=ProposedValues.model_json_schema(),
 )
 
@@ -58,7 +55,13 @@ def run_tool(call: ToolCall, draft: TicketDraft) -> ToolOutcome:
     try:
         proposed = ProposedValues.model_validate(call.arguments)
     except ValidationError as exc:
-        return _tool_error(draft, f"Invalid update_ticket arguments: {_summarise(exc)}")
+        return _tool_error(
+            draft,
+            f"Invalid update_ticket arguments: {_summarise(exc)}. Nothing was saved; "
+            f"send text values for these fields only: {', '.join(FieldName)}.",
+        )
+    if not proposed.model_dump(exclude_none=True):
+        return _tool_error(draft, "update_ticket needs at least one field with a value.")
     new_draft, results = apply(draft, proposed)
     content = _describe(results, new_draft).model_dump_json()
     return ToolOutcome(draft=new_draft, field_results=results, content=content)

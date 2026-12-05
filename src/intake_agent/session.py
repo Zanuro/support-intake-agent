@@ -22,8 +22,8 @@ from intake_agent.domain.ticket import TicketDraft, missing, to_ticket
 from intake_agent.storage import ConversationRepository, StorageError
 
 GREETING = (
-    "Hi, this is Nimbus Gear support. To get started, what's your order number? "
-    "It looks like NG-123456."
+    "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how "
+    "urgent it is. Let's start with your order number: it looks like NG-123456."
 )
 CLOSING = "Your request for order {order_number} is logged. Thanks for contacting Nimbus Gear!"
 ABANDONED = "Okay, we'll stop here. What you've told me so far is saved. Goodbye!"

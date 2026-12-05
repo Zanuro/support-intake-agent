@@ -11,6 +11,9 @@ from intake_agent.session import SessionRunner
 from intake_agent.storage import InMemoryConversationRepository, StorageError
 
 START = datetime(2026, 12, 5, 10, 0, tzinfo=UTC)
+DESCRIPTION = "The tent pole snapped the first time I set it up"
+# Answers to the unscripted Fake, which asks for one missing field at a time.
+REST_OF_TICKET = [DESCRIPTION, "broken", "asap"]
 
 
 def update_ticket(**arguments):
@@ -26,25 +29,22 @@ def make_runner(model, repository):
     )
 
 
-async def test_valid_order_number_ends_in_a_stored_complete_record():
+async def test_valid_order_number_alone_does_not_close_the_conversation():
     repository = InMemoryConversationRepository()
     model = FakeChatModel([update_ticket(order_number="ng 123456"), ModelResponse(text="Thanks!")])
 
     record = await make_runner(model, repository).run(ScriptedChannel(["it's ng 123456"]))
 
     stored = repository.get(record.conversation_id)
-    assert stored.status == "complete"
-    assert stored.ticket is not None
-    assert stored.ticket.order_number == "NG-123456"
-    assert stored.missing_fields == []
-    roles = [turn.role for turn in stored.turns]
-    assert roles == ["agent", "customer", "agent", "agent"]  # greeting, answer, reply, closing
-    assert [turn.text for turn in stored.turns[1:3]] == ["it's ng 123456", "Thanks!"]
+    assert stored.status == "abandoned"  # the customer left before giving the rest
+    assert stored.ticket is None
+    assert stored.draft.order_number == "NG-123456"
+    assert stored.missing_fields == ["description", "category", "urgency"]
 
 
 async def test_invalid_order_number_is_rejected_with_a_reason_then_a_valid_one_is_accepted():
     repository = InMemoryConversationRepository()
-    channel = ScriptedChannel(["NG-12", "NG-123456"])
+    channel = ScriptedChannel(["NG-12", "NG-123456", *REST_OF_TICKET])
 
     record = await make_runner(FakeChatModel(), repository).run(channel)
 
@@ -52,12 +52,17 @@ async def test_invalid_order_number_is_rejected_with_a_reason_then_a_valid_one_i
     reply_to_invalid = stored.turns[2].text
     assert "NG-12" in reply_to_invalid and "6 digits" in reply_to_invalid
     assert [(e.turn, e.proposed, e.accepted, e.reason_code) for e in stored.field_events] == [
-        (1, "NG-12", False, "bad_format"),
+        (1, "NG-12", False, "wrong_length"),
         (3, "NG-123456", True, None),
+        (5, DESCRIPTION, True, None),
+        (7, "broken", True, None),
+        (9, "asap", True, None),
     ]
+    assert stored.status == "complete"
     assert stored.ticket is not None
     assert stored.ticket.order_number == "NG-123456"
-    assert stored.status == "complete"
+    assert (stored.ticket.category, stored.ticket.urgency) == ("damaged_item", "high")
+    assert stored.ticket.description == DESCRIPTION
 
 
 async def test_customer_leaving_before_a_valid_order_number_is_stored_abandoned():
@@ -70,7 +75,7 @@ async def test_customer_leaving_before_a_valid_order_number_is_stored_abandoned(
     assert stored.status == "abandoned"
     assert stored.ticket is None
     assert stored.draft.order_number is None
-    assert stored.missing_fields == ["order_number"]
+    assert stored.missing_fields == ["order_number", "description", "category", "urgency"]
     assert stored.ended_at is not None
     assert "saved" in channel.sent[-1]
 
@@ -108,7 +113,9 @@ async def test_malformed_tool_call_is_recorded_in_errors_and_the_conversation_go
     bad_call = ModelResponse(tool_calls=[ToolCall(name="drop_tables", arguments={})])
     model = FakeChatModel([bad_call, ModelResponse(text="Sorry, which order?")])
 
-    record = await make_runner(model, repository).run(ScriptedChannel(["hi", "NG-123456"]))
+    channel = ScriptedChannel(["hi", "NG-123456", *REST_OF_TICKET])
+
+    record = await make_runner(model, repository).run(channel)
 
     stored = repository.get(record.conversation_id)
     assert [(e.stage, e.kind) for e in stored.errors] == [("llm", "malformed_tool_call")]
@@ -118,7 +125,7 @@ async def test_malformed_tool_call_is_recorded_in_errors_and_the_conversation_go
 
 async def test_storage_failure_is_recorded_and_the_customer_is_told_at_the_end():
     repository = InMemoryConversationRepository(fail_with=StorageError("disk full"))
-    channel = ScriptedChannel(["NG-123456"])
+    channel = ScriptedChannel(["NG-123456", *REST_OF_TICKET])
 
     record = await make_runner(FakeChatModel(), repository).run(channel)
 
@@ -128,3 +135,49 @@ async def test_storage_failure_is_recorded_and_the_customer_is_told_at_the_end()
     }
     assert "disk full" in record.errors[0].message
     assert "couldn't save" in channel.sent[-1]
+
+
+async def test_one_message_with_several_fields_fills_them_all_in_one_turn():
+    repository = InMemoryConversationRepository()
+    said = "Order ng 123456 arrived broken, the tent pole snapped on first use. I need it asap!"
+    model = FakeChatModel(
+        [
+            update_ticket(
+                order_number="ng 123456",
+                description="the tent pole snapped on first use",
+                category="arrived broken",
+                urgency="asap",
+            ),
+            ModelResponse(text="Thanks, I've got all of that."),
+        ]
+    )
+
+    record = await make_runner(model, repository).run(ScriptedChannel([said]))
+
+    stored = repository.get(record.conversation_id)
+    assert [(e.turn, e.field, e.accepted) for e in stored.field_events] == [
+        (1, "order_number", True),
+        (1, "description", True),
+        (1, "category", True),
+        (1, "urgency", True),
+    ]
+    assert stored.missing_fields == []
+    assert stored.status == "complete"
+    assert stored.ticket is not None
+    assert stored.ticket.model_dump(exclude={"ticket_id"}) == {
+        "order_number": "NG-123456",
+        "description": "the tent pole snapped on first use",
+        "category": "damaged_item",
+        "urgency": "high",
+        "customer_name": None,
+        "contact_email": None,
+    }
+
+
+async def test_greeting_tells_the_customer_what_the_agent_needs():
+    channel = ScriptedChannel([])
+
+    await make_runner(FakeChatModel(), InMemoryConversationRepository()).run(channel)
+
+    greeting = channel.sent[0].lower()
+    assert all(need in greeting for need in ["order number", "what went wrong", "how urgent"])

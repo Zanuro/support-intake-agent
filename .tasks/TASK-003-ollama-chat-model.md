@@ -33,7 +33,7 @@ Replace the scripted model with a real one when `INTAKE_USE_FAKES=false` (PRD §
 - Follow the `tdd` skill (`.agents/skills/tdd/SKILL.md`) and shape modules with `python-design-patterns` first.
 
 ## Blocked by
-- [ ] TASK-002
+- [x] TASK-002
 
 ## User stories addressed
 - User story #1

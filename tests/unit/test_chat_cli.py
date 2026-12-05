@@ -19,8 +19,9 @@ def run_chat(tmp_path, stdin, **env):
     )
 
 
-def test_chat_with_fakes_collects_the_order_number_and_saves_the_record(tmp_path):
-    result = run_chat(tmp_path, "NG-12\nng 123456\n", INTAKE_USE_FAKES="true")
+def test_chat_with_fakes_collects_every_required_field_and_saves_the_record(tmp_path):
+    answers = "NG-12\nng 123456\nThe tent pole snapped on first use\nbroken\nasap\n"
+    result = run_chat(tmp_path, answers, INTAKE_USE_FAKES="true")
 
     assert result.returncode == 0, result.stderr
     assert "6 digits" in result.stdout
@@ -28,8 +29,10 @@ def test_chat_with_fakes_collects_the_order_number_and_saves_the_record(tmp_path
     record = json.loads(path.read_text())
     assert record["status"] == "complete"
     assert record["ticket"]["order_number"] == "NG-123456"
+    assert record["ticket"]["category"] == "damaged_item"
+    assert record["ticket"]["urgency"] == "high"
     roles = [t["role"] for t in record["turns"]]
-    assert roles == ["agent", "customer", "agent", "customer", "agent", "agent"]
+    assert roles == ["agent", *["customer", "agent"] * 5, "agent"]
     assert path.parent.name == record["started_at"][:10]
     assert path.stem == record["conversation_id"]
 

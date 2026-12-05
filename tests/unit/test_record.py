@@ -53,6 +53,7 @@ async def test_record_ids_and_timestamps_come_from_the_injected_clock_and_id_gen
         "max_reasks_per_field": 3,
         "max_customer_turns": 20,
         "max_call_cap_turns": 2,
+        "max_model_failures": 3,
     }
 
 

@@ -4,7 +4,7 @@ import asyncio
 import threading
 from typing import TextIO
 
-from intake_agent.channels.port import EndOfInput, Utterance
+from intake_agent.channels.port import ChannelClosedError, EndOfInput, Utterance
 from intake_agent.domain.record import ChannelKind
 
 CUSTOMER_PROMPT = "you> "
@@ -37,8 +37,11 @@ class TextChannel:
         self._write(f"{AGENT_PREFIX}{text}\n")
 
     def _write(self, text: str) -> None:
-        self._output.write(text)
-        self._output.flush()
+        try:
+            self._output.write(text)
+            self._output.flush()
+        except (BrokenPipeError, ValueError) as exc:  # ValueError: the stream was closed
+            raise ChannelClosedError(f"the output is closed ({type(exc).__name__})") from exc
 
 
 async def _read_line(stream: TextIO) -> str:

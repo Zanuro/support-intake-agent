@@ -75,23 +75,31 @@ class FieldResult(BaseModel):
     hint: str | None = None
 
 
-def apply(draft: TicketDraft, proposed: ProposedValues) -> tuple[TicketDraft, list[FieldResult]]:
-    """Validate each proposed value; accepted ones replace the draft value, rejected ones don't."""
+def apply(
+    draft: TicketDraft, proposed: ProposedValues, heard: str | None = None
+) -> tuple[TicketDraft, list[FieldResult]]:
+    """Validate each proposed value; accepted ones replace the draft value, rejected ones don't.
+
+    `heard` is everything the customer said; when given, fields with a `check_heard` rule (the
+    order number) must appear in it.
+    """
     results: list[FieldResult] = []
     for spec in FIELD_SPECS:
         raw = getattr(proposed, spec.name.value)
         if raw is None:
             continue
-        result = _check(spec, raw)
+        result = _check(spec, raw, heard)
         if result.accepted:  # re-validated so enum fields hold enum members
             draft = TicketDraft.model_validate({**draft.model_dump(), spec.name: result.value})
         results.append(result)
     return draft, results
 
 
-def _check(spec: FieldSpec, raw: str) -> FieldResult:
+def _check(spec: FieldSpec, raw: str, heard: str | None) -> FieldResult:
     try:
         value = validate(spec, raw)
+        if heard is not None and spec.check_heard is not None:
+            spec.check_heard(value, heard)
     except InvalidFieldValueError as rejection:
         return FieldResult(
             field=spec.name,

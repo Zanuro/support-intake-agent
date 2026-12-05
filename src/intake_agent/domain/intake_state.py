@@ -38,6 +38,7 @@ class CloseReason(StrEnum):
     CANNOT_PROVIDE = "cannot_provide"
     OUT_OF_SCOPE = "out_of_scope"
     INPUT_ENDED = "input_ended"  # EOF or Ctrl-C
+    MODEL_FAILURE = "model_failure"  # the model failed on several turns in a row
 
 
 class EndReason(StrEnum):
@@ -57,6 +58,7 @@ _STATUS_BY_REASON = {
     CloseReason.CANNOT_PROVIDE: ConversationStatus.INCOMPLETE,
     CloseReason.OUT_OF_SCOPE: ConversationStatus.INCOMPLETE,
     CloseReason.INPUT_ENDED: ConversationStatus.ABANDONED,
+    CloseReason.MODEL_FAILURE: ConversationStatus.FAILED,
 }
 
 
@@ -98,6 +100,9 @@ class Caps(BaseModel):
     # Consecutive turns in which the model hit the per-turn LLM-call cap (one hit gets a
     # fallback reply; a second in a row means the model is stuck on this conversation).
     max_call_cap_turns: int = 2
+    # Consecutive turns on which the model could not be reached even after a retry: the
+    # customer gets an apology each time, then the conversation closes `failed`.
+    max_model_failures: int = 3
 
 
 class IntakeState(BaseModel):
@@ -107,6 +112,7 @@ class IntakeState(BaseModel):
     draft: TicketDraft = TicketDraft()
     phase: Phase = Phase.COLLECTING
     utterance: str = ""  # the customer message this turn answers
+    heard: tuple[str, ...] = ()  # every customer message so far: proposed values must be in it
     turn_results: tuple[FieldResult, ...] = ()  # field results of the current turn
     read_back: TicketDraft | None = None  # the draft the customer was last asked to confirm
     close_reason: CloseReason | None = None
@@ -114,6 +120,7 @@ class IntakeState(BaseModel):
     reasks: dict[FieldName, int] = {}  # unproductive turns per field
     customer_turns: int = 0
     call_cap_turns: int = 0  # consecutive
+    model_failures: int = 0  # consecutive turns without a working model
 
     @property
     def missing(self) -> list[FieldName]:
@@ -147,6 +154,7 @@ class IntakeState(BaseModel):
         return self.model_copy(
             update={
                 "utterance": utterance,
+                "heard": (*self.heard, utterance),
                 "turn_results": (),
                 "asked": asked,
                 "customer_turns": self.customer_turns + 1,
@@ -156,7 +164,7 @@ class IntakeState(BaseModel):
     def update(self, proposed: ProposedValues) -> tuple["IntakeState", list[FieldResult]]:
         """Proposed values go through the ticket domain (`apply` is the only writer of fields)."""
         self._require_open()
-        draft, results = apply(self.draft, proposed)
+        draft, results = apply(self.draft, proposed, heard="\n".join(self.heard))
         rejected = any(not r.accepted for r in results)
         # A rejected value means the customer is still giving or correcting something: keep
         # collecting, and a read-back given earlier no longer stands (they disputed it).
@@ -196,17 +204,26 @@ class IntakeState(BaseModel):
             )
         return self._close(CloseReason.CONFIRMED)
 
-    def end_turn(self, *, call_cap_hit: bool) -> "IntakeState":
+    def end_turn(self, *, call_cap_hit: bool, model_failed: bool = False) -> "IntakeState":
         """Settle the phase after the customer's turn; caps may close the conversation."""
         if self.closed:
             return self
+        model_failures = self.model_failures + 1 if model_failed else 0
+        if model_failures >= self.caps.max_model_failures:
+            return self.model_copy(update={"model_failures": model_failures})._close(
+                CloseReason.MODEL_FAILURE
+            )
         rejected = any(not r.accepted for r in self.turn_results)
         if not self.missing and not rejected:
             state = self.model_copy(update={"phase": Phase.CONFIRMING})
+        elif model_failed:  # the model, not the customer, is why nothing was accepted
+            state = self
         else:
             state = self._count_reask()
         call_cap_turns = self.call_cap_turns + 1 if call_cap_hit else 0
-        state = state.model_copy(update={"call_cap_turns": call_cap_turns})
+        state = state.model_copy(
+            update={"call_cap_turns": call_cap_turns, "model_failures": model_failures}
+        )
         if state.asked is not None and state.attempts_left(state.asked) == 0:
             return state._close(CloseReason.REASK_CAP)
         if call_cap_turns >= self.caps.max_call_cap_turns:

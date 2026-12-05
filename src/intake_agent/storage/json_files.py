@@ -19,13 +19,14 @@ class JsonFileConversationRepository:
         day = record.started_at.date().isoformat()
         return self._base_dir / day / f"{record.conversation_id}.json"
 
-    async def save(self, record: ConversationRecord) -> None:
+    async def save(self, record: ConversationRecord) -> str:
         path = self.path_for(record)
         payload = record.model_dump_json(indent=2)
         try:
             await asyncio.to_thread(_write_atomically, path, payload)
         except OSError as exc:
             raise StorageError(f"could not write {path}: {exc.strerror or exc}") from exc
+        return str(path)
 
 
 def _write_atomically(path: Path, payload: str) -> None:

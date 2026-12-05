@@ -120,7 +120,8 @@ stateDiagram-v2
     Collecting --> Incomplete : re-ask cap / turn cap / cannot provide
     Collecting --> Abandoned : customer leaves (bye · Ctrl-C · EOF)
     Confirming --> Abandoned : customer leaves
-    Collecting --> Failed : repeated vendor failure
+    Collecting --> Failed : model down on 3 turns in a row (each call retried once)
+    Confirming --> Failed : model down on 3 turns in a row
     Complete --> Summarised
     Incomplete --> Summarised
     Abandoned --> Summarised
@@ -148,6 +149,17 @@ ticket that was read back, answered by a clear yes in a later turn. Any change t
 rejected correction, needs a new read-back. Caps: 3 turns without a valid value for the field being
 asked for, 20 customer turns, and the per-turn LLM-call cap hit on 2 turns in a row. Each one closes
 `incomplete` with a `close_reason`, and the closing line names the missing fields.
+
+Failures (TASK-006). A failed model call is retried once (after `INTAKE_LLM_RETRY_DELAY_S`); if the
+retry fails too, the customer hears an apology and is asked to repeat, and both failures go to
+`errors[]`. Such a turn does not count against the customer's re-ask cap. The third such turn in a row
+closes the conversation `failed` (`close_reason: model_failure`) with a goodbye line; the summary
+falls back to the code-built one when the model is down, and the record is saved. Saves go through
+`storage/keeper.py`: after the first failed write to `INTAKE_DATA_DIR`, the conversation is saved to
+`INTAKE_FALLBACK_DATA_DIR` (temp dir by default) and the customer is told where; if both fail, the
+customer is told and `python -m intake_agent` prints the record to stderr. A closed output (stdout
+piped into `head`) closes the conversation `abandoned` with an `errors[]` entry (stage `channel`).
+Ctrl-C during the summary stores the fallback summary, saves, then exits.
 
 ## 5. Stored record (schema v1)
 

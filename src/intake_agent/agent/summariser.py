@@ -48,6 +48,7 @@ class SummaryProblemKind(StrEnum):
     INVALID = "summary_invalid"
     UNGROUNDED = "summary_ungrounded"
     EMPTY_TRANSCRIPT = "summary_empty_transcript"
+    INTERRUPTED = "summary_interrupted"  # Ctrl-C while the summary model was answering
 
 
 class SummaryProblem(BaseModel):
@@ -216,6 +217,7 @@ _CLOSED_BECAUSE: dict[CloseReason, str] = {
     CloseReason.CANNOT_PROVIDE: "the customer could not provide a required detail",
     CloseReason.OUT_OF_SCOPE: "the request was not something to file as a support ticket",
     CloseReason.INPUT_ENDED: "the customer closed the chat",
+    CloseReason.MODEL_FAILURE: "the language model could not be reached on several turns in a row",
 }
 
 
@@ -223,6 +225,15 @@ def _closed_because(record: ConversationRecord) -> str:
     if record.close_reason is None:
         return "the conversation ended unexpectedly"
     return _CLOSED_BECAUSE[record.close_reason]
+
+
+def interrupted_summary(record: ConversationRecord) -> SummaryOutcome:
+    """The outcome when the summary call was cancelled (Ctrl-C): the fallback, saying why."""
+    problem = SummaryProblem(
+        kind=SummaryProblemKind.INTERRUPTED,
+        message="interrupted (Ctrl-C) before the summary model answered",
+    )
+    return SummaryOutcome(summary=fallback_summary(record), problem=problem)
 
 
 def fallback_summary(record: ConversationRecord) -> Summary:

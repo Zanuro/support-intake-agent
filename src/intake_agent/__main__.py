@@ -1,6 +1,8 @@
 """Text chat in the terminal: `make chat` / `python -m intake_agent`."""
 
 import asyncio
+import logging
+import os
 import sys
 
 from pydantic import ValidationError
@@ -8,7 +10,9 @@ from pydantic import ValidationError
 from intake_agent.config import Settings
 from intake_agent.domain.record import ConversationRecord
 from intake_agent.factory import StartupError, make_text_channel, open_session_runner
+from intake_agent.llm import BadModelResponseError, ChatModelError, ChatModelTimeoutError
 
+EXIT_NOT_SAVED = 1
 EXIT_STARTUP_ERROR = 2
 EXIT_INTERRUPTED = 130  # shell convention for Ctrl-C
 
@@ -19,20 +23,64 @@ def main() -> int:
     except ValidationError as exc:
         print(f"Invalid configuration: {_describe(exc)}", file=sys.stderr)
         return EXIT_STARTUP_ERROR
+    logging.basicConfig(
+        level=settings.log_level, stream=sys.stderr, format="%(levelname)s %(name)s: %(message)s"
+    )
     try:
-        record = asyncio.run(_chat(settings))
+        record, saved_to = asyncio.run(_chat(settings))
     except StartupError as exc:
-        print(f"Cannot start: {exc}", file=sys.stderr)
+        print(f"Cannot start: {_startup_problem(exc.cause, settings)}", file=sys.stderr)
         return EXIT_STARTUP_ERROR
     except KeyboardInterrupt:  # the runner already closed the record as abandoned and saved it
         return EXIT_INTERRUPTED
-    print(f"(conversation {record.conversation_id}; records are kept under {settings.data_dir})")
-    return 0
+    return _report(record, saved_to, settings)
 
 
-async def _chat(settings: Settings) -> ConversationRecord:
+def _report(record: ConversationRecord, saved_to: str | None, settings: Settings) -> int:
+    """Say where the record is; if no store took it, hand it over on stderr so it isn't lost."""
+    if saved_to is None:
+        print(
+            f"Could not save the conversation record to {settings.data_dir} or "
+            f"{settings.fallback_data_dir}; here it is, so it is not lost:",
+            file=sys.stderr,
+        )
+        print(record.model_dump_json(indent=2), file=sys.stderr)
+    try:
+        if saved_to is not None:
+            print(f"(conversation {record.conversation_id}; saved to {saved_to})")
+        sys.stdout.flush()
+    except BrokenPipeError:  # stdout piped into a reader that quit (e.g. `| head -1`)
+        _silence_stdout()
+    return EXIT_NOT_SAVED if saved_to is None else 0
+
+
+def _silence_stdout() -> None:
+    """Point stdout at /dev/null so the interpreter's exit flush can't fail on a closed pipe."""
+    devnull = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(devnull, sys.stdout.fileno())
+
+
+async def _chat(settings: Settings) -> tuple[ConversationRecord, str | None]:
     async with open_session_runner(settings) as runner:
-        return await runner.run(make_text_channel())
+        record = await runner.run(make_text_channel())
+        return record, runner.saved_to
+
+
+def _startup_problem(error: ChatModelError, settings: Settings) -> str:
+    """What went wrong at startup and the exact fix (PRD error matrix: never a stack trace)."""
+    host = settings.ollama_host
+    if isinstance(error, ChatModelTimeoutError):
+        return (
+            f"Ollama at {host} did not answer within {settings.llm_timeout_s:g} s. Fix: check it "
+            "with `ollama ps` and restart it with `ollama serve`, or raise INTAKE_LLM_TIMEOUT_S "
+            "on a slow machine."
+        )
+    if isinstance(error, BadModelResponseError):
+        return (
+            f"{error} (INTAKE_OLLAMA_HOST={host}). Fix: restart it with `ollama serve` and check "
+            "its log."
+        )
+    return f"{error} (INTAKE_OLLAMA_HOST={host})"  # unreachable / not pulled: names its fix
 
 
 def _describe(exc: ValidationError) -> str:

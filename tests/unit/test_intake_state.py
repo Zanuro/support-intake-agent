@@ -54,15 +54,18 @@ FULL = {
 }
 
 
+SAID = "Order NG-123456: the tent pole snapped on first use, it's broken, asap"
+
+
 def test_all_required_fields_valid_moves_to_confirming_and_a_read_back_is_due():
-    state, _ = IntakeState().begin_turn("...").update(propose(**FULL))
+    state, _ = IntakeState().begin_turn(SAID).update(propose(**FULL))
 
     assert state.phase is Phase.CONFIRMING
     assert state.needs_read_back
 
 
 def test_submit_with_required_fields_missing_is_refused_with_a_reason():
-    state, _ = IntakeState().begin_turn("yes").update(propose(order_number="NG-123456"))
+    state, _ = IntakeState().begin_turn("NG-123456").update(propose(order_number="NG-123456"))
 
     with pytest.raises(SubmitRefusedError) as refused:
         state.submit()
@@ -71,8 +74,11 @@ def test_submit_with_required_fields_missing_is_refused_with_a_reason():
     assert not state.closed
 
 
-def complete_state(utterance="..."):
-    state, _ = IntakeState().begin_turn(utterance).update(propose(**FULL))
+def complete_state(utterance=SAID):
+    """All required fields accepted in the turn where the customer said `utterance` (after
+    giving them in an earlier message, when it isn't SAID)."""
+    earlier = IntakeState() if utterance == SAID else IntakeState().begin_turn(SAID)
+    state, _ = earlier.begin_turn(utterance).update(propose(**FULL))
     return state
 
 
@@ -198,7 +204,7 @@ def test_a_turn_that_fills_another_field_does_not_count_as_a_re_ask():
 
 
 def test_the_total_turn_cap_closes_incomplete_even_while_waiting_for_confirmation():
-    state = IntakeState(caps=Caps(max_customer_turns=2)).begin_turn("...")
+    state = IntakeState(caps=Caps(max_customer_turns=2)).begin_turn(SAID)
     state, _ = state.update(propose(**FULL))
     state = state.end_turn(call_cap_hit=False).read_back_given()
     assert not state.closed
@@ -228,3 +234,96 @@ def test_a_closed_conversation_refuses_further_changes():
         closed.update(propose(urgency="low"))
 
     assert refused.value.reason_code is Refusal.ALREADY_CLOSED
+
+
+def failed_model_turn(state, said="NG-123456"):
+    return state.begin_turn(said).end_turn(call_cap_hit=False, model_failed=True)
+
+
+def test_three_turns_in_a_row_without_a_working_model_close_failed():
+    state = IntakeState()
+    for _ in range(2):
+        state = failed_model_turn(state)
+        assert not state.closed
+
+    state = failed_model_turn(state)
+
+    assert state.phase is Phase.CLOSED
+    assert state.close_reason is CloseReason.MODEL_FAILURE
+    assert state.status is ConversationStatus.FAILED
+
+
+def test_a_turn_the_model_failed_on_is_not_the_customers_re_ask_and_a_working_turn_resets_it():
+    state = failed_model_turn(failed_model_turn(IntakeState()))
+    assert state.attempts_left(FieldName.ORDER_NUMBER) == 3  # the customer did nothing wrong
+
+    state = unproductive_turn(state)  # the model answered again
+    state = failed_model_turn(failed_model_turn(state))
+
+    assert not state.closed
+    assert state.attempts_left(FieldName.ORDER_NUMBER) == 2
+
+
+def test_an_order_number_the_customer_never_said_is_rejected_and_never_stored():
+    state, [result] = (
+        IntakeState()
+        .begin_turn("my tent arrived broken")
+        .update(propose(order_number="NG-123456"))  # invented by the model
+    )
+
+    assert state.draft.order_number is None
+    assert (result.accepted, result.reason_code) == (False, "not_from_customer")
+    assert result.hint is not None and "order number" in result.hint
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        ["it's n g four five six one two three"],  # spoken, as the voice channel hears it
+        ["NG 456-123", "the zipper broke"],  # typed loosely, in an earlier message
+        ["ng four five 6 one 2 three"],
+    ],
+)
+def test_an_order_number_the_customer_said_in_any_form_is_accepted(said):
+    state = IntakeState()
+    for message in said:
+        state = state.begin_turn(message)
+
+    state, [result] = state.update(propose(order_number="NG-456123"))
+
+    assert result.accepted and state.draft.order_number == "NG-456123"
+
+
+@pytest.mark.parametrize(
+    "said", [["I ordered 456 boots and 123 socks"], ["my order is NG 456", "123 of them broke"]]
+)
+def test_digits_from_separate_numbers_do_not_make_an_order_number(said):
+    state = IntakeState()
+    for message in said:
+        state = state.begin_turn(message)
+
+    _, [result] = state.update(propose(order_number="NG-456123"))
+
+    assert result.reason_code == "not_from_customer"
+
+
+@pytest.mark.parametrize(
+    "said", ["write to Ana.Silva@Example.com", "it's ana dot silva at example dot com"]
+)
+def test_an_email_the_customer_gave_is_accepted_typed_or_spoken(said):
+    state, [result] = (
+        IntakeState().begin_turn(said).update(propose(contact_email="ana.silva@example.com"))
+    )
+
+    assert result.accepted and state.draft.contact_email == "ana.silva@example.com"
+
+
+def test_an_email_the_customer_never_gave_is_rejected():
+    state, [result] = (
+        IntakeState()
+        .begin_turn("my name is Ana Silva")
+        .update(propose(contact_email="ana.silva@example.com"))
+    )
+
+    assert state.draft.contact_email is None
+    assert result.reason_code == "not_from_customer"

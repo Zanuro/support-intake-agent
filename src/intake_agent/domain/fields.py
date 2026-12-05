@@ -31,6 +31,7 @@ class ReasonCode(StrEnum):
     UNKNOWN_VALUE = "unknown_value"
     NOT_SPECIFIC = "not_specific"
     TOO_LONG = "too_long"
+    NOT_FROM_CUSTOMER = "not_from_customer"  # the customer never said this value
 
 
 class Category(StrEnum):
@@ -101,6 +102,34 @@ def normalise_order_number(raw: str) -> str:
         heard = f"I got {len(digits)} digits ({digits}). "
         raise InvalidFieldValueError(ReasonCode.WRONG_LENGTH, heard + ORDER_NUMBER_HINT)
     return f"NG-{digits}"
+
+
+ORDER_NUMBER_NOT_HEARD = (
+    "I didn't hear that order number from you. Please tell me your order number: NG- followed "
+    "by 6 digits."
+)
+
+
+def _digit_runs(text: str) -> list[str]:
+    """Digits as the customer said them, typed or spoken: 'n g four five 6, 1-2-3 boots' →
+    ['456123']. Any other word, or a new message (line), ends a run, so separate numbers
+    don't join."""
+    runs = [""]
+    for line in text.lower().splitlines():
+        runs.append("")
+        for token in _TOKEN.findall(line):
+            if token.isdigit() or token in _DIGIT_WORDS:
+                runs[-1] += _DIGIT_WORDS.get(token, token)
+            elif token not in (_ORDER_PREFIX, *_ORDER_PREFIX):
+                runs.append("")
+    return runs
+
+
+def check_order_number_heard(value: str, heard: str) -> None:
+    """The model may only propose an order number the customer said (typed or spoken)."""
+    digits = value.removeprefix("NG-")
+    if not any(digits in run for run in _digit_runs(heard)):
+        raise InvalidFieldValueError(ReasonCode.NOT_FROM_CUSTOMER, ORDER_NUMBER_NOT_HEARD)
 
 
 # --- enums with synonyms (category, urgency) ---------------------------------------------------
@@ -227,15 +256,29 @@ def normalise_customer_name(raw: str) -> str:
     return " ".join(raw.split())
 
 
+def _spoken_email(text: str) -> str:
+    """'ana dot silva at example dot com' → 'ana.silva@example.com'."""
+    return re.sub(r"\s+at\s+", "@", re.sub(r"\s+dot\s+", ".", text))
+
+
 def normalise_contact_email(raw: str) -> str:
     """Format check only; lowercased. Spoken 'ana dot silva at example dot com' is accepted."""
     email = raw.strip().lower()
     if "@" not in email:
-        email = re.sub(r"\s+dot\s+", ".", email)
-        email = re.sub(r"\s+at\s+", "@", email)
+        email = _spoken_email(email)
     if _EMAIL.fullmatch(email) is None:
         raise InvalidFieldValueError(ReasonCode.BAD_FORMAT, EMAIL_HINT)
     return email
+
+
+EMAIL_NOT_HEARD = "I didn't hear that email address from you. What email can we reach you at?"
+
+
+def check_email_heard(value: str, heard: str) -> None:
+    """The model may only propose an email the customer gave (typed or spoken)."""
+    said = heard.lower()
+    if value not in said and value not in _spoken_email(said):
+        raise InvalidFieldValueError(ReasonCode.NOT_FROM_CUSTOMER, EMAIL_NOT_HEARD)
 
 
 # --- registry ----------------------------------------------------------------------------------
@@ -251,6 +294,9 @@ class FieldSpec:
     normalise: Callable[[str], str]
     label: str  # how the field is named to the customer, e.g. "order number"
     value_labels: Mapping[str, str] = field(default_factory=dict)  # canonical → customer words
+    # Raises NOT_FROM_CUSTOMER when the normalised value isn't in what the customer said, so a
+    # value the model invented is never stored. None: the field isn't checked this way.
+    check_heard: Callable[[str, str], None] | None = None
 
     def say(self, value: str) -> str:
         """The value as the customer hears it: 'damaged_item' → 'a damaged item'."""
@@ -267,6 +313,7 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         hint=ORDER_NUMBER_HINT,
         normalise=normalise_order_number,
         label="order number",
+        check_heard=check_order_number_heard,
     ),
     FieldSpec(
         FieldName.DESCRIPTION,
@@ -314,6 +361,7 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         hint=EMAIL_HINT,
         normalise=normalise_contact_email,
         label="email address",
+        check_heard=check_email_heard,
     ),
 )
 SPECS_BY_NAME: dict[FieldName, FieldSpec] = {spec.name: spec for spec in FIELD_SPECS}

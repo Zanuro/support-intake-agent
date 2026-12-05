@@ -40,7 +40,9 @@ Before starting work, print:
 - Blocked-by status (should be clear)
 - One-line summary of what will change
 
-### 4. Set status to In Progress
+### 4. Branch and set status to In Progress
+
+`git switch main && git pull && git switch -c task/TASK-XXX-<slug>`. Then:
 
 Edit the task file's `## Status` section:
 ```markdown
@@ -72,6 +74,7 @@ After all acceptance criteria pass and checks are green:
 4. Run the green gate: `make check && make test`, then `make docker-test`. Both must pass — no "pre-existing failure" exceptions. If the task touched an external-service adapter and credentials are available, also run `make test-integration`.
 5. **Run the verification layers** the change touched (unit, runtime, storage, external boundary — playbook: `.agents/docs/task-verification-playbook.md`). Write the `Verified:` block into the commit body, with a labelled reason for every skipped layer. Only then commit.
 6. Create one atomic commit referencing the task ID; the `Verified:` block from step 4 goes in the commit body.
+   Then push the task branch (`task/TASK-XXX-<slug>`, created from an up-to-date `main` before work starts), open a PR to `main` with the `Verified:` block, and merge it once the gate is green locally and in Docker (`.agents/docs/task-execution-protocol.md` § 9).
 7. Run `make next-task` to show what's next
 
 ## Rules

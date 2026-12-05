@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup chat check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
+.PHONY: help setup chat voice check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -9,6 +9,9 @@ setup: ## Install deps into .venv (uv)
 
 chat: ## Text conversation in the terminal
 	uv run python -m intake_agent
+
+voice: ## Push-to-talk voice conversation (real local models: Ollama, Whisper, Kokoro)
+	INTAKE_USE_FAKES=false uv run python -m intake_agent --voice
 
 check: ## Green gate: format check + lint + typecheck
 	uv run ruff format --check src tests

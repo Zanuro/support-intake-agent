@@ -69,3 +69,34 @@ async def test_agent_replies_record_their_latency_from_the_customer_turn():
 
     # greeting, 5 x (customer, reply a tick later): 4 answers (the last read back), yes + closing
     assert [turn.latency_ms for turn in stored.turns] == [None, *[None, 1000] * 5]
+
+
+class SlowToSpeakChannel(ScriptedChannel):
+    """Each reply takes the speaker 5 clock ticks to play (like a voice reply being heard)."""
+
+    def __init__(self, utterances, clock):
+        super().__init__(utterances)
+        self._clock = clock
+
+    async def send(self, text):
+        await super().send(text)
+        for _ in range(5):
+            self._clock.now()
+
+
+async def test_reply_latency_is_the_time_to_answer_not_the_time_spent_speaking_it():
+    clock = FakeClock(START, tick=SECOND)
+    repository = InMemoryConversationRepository()
+    runner = SessionRunner(
+        agent=IntakeAgent(FakeChatModel(), max_llm_calls=3),
+        repository=repository,
+        clock=clock,
+        ids=SequentialIds(prefix="conv"),
+        ticket_ids=SequentialIds(prefix="TKT"),
+        summariser=Summariser(FakeChatModel(summaries=[SUMMARY]), timeout_s=5),
+    )
+
+    record = await runner.run(SlowToSpeakChannel(FULL_TICKET, clock))
+
+    latencies = [t.latency_ms for t in repository.get(record.conversation_id).turns]
+    assert latencies == [None, *[None, 1000] * 5]

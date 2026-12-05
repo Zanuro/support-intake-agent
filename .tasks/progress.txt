@@ -266,3 +266,50 @@
   "TKT-7K4Q2M" so Whisper hears "TKT 7K for Q2M" and "NG-482913" as a number (NG482,913) — spell
   ids out in spoken replies; pass Transcript.language to synthesize for es/pt replies; record
   speech model ids in metadata.models (stt/tts).
+
+## 2026-12-05 — TASK-008 Voice channel: push-to-talk in the terminal (Done)
+- audio/ package: port.py (AudioIO Protocol: check_ready, record(stop) -> Audio | None, play;
+  AudioError hierarchy with kind no_device / mic_blocked / recording_failed / playback_failed),
+  fake.py (FakeAudio: scripted recordings/errors, play_failures, unavailable),
+  sounddevice_adapter.py (SoundDeviceAudio(load, need_input): raw int16 streams at 16 kHz, no
+  numpy; open/start/stop/play in worker threads; all-zero recording >= 0.3 s → MicrophoneBlockedError
+  with the macOS Privacy & Security fix; PortAudioError → RecordingFailedError /
+  PlaybackFailedError; import/OSError → AudioDeviceUnavailableError (libportaudio2 hint);
+  load_sounddevice imports sounddevice lazily), wav_files.py (WavFileAudio(input_dir, speaker=,
+  output_dir=): next *.wav in name order per record, None when done; bad WAV → RecordingFailedError;
+  replies to a speaker or reply-NNN.wav; empty folder → AudioDeviceUnavailableError at startup).
+- channels/voice.py VoiceChannel(stt, tts, audio, read_line, output, VoiceOptions(max_record_s,
+  misses_before_typing)): cue → Enter → record until Enter / cap → STT → prints `you> …` +
+  `… thinking`; typed line = text utterance; Ctrl-D / source exhausted = EndOfInput. Empty /
+  low-confidence / SpeechError → "Sorry, I didn't catch that" (spoken + printed), from 2nd miss
+  "…type your answer"; AudioError while recording → fix on screen + "couldn't hear you…type".
+  send(): print as written, speak speakable(text) in the last understood language; TTS or playback
+  failure → note on screen, problem recorded. A keyboard read left waiting by the length cap is
+  reused (a stdin reader thread would swallow the next line). Stage timings logged at INFO
+  ("voice stt 2396 ms for 6436 ms of audio"). press_enter = auto push-to-talk for file mode.
+- channels/spoken.py speakable(): ids [A-Z]{2,4}-[A-Z0-9]{4,8} spelled "N G, 4 8 2 9 1 3".
+  Emails left as written (Kokoro says "at"; a "dot" version came back worse). Hyphen-joined
+  letters measured worse (8/12 vs 10/12 exact TTS→STT round trips of random ticket ids).
+- Channel port: Utterance.stt (SttInfo confidence/language/audio_ms, stored on Turn.stt),
+  `models` property (merged into metadata.models), take_problems() → ChannelProblem(stage, kind,
+  message, failure) recorded by the runner after every receive/send (INFO when failure=False).
+  Runner: record.language follows the STT language; agent turn `at` is taken before send, so
+  latency_ms excludes TTS/playback; problems on the "saved elsewhere" note trigger one more save.
+- Startup: open_voice_channel(settings) checks audio → stt → tts before the runner (then Ollama);
+  StartupError.cause widened to SpeechError | AudioError; __main__ `--voice` (argparse) and
+  `Cannot start:` lines ending with "use `make chat`". `make voice` forces INTAKE_USE_FAKES=false.
+  Settings: INTAKE_VOICE_INPUT_DIR, INTAKE_VOICE_OUTPUT_DIR, INTAKE_VOICE_MAX_RECORD_S (30),
+  INTAKE_VOICE_MISSES_BEFORE_TYPING (2). Speech ports + Fakes gained check_ready (Fake unavailable=).
+- Dep: sounddevice 0.5.6 (macOS wheel bundles PortAudio; never imported in the unit lane/Docker).
+- Measured (M3 Pro, file-driven, warm): STT cpu 2.4 s / 6.4 s clip, 2.1 s / "yes."; mps 0.8 s /
+  0.55 s, same transcripts over 4 runs → default stays cpu (experimental backend, int8→fp16, not on
+  Linux/Docker), README recommends mps on Apple Silicon. TTS 1.0–1.4 s/reply; LLM 1.7–2.8 s/turn
+  warm (first turn cold ~11.6 s). Playback ≈ audio length (11–16 s for greeting/read-back).
+- Real mic not testable by an agent: opening the input stream blocks on the macOS permission
+  dialog (seen here) — README tells the human to allow the terminal.
+- Open: letter "A" in spoken ticket ids is sometimes heard as an article ("TKT-VAPKKF" → "via"),
+  consider dropping A from SPEAKABLE_ALPHABET (TASK-004 decision) or letter names; re-ask lines are
+  not stored as turns (only errors[]); Whisper still sends an HF Hub GET at startup even with
+  cached weights (could set HF_HUB_OFFLINE when cached); "yes." scores 0.55 confidence, close to
+  the 0.4 floor — watch in TASK-009/010; Ctrl-C while the macOS mic dialog is open waits for the
+  worker thread.

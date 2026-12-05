@@ -1,0 +1,60 @@
+"""Voice wiring: settings pick the audio source; voice startup checks audio and speech first."""
+
+import pytest
+
+from intake_agent.audio.sounddevice_adapter import SoundDeviceAudio
+from intake_agent.audio.wav_files import WavFileAudio
+from intake_agent.channels.voice import VoiceOptions
+from intake_agent.config import Settings
+from intake_agent.factory import StartupError, make_audio, open_voice_channel, voice_options
+from intake_agent.speech import Audio, SpeechModelUnavailableError
+from intake_agent.speech.audio import write_wav
+
+
+def test_the_microphone_is_used_unless_an_input_folder_is_set(tmp_path):
+    assert isinstance(make_audio(Settings()), SoundDeviceAudio)
+    assert isinstance(make_audio(Settings(voice_input_dir=tmp_path)), WavFileAudio)
+
+
+async def test_with_an_output_folder_replies_are_written_there_instead_of_played(tmp_path):
+    inputs, replies = tmp_path / "in", tmp_path / "out"
+    inputs.mkdir()
+    write_wav(inputs / "01.wav", Audio(pcm=b"\x01\x00" * 160, sample_rate=16_000))
+    audio = make_audio(Settings(voice_input_dir=inputs, voice_output_dir=replies))
+
+    await audio.check_ready()  # no speaker needed
+    await audio.play(Audio(pcm=b"\x02\x00" * 240, sample_rate=24_000))
+
+    assert [p.name for p in replies.iterdir()] == ["reply-001.wav"]
+
+
+def utterance_folder(tmp_path):
+    inputs = tmp_path / "in"
+    inputs.mkdir()
+    write_wav(inputs / "01.wav", Audio(pcm=b"\x01\x00" * 160, sample_rate=16_000))
+    return inputs
+
+
+async def test_a_speech_model_that_cannot_load_stops_voice_startup_with_its_fix(tmp_path):
+    settings = Settings(
+        use_fakes=False,
+        voice_input_dir=utterance_folder(tmp_path),
+        voice_output_dir=tmp_path / "out",
+        stt_model="enormous",  # not a Whisper size: refused before any download
+        speech_cache_dir=tmp_path / "cache",
+    )
+
+    with pytest.raises(StartupError) as caught:
+        await open_voice_channel(settings)
+
+    assert isinstance(caught.value.cause, SpeechModelUnavailableError)
+    assert "INTAKE_STT_MODEL" in str(caught.value.cause)
+
+
+def test_push_to_talk_limits_come_from_the_environment(monkeypatch):
+    monkeypatch.setenv("INTAKE_VOICE_MAX_RECORD_S", "12.5")
+    monkeypatch.setenv("INTAKE_VOICE_MISSES_BEFORE_TYPING", "3")
+
+    options = voice_options(Settings(_env_file=None))
+
+    assert options == VoiceOptions(max_record_s=12.5, misses_before_typing=3)

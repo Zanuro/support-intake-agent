@@ -1,14 +1,22 @@
 import asyncio
 import json
+import logging
 from datetime import UTC, datetime
 
 import pytest
 
 from intake_agent.agent import IntakeAgent
 from intake_agent.agent.summariser import Summariser
-from intake_agent.channels import ChannelClosedError, EndOfInput, ScriptedChannel, Utterance
+from intake_agent.channels import (
+    ChannelClosedError,
+    ChannelProblem,
+    EndOfInput,
+    ScriptedChannel,
+    Utterance,
+)
 from intake_agent.clock import FakeClock, SequentialIds
 from intake_agent.domain.intake_state import Caps
+from intake_agent.domain.record import ChannelKind, ErrorStage, SttInfo
 from intake_agent.llm import (
     ChatModelError,
     ChatModelTimeoutError,
@@ -593,3 +601,118 @@ async def test_a_closed_output_closes_the_conversation_abandoned_and_saves_it_qu
     assert "BrokenPipeError" in stored.errors[0].message
     assert stored.turns[-1].role == "customer"  # replies it could not deliver are not stored
     assert stored.summary is not None and stored.ended_at is not None
+
+
+async def test_a_spoken_utterance_keeps_how_it_was_heard_on_the_customer_turn():
+    repository = InMemoryConversationRepository()
+    heard = SttInfo(confidence=0.82, language="en", audio_ms=3100)
+    channel = ScriptedChannel([Utterance(text="ng 123456", stt=heard)], kind=ChannelKind.VOICE)
+
+    record = await make_runner(FakeChatModel(), repository).run(channel)
+
+    stored = repository.get(record.conversation_id)
+    assert stored.channel == "voice"
+    assert stored.turns[1].stt == heard
+    assert stored.turns[0].stt is None and stored.turns[2].stt is None  # agent turns
+
+
+async def test_the_record_language_is_the_language_the_customer_was_heard_speaking():
+    repository = InMemoryConversationRepository()
+    heard = SttInfo(confidence=0.8, language="es", audio_ms=2800)
+    channel = ScriptedChannel([Utterance(text="mi pedido es NG-123456", stt=heard)])
+
+    record = await make_runner(FakeChatModel(), repository).run(channel)
+
+    assert repository.get(record.conversation_id).language == "es"
+
+
+class AskedToRepeatChannel(ScriptedChannel):
+    """A voice channel that heard nothing at first and asked the customer to say it again."""
+
+    def __init__(self, utterances):
+        super().__init__(utterances, kind=ChannelKind.VOICE)
+        self._problems = [
+            ChannelProblem(
+                stage=ErrorStage.STT,
+                kind="empty_transcript",
+                message="2.1 s, no words",
+                failure=False,
+            )
+        ]
+
+    def take_problems(self):
+        problems, self._problems = self._problems, []
+        return problems
+
+
+async def test_problems_the_channel_recovered_from_are_recorded_in_errors():
+    repository = InMemoryConversationRepository()
+
+    record = await make_runner(FakeChatModel(), repository).run(AskedToRepeatChannel(["bye"]))
+
+    stored = repository.get(record.conversation_id)
+    assert [(e.stage, e.kind, e.message) for e in stored.errors] == [
+        ("stt", "empty_transcript", "2.1 s, no words")
+    ]
+
+
+class VoiceFailsOnEverySendChannel(ScriptedChannel):
+    """Replies still show on screen, but the voice fails each time."""
+
+    def __init__(self, utterances):
+        super().__init__(utterances, kind=ChannelKind.VOICE)
+        self._problems = []
+
+    async def send(self, text):
+        await super().send(text)
+        self._problems.append(
+            ChannelProblem(stage=ErrorStage.TTS, kind="synthesis_failed", message="no voice")
+        )
+
+    def take_problems(self):
+        problems, self._problems = self._problems, []
+        return problems
+
+
+async def test_a_voice_failure_on_the_saved_elsewhere_note_is_recorded_too():
+    broken = InMemoryConversationRepository(fail_with=StorageError("read-only file system"))
+    fallback = InMemoryConversationRepository()
+    channel = VoiceFailsOnEverySendChannel(["bye"])
+
+    record = await make_runner(FakeChatModel(), broken, fallback=fallback).run(channel)
+
+    stored = fallback.get(record.conversation_id)
+    assert "memory:id-1" in channel.sent[-1]  # the note was sent (shown on screen)
+    tts_failures = [e for e in stored.errors if e.stage == "tts"]
+    assert len(tts_failures) == len(channel.sent) == 3  # greeting, goodbye, note
+
+
+class SpeechModelsChannel(ScriptedChannel):
+    @property
+    def models(self):
+        return {"stt": "faster-whisper:small", "tts": "kokoro:kokoro-v1.0.int8.onnx"}
+
+
+async def test_the_speech_models_a_channel_uses_are_recorded_in_the_metadata():
+    repository = InMemoryConversationRepository()
+
+    record = await make_runner(FakeChatModel(), repository).run(SpeechModelsChannel(["bye"]))
+
+    assert repository.get(record.conversation_id).metadata.models == {
+        "chat": "fake-scripted",
+        "summary": "fake-scripted",
+        "stt": "faster-whisper:small",
+        "tts": "kokoro:kokoro-v1.0.int8.onnx",
+    }
+
+
+async def test_speech_that_was_not_understood_is_logged_below_warning(caplog):
+    """Asking a customer to repeat is ordinary: no WARNING line in the middle of a voice chat."""
+    caplog.set_level(logging.INFO, logger="intake_agent")
+    repository = InMemoryConversationRepository()
+    channel = AskedToRepeatChannel(["bye"])
+
+    await make_runner(FakeChatModel(), repository).run(channel)
+
+    [logged] = [r for r in caplog.records if "empty_transcript" in r.getMessage()]
+    assert logged.levelno == logging.INFO

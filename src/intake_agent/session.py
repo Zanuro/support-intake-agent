@@ -9,16 +9,16 @@ from intake_agent.agent import PROMPT_VERSION, IntakeAgent, Summariser, TurnOutc
 from intake_agent.agent.problems import ProblemKind
 from intake_agent.agent.replies import closing_line, read_back
 from intake_agent.agent.summariser import interrupted_summary
-from intake_agent.channels import Channel, ChannelClosedError, EndOfInput
+from intake_agent.channels import Channel, ChannelClosedError, EndOfInput, Utterance
 from intake_agent.clock import Clock, IdGenerator
 from intake_agent.domain.intake_state import Caps, CloseReason, EndReason, IntakeState
 from intake_agent.domain.record import (
-    ChannelKind,
     ConversationRecord,
     ErrorStage,
     FieldEvent,
     Metadata,
     Speaker,
+    SttInfo,
     Turn,
 )
 from intake_agent.domain.ticket import TicketDraft, missing, to_ticket
@@ -71,7 +71,7 @@ class SessionRunner:
 
     async def run(self, channel: Channel) -> ConversationRecord:
         """Hold one conversation; the record is saved after every turn and once more at the end."""
-        record = self._new_record(channel.kind)
+        record = self._new_record(channel)
         state = IntakeState(caps=self._caps)
         self._keeper = RecordKeeper(self._repository, self._fallback_repository, self._clock)
         output_open = True
@@ -79,10 +79,11 @@ class SessionRunner:
             await self._agent_says(channel, record, GREETING)
             while not state.closed:
                 incoming = await channel.receive()
+                self._channel_problems(channel, record)
                 if isinstance(incoming, EndOfInput):
                     state = await self._close(channel, record, state.input_ended())
                 else:
-                    state = await self._handle(channel, record, state, incoming.text)
+                    state = await self._handle(channel, record, state, incoming)
         except asyncio.CancelledError:  # Ctrl-C: asyncio.run cancels the session task
             await self._close(channel, record, state.input_ended())
             raise
@@ -114,11 +115,20 @@ class SessionRunner:
         if saved_to is not None and not self._keeper.on_fallback:
             return
         note = SAVE_FAILED if saved_to is None else SAVED_TO_FALLBACK.format(location=saved_to)
+        errors_before = len(record.errors)
         try:
             await channel.send(note)
+            self._channel_problems(channel, record)
         except ChannelClosedError as exc:
             self._error(record, ErrorStage.CHANNEL, OUTPUT_CLOSED, str(exc))
+        if len(record.errors) > errors_before:  # the final save happened before the note
             await self._keeper.save(record)
+
+    def _channel_problems(self, channel: Channel, record: ConversationRecord) -> None:
+        """Record what the channel recovered from (speech not understood, voice unavailable)."""
+        for problem in channel.take_problems():
+            level = logging.WARNING if problem.failure else logging.INFO
+            self._error(record, problem.stage, problem.kind, problem.message, level)
 
     def _error(
         self,
@@ -131,9 +141,12 @@ class SessionRunner:
         record_error(record, self._clock.now(), stage, kind, message, level=level)
 
     async def _handle(
-        self, channel: Channel, record: ConversationRecord, state: IntakeState, text: str
+        self, channel: Channel, record: ConversationRecord, state: IntakeState, said: Utterance
     ) -> IntakeState:
-        customer_turn = await self._append(record, Speaker.CUSTOMER, text)
+        text = said.text
+        customer_turn = await self._append(record, Speaker.CUSTOMER, text, stt=said.stt)
+        if said.stt is not None and said.stt.language:  # voice: the language it was heard in
+            record.language = said.stt.language
         state = state.begin_turn(text)
         if is_farewell(text):  # no model call needed to hear a plain goodbye
             return await self._close(channel, record, state.end(EndReason.CUSTOMER_LEFT))
@@ -184,16 +197,27 @@ class SessionRunner:
         text: str,
         reply_to: Turn | None = None,
     ) -> None:
+        at = self._clock.now()  # reply ready: speaking it (voice playback) is not latency
         await channel.send(text)  # first: a reply that never reached the customer isn't stored
-        await self._append(record, Speaker.AGENT, text, reply_to)
+        self._channel_problems(channel, record)
+        await self._append(record, Speaker.AGENT, text, reply_to, at=at)
 
     async def _append(
-        self, record: ConversationRecord, role: Speaker, text: str, reply_to: Turn | None = None
+        self,
+        record: ConversationRecord,
+        role: Speaker,
+        text: str,
+        reply_to: Turn | None = None,
+        stt: SttInfo | None = None,
+        at: datetime | None = None,
     ) -> Turn:
-        """Add a turn and save; a reply records its latency since the turn it answers."""
-        at = self._clock.now()
+        """Add a turn (at `at`, default now) and save; a reply records its latency since the turn
+        it answers."""
+        at = at if at is not None else self._clock.now()
         latency_ms = None if reply_to is None else _milliseconds_between(reply_to.at, at)
-        turn = Turn(index=len(record.turns), role=role, text=text, at=at, latency_ms=latency_ms)
+        turn = Turn(
+            index=len(record.turns), role=role, text=text, at=at, latency_ms=latency_ms, stt=stt
+        )
         record.turns.append(turn)
         await self._keeper.save(record)
         return turn
@@ -213,16 +237,20 @@ class SessionRunner:
             self._error(record, ErrorStage.LLM, problem.kind, problem.message)
         return interrupted
 
-    def _new_record(self, channel: ChannelKind) -> ConversationRecord:
+    def _new_record(self, channel: Channel) -> ConversationRecord:
         return ConversationRecord(
             conversation_id=self._ids.new_id(),
-            channel=channel,
+            channel=channel.kind,
             started_at=self._clock.now(),
             missing_fields=missing(TicketDraft()),
             metadata=Metadata(
                 app_version=__version__,
                 prompt_version=PROMPT_VERSION,
-                models={"chat": self._agent.model_id, "summary": self._summariser.model_id},
+                models={
+                    "chat": self._agent.model_id,
+                    "summary": self._summariser.model_id,
+                    **channel.models,  # e.g. the voice channel's speech models
+                },
                 caps={
                     "max_llm_calls_per_turn": self._agent.max_llm_calls,
                     **self._caps.model_dump(),

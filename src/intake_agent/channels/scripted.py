@@ -2,12 +2,14 @@
 
 from collections.abc import Sequence
 
-from intake_agent.channels.port import EndOfInput, Utterance
+from intake_agent.channels.port import ChannelProblem, EndOfInput, Utterance
 from intake_agent.domain.record import ChannelKind
 
 
 class ScriptedChannel:
-    def __init__(self, utterances: Sequence[str], kind: ChannelKind = ChannelKind.TEXT) -> None:
+    def __init__(
+        self, utterances: Sequence[str | Utterance], kind: ChannelKind = ChannelKind.TEXT
+    ) -> None:
         self._pending = list(utterances)
         self._kind = kind
         self.sent: list[str] = []
@@ -16,10 +18,18 @@ class ScriptedChannel:
     def kind(self) -> ChannelKind:
         return self._kind
 
+    @property
+    def models(self) -> dict[str, str]:
+        return {}
+
     async def receive(self) -> Utterance | EndOfInput:
         if not self._pending:
             return EndOfInput()
-        return Utterance(text=self._pending.pop(0))
+        next_one = self._pending.pop(0)
+        return next_one if isinstance(next_one, Utterance) else Utterance(text=next_one)
 
     async def send(self, text: str) -> None:
         self.sent.append(text)
+
+    def take_problems(self) -> list[ChannelProblem]:
+        return []

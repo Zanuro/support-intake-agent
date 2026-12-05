@@ -4,6 +4,7 @@ import pytest
 
 from intake_agent.speech import (
     Audio,
+    SpeechModelUnavailableError,
     SpeechToText,
     SynthesisFailedError,
     TextToSpeech,
@@ -60,3 +61,19 @@ async def test_fake_tts_raises_a_scripted_failure_once_then_speaks_again():
 
     assert tts.spoken == [("Thanks.", None), ("Thanks again.", None)]
     assert audio.duration_s > 0
+
+
+async def test_fake_stt_startup_check_raises_the_scripted_unavailability():
+    stt: SpeechToText = FakeSpeechToText(unavailable=SpeechModelUnavailableError("no weights"))
+
+    with pytest.raises(SpeechModelUnavailableError, match="no weights"):
+        await stt.check_ready()
+    await FakeSpeechToText().check_ready()  # ready by default
+
+
+async def test_fake_tts_startup_check_raises_the_scripted_unavailability():
+    tts: TextToSpeech = FakeTextToSpeech(unavailable=SpeechModelUnavailableError("no voices"))
+
+    with pytest.raises(SpeechModelUnavailableError, match="no voices"):
+        await tts.check_ready()
+    await FakeTextToSpeech().check_ready()  # ready by default

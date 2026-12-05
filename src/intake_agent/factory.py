@@ -9,7 +9,12 @@ from functools import partial
 from ollama import AsyncClient
 
 from intake_agent.agent import IntakeAgent, Summariser
+from intake_agent.audio import AudioError, AudioIO
+from intake_agent.audio.sounddevice_adapter import SoundDeviceAudio, load_sounddevice
+from intake_agent.audio.wav_files import WavFileAudio
 from intake_agent.channels import Channel, TextChannel
+from intake_agent.channels.text import read_line
+from intake_agent.channels.voice import VoiceChannel, VoiceOptions, press_enter
 from intake_agent.clock import SpeakableTicketIds, SystemClock, UuidIds
 from intake_agent.config import Settings
 from intake_agent.llm import (
@@ -20,7 +25,7 @@ from intake_agent.llm import (
 )
 from intake_agent.llm.ollama_adapter import OllamaChatModel
 from intake_agent.session import SessionRunner
-from intake_agent.speech import SpeechToText, TextToSpeech
+from intake_agent.speech import SpeechError, SpeechToText, TextToSpeech
 from intake_agent.speech.fake import FakeSpeechToText, FakeTextToSpeech
 from intake_agent.speech.kokoro_adapter import KokoroTextToSpeech, load_kokoro_model
 from intake_agent.speech.whisper_adapter import FasterWhisperSpeechToText, load_whisper_model
@@ -28,9 +33,10 @@ from intake_agent.storage import JsonFileConversationRepository
 
 
 class StartupError(Exception):
-    """The configured models aren't ready; `cause` says why (the edge words the fix)."""
+    """The configured models or audio devices aren't ready; `cause` says why (the edge words the
+    fix)."""
 
-    def __init__(self, cause: ChatModelError) -> None:
+    def __init__(self, cause: ChatModelError | SpeechError | AudioError) -> None:
         super().__init__(str(cause))
         self.cause = cause
 
@@ -114,3 +120,44 @@ def make_speech(settings: Settings) -> Speech:
         voices_by_language=settings.tts_voices,
     )
     return Speech(stt=stt, tts=tts)
+
+
+def make_audio(settings: Settings) -> AudioIO:
+    """The microphone + speaker, or WAV files as the customer's voice (INTAKE_VOICE_INPUT_DIR)
+    with replies played on the speaker or written to INTAKE_VOICE_OUTPUT_DIR. Nothing touches
+    PortAudio until `check_ready()`."""
+    if settings.voice_input_dir is None:
+        return SoundDeviceAudio(load_sounddevice)
+    if settings.voice_output_dir is not None:
+        return WavFileAudio(settings.voice_input_dir, output_dir=settings.voice_output_dir)
+    speaker = SoundDeviceAudio(load_sounddevice, need_input=False)
+    return WavFileAudio(settings.voice_input_dir, speaker=speaker)
+
+
+async def open_voice_channel(settings: Settings) -> Channel:
+    """The push-to-talk channel (ADR-D), its audio and speech models checked to be ready, so a
+    missing microphone or model stops startup instead of the conversation."""
+    audio = make_audio(settings)
+    speech = make_speech(settings)
+    try:
+        await audio.check_ready()
+        await speech.stt.check_ready()
+        await speech.tts.check_ready()
+    except (AudioError, SpeechError) as exc:
+        raise StartupError(exc) from exc
+    file_driven = settings.voice_input_dir is not None
+    return VoiceChannel(
+        stt=speech.stt,
+        tts=speech.tts,
+        audio=audio,
+        read_line=press_enter if file_driven else partial(read_line, sys.stdin),
+        output=sys.stdout,
+        options=voice_options(settings),
+    )
+
+
+def voice_options(settings: Settings) -> VoiceOptions:
+    return VoiceOptions(
+        max_record_s=settings.voice_max_record_s,
+        misses_before_typing=settings.voice_misses_before_typing,
+    )

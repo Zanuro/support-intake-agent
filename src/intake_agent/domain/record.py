@@ -8,7 +8,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from intake_agent.domain.fields import FieldName, ReasonCode
 from intake_agent.domain.intake_state import CloseReason, ConversationStatus
@@ -27,12 +27,23 @@ class Speaker(StrEnum):
     AGENT = "agent"
 
 
+class SttInfo(BaseModel):
+    """How a spoken customer turn was heard (voice channel only)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    confidence: float = Field(ge=0.0, le=1.0)  # the recogniser's confidence in the words
+    language: str | None  # detected language code, e.g. "en"
+    audio_ms: int = Field(ge=0)  # length of the recorded utterance
+
+
 class Turn(BaseModel):
     index: int
     role: Speaker
     text: str
     at: datetime
     latency_ms: int | None = None
+    stt: SttInfo | None = None  # spoken customer turns only
 
 
 class FieldEvent(BaseModel):

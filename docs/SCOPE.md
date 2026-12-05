@@ -1,6 +1,6 @@
 # Case scope — Intelligent Conversational Agent
 
-Source: *Core Engineer Assignment* (PDF). This file turns it into a checkable scope. Architecture is
+Source: *Core Engineer Assignment* — [PDF + transcription](assignment/README.md). This file turns it into a checkable scope. Architecture is
 **not** fixed here — each PRD picks it for its slice and records the choice as an ADR.
 
 ## 1. What the assignment grades
@@ -100,8 +100,8 @@ To be decided in the first PRD (ADR in `docs/adr/`). Options worth weighing:
   surface area.
 - *Speech-to-speech model* — one realtime model; weakest control over extraction.
 
-**Vendors (pick per latency / quality / language coverage)** — LLM (Claude Haiku/Sonnet, GPT,
-Gemini), STT (ElevenLabs Scribe, Deepgram, Whisper), TTS (ElevenLabs, OpenAI, Cartesia).
+**Models** — owner decision (PRD 001): open-source and local. LLM via Ollama (Qwen3 8B default),
+STT faster-whisper, TTS Kokoro. Hosted vendors stay possible later as extra adapters.
 
 Whatever is chosen, external services sit behind a port with a Fake adapter so the unit lane stays
 hermetic (see `.agents/docs/external-service-di-pattern.md`).
@@ -120,6 +120,8 @@ hermetic (see `.agents/docs/external-service-di-pattern.md`).
 - PII (email, name) in logs → don't log raw transcripts at info level.
 
 ## 7. Suggested PRD sequence
+
+PRD 1 is drafted: [`.prds/001-intake-agent-foundation.md`](../.prds/001-intake-agent-foundation.md) (text + voice core).
 
 1. **Text intake core** — schema + validation, conversation loop, JSON storage, summary, text CLI.
    (Covers C1–C9; fixes the architecture.)

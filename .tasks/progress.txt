@@ -213,3 +213,56 @@
   problem" when the description was said but never accepted (model down) — could quote the last
   customer turn; Ctrl-C when no store is writable exits 130 without the stderr dump; description and
   name are not grounded (verbatim description could be checked against customer text in TASK-010).
+
+## 2026-12-05 — TASK-007 Speech adapters: faster-whisper STT and Kokoro TTS (Done)
+- speech/ package (like llm/): port.py (Audio = 16-bit mono PCM bytes + sample_rate, validated;
+  Transcript(text, language|None, duration_s, confidence 0..1, low_confidence) + Transcript.empty;
+  SpeechToText / TextToSpeech Protocols; SpeechError hierarchy with kind: model_unavailable,
+  invalid_audio, transcription_failed, synthesis_failed). audio.py (read_wav/write_wav, 16-bit
+  mono only → InvalidAudioError; is_silent = RMS < 32, about -60 dBFS). transcripts.py (pure
+  build_transcript: tidy text, duration-weighted exp(avg_logprob)*(1-no_speech_prob), low below
+  min_confidence, empty when no text). voices.py (voice_for(language), phoneme_language from the
+  Kokoro voice prefix a/b/e/p). fake.py (FakeSpeechToText(script of str | Transcript |
+  SpeechError), unscripted = empty; FakeTextToSpeech(failures=...) records (text, language), 0.1 s
+  silence at 24 kHz).
+- whisper_adapter.py: FasterWhisperSpeechToText(load, model, cache_dir, min_confidence); lazy load
+  under a lock inside to_thread; silence/no audio → empty without loading; resample to 16 kHz
+  (np.interp); vad_filter=True, beam 5; RuntimeError/ValueError while reading segments →
+  TranscriptionFailedError; load errors ImportError/ValueError/OSError/RuntimeError →
+  SpeechModelUnavailableError with the fix. load_whisper_model imports faster_whisper inside.
+- kokoro_adapter.py: KokoroTextToSpeech(load, model_file, cache_dir, default_voice,
+  voices_by_language); blank text → empty audio, no model call; ValueError/RuntimeError →
+  SynthesisFailedError; check_ready also checks every configured voice is in the voices file.
+  fetch_weights downloads model + voices from the kokoro-onnx v1.0 GitHub release via httpx
+  (.part + rename; 404 / dropped connection → labelled error with a curl fix, no file left).
+  load_kokoro_model maps ONNX Runtime's Fail/InvalidProtobuf/NoSuchFile to RuntimeError.
+- factory.make_speech(settings) → Speech(stt, tts), Fakes when INTAKE_USE_FAKES. Settings:
+  INTAKE_SPEECH_CACHE_DIR (~/.cache/intake-agent; whisper/ + kokoro/), INTAKE_STT_MODEL (small),
+  INTAKE_STT_DEVICE (cpu), INTAKE_STT_COMPUTE_TYPE (int8), INTAKE_STT_MIN_CONFIDENCE (0.4),
+  INTAKE_TTS_MODEL (kokoro-v1.0.int8.onnx | fp16 | full), INTAKE_TTS_VOICE (af_heart),
+  INTAKE_TTS_VOICES ("es=ef_dora,pt=pf_dora", NoDecode + validator so bad input is a
+  ValidationError, not a SettingsError traceback).
+- Deps: faster-whisper, kokoro-onnx, numpy as main dependencies (ty needs them in the Docker gate);
+  image 350 MB → 921 MB; no apt packages (espeak-ng bundled by espeakng-loader, ffmpeg by PyAV).
+  compose integration service mounts ~/.cache/intake-agent.
+- Fixtures: tests/fixtures/speech/damaged_tent_en.wav (Samantha, 3.1 s, 97 KB),
+  late_order_es.wav (Mónica, 2.8 s, 88 KB), from macOS `say` + ffmpeg 16 kHz mono.
+- Integration (tests/integration/test_speech.py, 9 tests): en + es fixtures exact after
+  normalisation with language; noise → empty; unknown model + offline-without-weights (subprocess,
+  HF_HUB_OFFLINE=1) → labelled fix; TTS en + es audio at 24 kHz; corrupt Kokoro files → labelled
+  fix; round trip "My order number is N G 4 8 2 9 1 3." → "My order number is NG482913." (0.76),
+  passes check_order_number_heard. All 13 integration tests pass locally and in Docker.
+- Measured (M3 Pro, warm): STT small int8 CPU 2.2 s / 3.1 s clip, 2.6 s / 5.6 s clip; mps 0.58 s /
+  0.77 s. TTS int8 0.5 s for a 23-word reply (5.6 s audio); full precision ~1.6 s. Load: STT 0.6 s,
+  TTS 0.3 s (cached weights); first run downloads ~470 MB + ~120 MB.
+- Fix (found by docker-test flake ~20%): JsonFileConversationRepository.save cancelled mid-write
+  (Ctrl-C right after the greeting save) let the stale write thread land after the final
+  abandoned save → record stayed in_progress. Now waits for the in-flight write before re-raising
+  (test with a 30 MB record + shutdown_default_executor).
+- Open for TASK-008: call stt/tts check_ready() at voice startup and print the
+  SpeechModelUnavailableError message as `Cannot start:` (StartupError.cause is ChatModelError
+  only today); map kinds to errors[] stage stt/tts; consider INTAKE_STT_DEVICE=mps default on Mac
+  (CPU STT alone is ~2.2 s per utterance, over the ADR-C 0.5–1.5 s budget); Kokoro reads
+  "TKT-7K4Q2M" so Whisper hears "TKT 7K for Q2M" and "NG-482913" as a number (NG482,913) — spell
+  ids out in spoken replies; pass Transcript.language to synthesize for es/pt replies; record
+  speech model ids in metadata.models (stt/tts).

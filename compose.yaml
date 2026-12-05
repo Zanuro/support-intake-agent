@@ -12,4 +12,6 @@ services:
       INTAKE_OLLAMA_HOST: http://host.docker.internal:11434
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:  # speech weights downloaded on the host are reused (else downloaded in the container)
+      - ${HOME}/.cache/intake-agent:/root/.cache/intake-agent
     command: ["make", "test-integration"]

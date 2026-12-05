@@ -1,8 +1,9 @@
 # Architecture
 
-> **Status: proposed** in [PRD 001](../.prds/001-intake-agent-foundation.md). The decisions behind it
-> are ADR-A…F in the PRD: all are confirmed (2026-12-05). When the PRD ships, `/archive` turns the confirmed ones
-> into ADRs in [adr/](adr/) and this file becomes the description of what was built.
+> **Status: built** by [PRD 001](../.prds/001-intake-agent-foundation.md) (TASK-001…011). The
+> decisions behind it are ADR-A…G in the PRD, all confirmed (2026-12-05); `/archive` turns them into
+> ADRs in [adr/](adr/). This file describes what was built; the README's **Key design decisions**
+> lists the refinements made per task.
 
 ## 1. Idea in one paragraph
 
@@ -48,7 +49,7 @@ flowchart TB
     subgraph vendors["⑤ Outside world"]
         direction LR
         ollama[("Ollama · local open model<br/>qwen3:8b default")]
-        eleven[("faster-whisper · Kokoro · mic / speaker")]
+        speechvendors[("faster-whisper · Kokoro · mic / speaker")]
         files[("data/conversations/*.json")]
     end
 
@@ -62,7 +63,7 @@ flowchart TB
     agent --> llm
     summariser --> llm
     llm --> ollama
-    speech --> eleven
+    speech --> speechvendors
     repo --> files
 
     kb["Reserved (bonus PRDs): Retriever port → search_knowledge_base tool ·<br/>TurnSignals (sentiment, language) · customer lookup (cross-session memory)"]
@@ -97,11 +98,11 @@ sequenceDiagram
     D-->>A: accepted order_number=NG-123456, category · missing: urgency
     A->>L: tool_result
     L-->>A: "Got it, NG-123456, a damaged item. How urgent is this for you?"
-    A-->>S: TurnOutcome(reply, state', field_events)
-    S->>R: save(record) — atomic, every turn
+    A-->>S: TurnOutcome(reply, state', field results, problems)
     S->>V: reply
     V->>V: TextToSpeech (Kokoro) → audio → speaker
     V-->>C: hears reply
+    S->>R: append the delivered reply, save(record) — atomic, every turn
 ```
 
 Per-turn limits are at most 3 LLM calls, a request timeout and one bounded retry. On failure, the agent
@@ -112,7 +113,7 @@ uses a fallback reply built from state, with no LLM call.
 ```mermaid
 stateDiagram-v2
     [*] --> Greeting
-    Greeting --> Collecting : agent asks for the problem
+    Greeting --> Collecting : agent asks for the order number, problem and urgency
     Collecting --> Collecting : update_ticket (accepted / rejected + reason)
     Collecting --> Confirming : all required fields valid
     Confirming --> Collecting : customer corrects a field
@@ -145,8 +146,9 @@ with `generated_by: fallback`, sets `summary_error` and adds an `errors[]` entry
 
 The phases and transitions live in `domain/intake_state.py` (pure, unit-tested arrow by arrow). Code
 writes the read-back when the phase becomes `confirming`, and a confirmation counts only for the exact
-ticket that was read back, answered by a clear yes in a later turn. Any change to the ticket, or a
-rejected correction, needs a new read-back. Caps: 3 turns without a valid value for the field being
+ticket that was read back, answered by a clear yes in the very next customer turn (code's read-back
+must be the last thing the customer heard). Any change to the ticket, a rejected correction, or any
+other answer to the read-back gets a new read-back from code. Caps: 3 turns without a valid value for the field being
 asked for, 20 customer turns, and the per-turn LLM-call cap hit on 2 turns in a row. Each one closes
 `incomplete` with a `close_reason`, and the closing line names the missing fields.
 
@@ -170,7 +172,7 @@ classDiagram
         conversation_id
         channel: text | voice
         status: in_progress | complete | incomplete | abandoned | failed
-        close_reason: confirmed | reask_cap | turn_cap | llm_call_cap | cannot_provide | out_of_scope | customer_left | input_ended
+        close_reason: confirmed | reask_cap | turn_cap | llm_call_cap | cannot_provide | out_of_scope | customer_left | input_ended | model_failure
         started_at / ended_at
         language
         missing_fields[]
@@ -192,7 +194,6 @@ classDiagram
         at
         latency_ms
         stt?: confidence, language, audio_ms
-        signals?: reserved (B1/B2)
     }
     class FieldEvent {
         turn
@@ -210,15 +211,14 @@ classDiagram
     }
     class ErrorEntry {
         at
-        stage: llm | stt | tts | audio | storage
+        stage: llm | stt | tts | audio | storage | channel
         kind
         message
     }
     class Metadata {
         app_version
         prompt_version
-        models
-        stt_tts_vendor
+        models: chat · summary · stt · tts
         caps
     }
     ConversationRecord --> "0..1" Ticket : ticket
@@ -232,20 +232,20 @@ classDiagram
 
 ## 6. Ports and test doubles
 
-| Port | Real adapter (proposed) | Fake (unit lane) |
+| Port | Real adapter | Fake (unit lane) |
 |---|---|---|
 | `ChatModel` | Ollama (`ollama` async client): native tool calling, JSON-schema `format` for the summary, `keep_alive` | Scripted responses and tool calls; can return malformed calls or raise on demand |
 | `SpeechToText` | faster-whisper (`small`, int8, CPU) | Returns scripted text / language / confidence; can return empty or raise |
 | `TextToSpeech` | Kokoro (ONNX) | Records the text it was asked to speak |
-| `AudioIO` | `sounddevice` mic + speaker | Feeds fixture bytes; swallows playback |
+| `AudioIO` | `sounddevice` mic + speaker; `WavFileAudio` (input folder of WAVs, replies to files) | Feeds fixture bytes; swallows playback |
 | `ConversationRepository` | JSON files, atomic replace | In-memory dict |
-| `Clock`, `IdGenerator` | System time, ULID/UUID | Fixed values for reproducible records |
+| `Clock`, `IdGenerator` | System time; UUID4 hex conversation ids; speakable `TKT-` ticket ids | Fixed clock, sequential / seeded ids for reproducible records |
 
 ## 7. Base the next PRDs build on
 
 | Bonus | Where it plugs in | What changes |
 |---|---|---|
-| B1 Sentiment / frustration | `Turn.signals` + record rollup; agent state brief | New per-turn classifier (or extra tool output); tone rules in the prompt; `escalate` flag |
+| B1 Sentiment / frustration | a new `Turn.signals` field + record rollup (additive to schema v1, not added yet); agent state brief | New per-turn classifier (or extra tool output); tone rules in the prompt; `escalate` flag |
 | B2 Multi-language | STT language → session language; prompt "reply in the customer's language" | TTS voice per language; enum values stay English |
 | B3 RAG | `Retriever` port + `search_knowledge_base` tool | `knowledge_base/*.md` chunked by heading; lexical first, embeddings optional |
 | B4 Cross-session memory | `ConversationRepository.find_by(order_number / email)` | Small index file; previous ticket summary injected into the greeting |
@@ -299,7 +299,8 @@ Scripted conversations replayed against the real local models, judged on the sto
   one comparison group together; the commit is `git rev-parse --short HEAD` plus `-dirty` when the
   tree has changes (reports committed with the code they measure name its parent commit).
 - **Evidence for ADR-B / ADR-C:** [docs/evals/](evals/) holds the committed reports; README
-  decisions BE (keep `qwen3:8b`) and BF (keep Whisper `small`) summarise them.
+  decision "Local open-weight models only" and the **Evaluation results** section summarise them
+  (keep `qwen3:8b`, keep Whisper `small`).
 
 ## 9. Scaling path (for the README, not built)
 

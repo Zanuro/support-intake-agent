@@ -403,3 +403,11 @@
 - invalid_then_valid_order_number: 4/5 text (model omits description from the multi-field line;
   no code rejection). Left as a Potential improvement (hint in update_ticket result), not tuned.
 - Changed test: refused-submit test now expects code's read-back after "hmm, not sure".
+
+## 2026-12-06 — TASK-011 Broad regression check (done)
+- Gate: check + test (559, 563 after 012) + docker-test green; integration 23/24 before 012,
+  24/24 after (scenarios 8/8); runtime paths walked (see the commit's Verified block).
+- Review walk: 2 Blocking (prose-only correction confirmed by "thanks"; Ctrl-C during the
+  confirmed closing line) → fixed in TASK-012 (#14). Non-blocking ones stay in README Known
+  issues / Potential improvements.
+- PRD 001 complete except the human-only live-mic run and demo video.

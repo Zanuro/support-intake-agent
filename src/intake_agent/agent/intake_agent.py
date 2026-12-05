@@ -7,7 +7,13 @@ from pydantic import BaseModel
 
 from intake_agent.agent.problems import ProblemKind, TurnProblem
 from intake_agent.agent.prompts import SYSTEM_PROMPT, TOOL_NUDGE, quotes_system_prompt
-from intake_agent.agent.replies import CONFIRM_QUESTION, claims_submitted, humanise
+from intake_agent.agent.replies import (
+    CONFIRM_QUESTION,
+    claims_submitted,
+    humanise,
+    imitates_read_back,
+    read_back,
+)
 from intake_agent.agent.state_brief import HEADER as STATE_BRIEF_HEADER
 from intake_agent.agent.state_brief import render_state_brief
 from intake_agent.agent.tools import TOOLS, run_tool
@@ -176,7 +182,15 @@ class _Turn:
             return self.fallback(
                 ProblemKind.PREMATURE_SUBMIT_CLAIM, "Model claimed the ticket was submitted."
             )
+        if imitates_read_back(text):  # only code reads the ticket back, from the real draft
+            return self.real_read_back()
         return self.outcome(humanise(text.strip()))
+
+    def real_read_back(self) -> TurnOutcome:
+        self.problem(ProblemKind.IMITATED_READ_BACK, "Model wrote its own read-back.")
+        if self.state.missing:
+            return self.outcome(_fallback_reply(self.state.draft, self.field_results))
+        return self.outcome(read_back(self.state.draft))
 
     def run_tools(self, response: ModelResponse) -> list[ChatMessage]:
         if self.nudged and not self.called_tools:

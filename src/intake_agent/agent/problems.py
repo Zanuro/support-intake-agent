@@ -17,6 +17,7 @@ class ProblemKind(StrEnum):
     SUBMIT_REFUSED = "submit_refused"
     END_REFUSED = "end_refused"
     PREMATURE_SUBMIT_CLAIM = "premature_submit_claim"
+    IMITATED_READ_BACK = "imitated_read_back"  # the model wrote its own read-back
 
 
 class TurnProblem(BaseModel):

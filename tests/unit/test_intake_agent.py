@@ -5,6 +5,7 @@ import pytest
 
 from intake_agent.agent import IntakeAgent
 from intake_agent.agent.prompts import SYSTEM_PROMPT
+from intake_agent.agent.replies import read_back
 from intake_agent.agent.state_brief import render_state_brief
 from intake_agent.domain.intake_state import IntakeState, Phase
 from intake_agent.domain.record import FieldEvent, Turn
@@ -535,3 +536,32 @@ async def test_plain_words_that_are_also_field_names_are_left_alone():
     outcome = await IntakeAgent(model).respond(said(TicketDraft(), "it broke"))
 
     assert outcome.reply == reply.text
+
+
+async def test_a_reply_imitating_the_read_back_is_replaced_by_the_real_one():
+    # Seen in the TASK-010 evals: asked "Medium, I guess." after a read-back with high urgency,
+    # qwen3:8b wrote its own read-back saying "medium" without calling update_ticket; the
+    # customer's yes then confirmed a ticket stored with high urgency.
+    fake = (
+        'Let me read your ticket back. Order NG-123456. What happened: "The tent pole snapped '
+        "on first use\". I've put it down as a damaged item, with medium urgency. Is that all "
+        "correct? Say yes and I'll submit it, or tell me what to change."
+    )
+    model = FakeChatModel([ModelResponse(text=fake)])
+
+    outcome = await IntakeAgent(model).respond(read_back_then("Medium, I guess."))
+
+    assert outcome.reply == read_back(FULL_DRAFT)  # what the ticket really holds: high urgency
+    assert "high urgency" in outcome.reply
+    assert [p.kind for p in outcome.problems] == ["imitated_read_back"]
+
+
+async def test_an_imitated_read_back_while_fields_are_missing_asks_for_the_next_one_instead():
+    fake = "Let me read your ticket back. Order NG-123456, a damaged item. Is that correct?"
+    model = FakeChatModel([ModelResponse(text=fake), ModelResponse(text=fake)])  # nudge, again
+
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "hello"))
+
+    assert "read your ticket back" not in outcome.reply
+    assert "order number" in outcome.reply
+    assert [p.kind for p in outcome.problems][-1] == "imitated_read_back"

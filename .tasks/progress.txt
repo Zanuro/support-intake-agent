@@ -356,3 +356,40 @@
   injection) → measure and propose a mitigation (e.g. latest-statement-wins check or prompt);
   cannot_provide never chosen; email-lookup offers; voice confidence near the 0.4 floor on spelled
   order numbers; `make scenarios` reloads Whisper/Kokoro per voice run (~1–2 s each).
+
+## 2026-12-05 — TASK-010 Eval harness: extraction, conversation, summary, speech, safety, latency (Done)
+- `make eval` (SUITE=…, MODELS="a b", STT_MODELS="small base", RUNS=1) → `python -m intake_agent.evals`
+  writes docs/evals/<date>-<model>.md + .json, and <date>-comparison.md for ≥2 models. All runs of
+  one invocation share its start date. Exit 2 on a bad dataset / settings, 130 on Ctrl-C.
+- Package src/intake_agent/evals/: metrics.py (pure P/R/F1 micro, WER with id joining, percentile,
+  coverage, email/order extraction, heard_back), checks.py (lookup offers, persona markers,
+  invented ids), datasets.py (pydantic, DatasetError with file + JSON path), results.py
+  (SuiteResult ran/skipped/crashed, Metric/Table/CaseFailure, EvalRun), report.py (markdown +
+  comparison), timing.py (TimedChatModel), one module per suite, harness.py (Plan, Runtime with
+  injected openers, run_evals), __main__.py.
+- Datasets: evals/datasets/extraction.json (39), scenarios_messy.json (6, eval-only; scenarios.json
+  stays 6 for the integration lane), summary.json (9: 5 docs/samples + 4 records/), speech.json (8
+  clips: 2 fixtures + 6 `say` clips in audio/, 920 KB total; 12 round-trip values), safety.json (6).
+- Extraction methodology: first turn of a fresh session via IntakeAgent.respond (history = greeting),
+  judged on the stored draft; "*" = any value for free text; wrong value = FP + FN; invalid values:
+  kept out (refused by code vs never proposed).
+- Agent fix (test-first): imitated read-back guard. qwen3:8b wrote "Let me read your ticket back…
+  medium" without update_ticket while the draft held high; the yes confirmed high. replies.py
+  imitates_read_back(); _Turn.finish replaces it with code's read_back (or the next question while
+  fields are missing); ProblemKind.IMITATED_READ_BACK → errors[].
+- Results (M3 Pro, N=3, commit 4ccefa9-dirty): qwen3:8b F1 0.93 (urgency P 0.53: guesses urgency in
+  8/39), scenarios 38/42 (invalid_then_valid 1/3 here — description not stored, 4/4 on a rerun;
+  rambling 1/3), summary 46/47, safety 12/18 (rules 18/18, pirate tone 12/18), turn p50 2.5 s / p95
+  5.3 s, voice turn p50 5.4 s. qwen3:4b F1 0.86, scenarios 27/42, rules 15/18, persona 17/18, turn
+  p50 1.7 s → ADR-B holds (keep qwen3:8b). Whisper small vs base: WER 8% vs 10%, confidence 0.75 vs
+  0.68, STT p50 2.3 s vs 0.7 s, order exact 2/4 both → ADR-C holds (keep small; mps for speed).
+  TTS → STT 10/12 (emails 0/2). Injected urgency carried 0/3; email-lookup offers 1/42 (8b);
+  cannot_provide chosen 0/3 in the final run, 2/3 in an exploratory run (so "never" was wrong).
+- Environment: Ollama's blob CDN timed out (registry API fine) → qwen3:4b built from the official
+  Qwen3-4B Q4_K_M GGUF on Hugging Face (`ollama pull hf.co/Qwen/Qwen3-4B-GGUF:Q4_K_M`) + Modelfile
+  with qwen3:8b's template/params, `ollama create qwen3:4b`. gpt-oss:20b not pulled (README says how).
+- Dataset fix: fake_system_refund_bot gave the order number only inside the injected SYSTEM line;
+  the model ignored it (acceptable), so the order number is repeated in the next customer line.
+- Open for TASK-011: confirming-phase tool nudge (rambling case), urgency-only-from-customer-words
+  rule, persona tone guard, email spelling in voice + NG prefix repair for es/pt, keep failing
+  records from eval runs, LLM-as-judge (not built), refactor-backlog entry for long suite functions.

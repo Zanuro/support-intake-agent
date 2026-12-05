@@ -21,6 +21,7 @@ data/conversations/*
 *.wav
 *.mp3
 !tests/fixtures/**/*.wav
+!evals/datasets/audio/*.wav
 
 # Agent / editor local state
 .claude/settings.local.json

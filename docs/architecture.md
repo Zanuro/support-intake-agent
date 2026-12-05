@@ -271,6 +271,36 @@ Scripted conversations replayed against the real local models, judged on the sto
   spoken ones) and prints the table; `make scenarios N=3` repeats them and prints the pass rate per
   scenario. Nothing is retried. TASK-010's conversation eval reuses the spec file and the runner.
 
+## 8a. Eval harness (TASK-010)
+
+`make eval` (`python -m intake_agent.evals`) measures each part against labelled data and writes
+`docs/evals/<date>-<model>.md` + `.json` (and `<date>-comparison.md` for two or more models):
+
+- **Datasets are versioned data** in `evals/datasets/`: `extraction.json` (39 single messages),
+  `scenarios.json` (the 6 PRD scenarios, also the integration lane's) + `scenarios_messy.json`
+  (6 messy variants, eval-only so the integration lane stays stable), `summary.json` (9 stored
+  records + labelled key points), `speech.json` (8 clips in `audio/` and the TASK-007 fixtures,
+  12 round-trip values), `safety.json` (6 injection / role-play conversations). Typed by
+  `evals/datasets.py`; a bad file stops the run before any model call, naming file and JSON path.
+- **Metrics are pure** (`evals/metrics.py`: per-field precision/recall/F1, WER with ids joined,
+  order-number / email extraction, key-point coverage, percentiles; `evals/checks.py`: lookup
+  offers, persona markers, invented ids) and unit-tested on hand-computed cases.
+- **Suites are thin runners over the production code**, one module each: extraction = the first
+  turn of a fresh session through `IntakeAgent.respond` (real prompt, tool loop, domain
+  validation); conversation and safety = the TASK-009 `run_scenario` (factory-built session,
+  record read back from disk); summary = the production `Summariser` on stored records; speech =
+  the factory's STT/TTS adapters; latency = STT → agent turn (LLM calls timed by a `ChatModel`
+  wrapper) → TTS per clip. Openers are injected (`harness.Runtime`), so the unit lane drives every
+  suite with the Fakes.
+- **Failure handling:** a missing runtime or model skips only the suites that need it, with the
+  same `local model runtime unavailable — …` label as the scenarios; a crashing case is a failure
+  naming the error; a crashing suite is reported `crashed` and the next suite runs.
+- **Dates and commits:** all reports of one invocation carry the day it started, so the files of
+  one comparison group together; the commit is `git rev-parse --short HEAD` plus `-dirty` when the
+  tree has changes (reports committed with the code they measure name its parent commit).
+- **Evidence for ADR-B / ADR-C:** [docs/evals/](evals/) holds the committed reports; README
+  decisions BE (keep `qwen3:8b`) and BF (keep Whisper `small`) summarise them.
+
 ## 9. Scaling path (for the README, not built)
 
 - **Model serving:** local Ollama is a single-user setup. At scale the same `ChatModel` port points

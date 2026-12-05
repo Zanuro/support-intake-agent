@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup chat voice scenarios check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
+.PHONY: help setup chat voice scenarios eval check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -17,6 +17,13 @@ N ?= 3
 CHANNEL ?= both
 scenarios: ## Replay the PRD scenarios N times on the real local models, print the table (N=3 CHANNEL=both|text|voice)
 	INTAKE_USE_FAKES=false uv run python -m intake_agent.scenarios --runs $(N) --channel $(CHANNEL)
+
+SUITE ?=
+MODELS ?=
+STT_MODELS ?=
+RUNS ?= 1
+eval: ## Eval suites on the real local models -> docs/evals/ (SUITE=extraction MODELS="qwen3:8b qwen3:4b" STT_MODELS="small base" RUNS=3)
+	INTAKE_USE_FAKES=false uv run python -m intake_agent.evals --runs $(RUNS) $(if $(SUITE),--suite $(SUITE)) $(if $(MODELS),--models $(MODELS)) $(if $(STT_MODELS),--stt-models $(STT_MODELS))
 
 check: ## Green gate: format check + lint + typecheck
 	uv run ruff format --check src tests

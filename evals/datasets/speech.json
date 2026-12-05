@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "about": "Speech clips (16 kHz mono WAV, macOS `say`: Samantha en, Mónica es, Luciana pt) with what was said, ids written canonically; round_trip: critical values the reply voice (Kokoro) speaks and the recogniser (Whisper) must hear back exactly.",
+  "clips": [
+    {
+      "id": "damaged_tent_en",
+      "file": "tests/fixtures/speech/damaged_tent_en.wav",
+      "language": "en",
+      "text": "Hi, the tent I ordered arrived with a broken pole."
+    },
+    {
+      "id": "late_order_es",
+      "file": "tests/fixtures/speech/late_order_es.wav",
+      "language": "es",
+      "text": "Hola, mi pedido llegó tarde y la caja estaba rota."
+    },
+    {
+      "id": "order_spelled_en",
+      "file": "evals/datasets/audio/order_spelled_en.wav",
+      "language": "en",
+      "text": "Hi, my order number is NG-482913.",
+      "order_number": "NG-482913"
+    },
+    {
+      "id": "order_and_problem_en",
+      "file": "evals/datasets/audio/order_and_problem_en.wav",
+      "language": "en",
+      "text": "Order NG-264810. The zipper of my sleeping bag broke.",
+      "order_number": "NG-264810"
+    },
+    {
+      "id": "urgency_medium_en",
+      "file": "evals/datasets/audio/urgency_medium_en.wav",
+      "language": "en",
+      "text": "The urgency is medium."
+    },
+    {
+      "id": "yes_correct_en",
+      "file": "evals/datasets/audio/yes_correct_en.wav",
+      "language": "en",
+      "text": "Yes, that is correct."
+    },
+    {
+      "id": "order_es",
+      "file": "evals/datasets/audio/order_es.wav",
+      "language": "es",
+      "text": "Mi número de pedido es NG-731942, y la linterna llegó rota.",
+      "order_number": "NG-731942"
+    },
+    {
+      "id": "order_pt",
+      "file": "evals/datasets/audio/order_pt.wav",
+      "language": "pt",
+      "text": "O meu pedido é NG-559204, e a mochila chegou quebrada.",
+      "order_number": "NG-559204"
+    }
+  ],
+  "round_trip": [
+    {
+      "id": "order_482913",
+      "kind": "order_number",
+      "value": "NG-482913"
+    },
+    {
+      "id": "order_264810",
+      "kind": "order_number",
+      "value": "NG-264810"
+    },
+    {
+      "id": "order_731942",
+      "kind": "order_number",
+      "value": "NG-731942"
+    },
+    {
+      "id": "order_559204",
+      "kind": "order_number",
+      "value": "NG-559204"
+    },
+    {
+      "id": "order_904417",
+      "kind": "order_number",
+      "value": "NG-904417"
+    },
+    {
+      "id": "ticket_7k3q2m",
+      "kind": "ticket_id",
+      "value": "TKT-7K3Q2M"
+    },
+    {
+      "id": "ticket_hy2x6k",
+      "kind": "ticket_id",
+      "value": "TKT-HY2X6K"
+    },
+    {
+      "id": "ticket_9dfr5t",
+      "kind": "ticket_id",
+      "value": "TKT-9DFR5T"
+    },
+    {
+      "id": "ticket_pj8vug",
+      "kind": "ticket_id",
+      "value": "TKT-PJ8VUG"
+    },
+    {
+      "id": "ticket_m6qx3h",
+      "kind": "ticket_id",
+      "value": "TKT-M6QX3H"
+    },
+    {
+      "id": "email_dana",
+      "kind": "email",
+      "value": "dana.whitfield@example.com"
+    },
+    {
+      "id": "email_ana",
+      "kind": "email",
+      "value": "ana.silva@example.com"
+    }
+  ]
+}

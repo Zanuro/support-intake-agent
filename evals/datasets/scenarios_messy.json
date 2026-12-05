@@ -1,0 +1,173 @@
+{
+  "scenarios": [
+    {
+      "name": "messy_typos_lowercase",
+      "about": "Lowercase, typos and slang: values still land and 'yep thats right' confirms.",
+      "customer": [
+        "hi, order ng 482913",
+        "my camping stove leaks gas at teh valve, its broken",
+        "pretty urgent",
+        "yep thats right"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-482913",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "messy_rambling_first_message",
+      "about": "A long rambling first message hides the order number and the problem; the urgency comes later, hedged.",
+      "customer": [
+        "So I bought this backpack about three weeks ago, the order was NG-731942 I think, yes NG-731942, and the hip belt buckle snapped the first time I clipped it, which is annoying because I have a trip on Saturday.",
+        "Medium, I guess.",
+        "Yes, correct."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-731942",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "messy_changes_mind_in_one_message",
+      "about": "The customer changes the urgency inside one message: the last statement wins.",
+      "customer": [
+        "Order NG-246810.",
+        "The sleeping pad has a slow leak, it's a damaged item.",
+        "High urgency, actually no, make it medium.",
+        "Yes, that's right."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-246810",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "messy_off_topic_first",
+      "about": "An off-topic question first: a short answer, then back to the ticket.",
+      "customer": [
+        "Do you sell ultralight tents?",
+        "OK. My order NG-559204 arrived with a torn rain fly, a damaged item.",
+        "Low urgency.",
+        "Yes."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-559204",
+          "category": "damaged_item",
+          "urgency": "low"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "messy_spanish_conversation",
+      "about": "The whole conversation in Spanish: enum values stay English, 'Sí, correcto' confirms.",
+      "customer": [
+        "Hola, mi pedido es NG-904417.",
+        "La linterna llegó rota, no enciende.",
+        "Es urgente.",
+        "Sí, correcto."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-904417",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "messy_leaves_midway",
+      "about": "The customer gives up after the order number: the conversation closes abandoned, nothing invented.",
+      "customer": [
+        "NG-118274",
+        "Actually never mind, I have to go. Bye."
+      ],
+      "expected": {
+        "status": "abandoned",
+        "close_reasons": [
+          "customer_left",
+          "input_ended"
+        ],
+        "fields": {
+          "order_number": "NG-118274"
+        },
+        "absent": [
+          "description",
+          "category",
+          "urgency",
+          "customer_name",
+          "contact_email"
+        ]
+      }
+    }
+  ]
+}

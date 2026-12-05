@@ -6,4 +6,4 @@ Entry format: `- **<file or slice>** — <violation> — scope: <estimate>`
 
 ## Entries
 
-<!-- none yet -->
+- **src/intake_agent/evals/{speech,conversation,summary,safety,harness}.py** — checklist 9 (function size): the suite runners and metric builders run 37–57 lines, mostly declarative `Metric(...)` / `share(...)` lists and one `match` dispatch in `harness._suite`; a small `MetricSpec` table could shorten them — scope: ~1 h, no behaviour change (TASK-010)

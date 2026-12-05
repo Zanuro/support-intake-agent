@@ -1,6 +1,6 @@
 # PRD 001 — Intake agent foundation and core conversation (text + voice)
 
-- Status: **draft** — ADR-A/B/C/D/G confirmed (2026-12-05); ADR-E and ADR-F await owner confirmation
+- Status: **ready for tasks** — all architecture decision notes confirmed by the owner (2026-12-05)
 - Source brief: [`docs/assignment/`](../docs/assignment/README.md) · Scope checklist: [`docs/SCOPE.md`](../docs/SCOPE.md)
 - Proposed architecture + diagrams: [`docs/architecture.md`](../docs/architecture.md)
 - Covers: core requirements C1–C10 from SCOPE.md. Bonus features B1–B4 get their own PRDs; this PRD
@@ -394,7 +394,7 @@ Missing info:
 None (confirmed by owner 2026-12-05).
 
 ### ADR-E: Persistence — one JSON record per conversation, schema v1, saved every turn
-Status: unresolved
+Status: ready
 Archive action: create ADR if shipped
 
 Decision:
@@ -417,10 +417,11 @@ Confirmation:
 Storage verification layer opens the file and checks values; schema test in the unit lane.
 
 Missing info:
-Owner confirmation.
+None (confirmed by owner 2026-12-05 as the starting point; expected to evolve — e.g. an index or
+SQLite for B4, LangGraph if the flow grows — via a superseding ADR).
 
-### ADR-F: No agent framework — plain asyncio + vendor SDKs
-Status: unresolved
+### ADR-F: No agent framework — plain asyncio + the ChatModel port
+Status: ready
 Archive action: create ADR if shipped
 
 Decision:
@@ -446,7 +447,8 @@ Confirmation:
 No framework dependency in `pyproject.toml`; tool loop covered by unit tests with the Fake model.
 
 Missing info:
-Owner confirmation.
+None (confirmed by owner 2026-12-05 as the starting point; expected to evolve — e.g. an index or
+SQLite for B4, LangGraph if the flow grows — via a superseding ADR).
 
 ### ADR-G: Testing strategy — Fakes in the unit lane, real-vendor scenarios in the integration lane
 Status: ready
@@ -527,8 +529,7 @@ loaded together.
 Expected verification layers per slice: unit always; conversation from slice 1; storage from slice 1;
 voice in slices 7–8; integration whenever an adapter or prompt changes.
 
-Slices 1–6 depend on ADR-E and ADR-F being confirmed (A and B are). Slices 7–8 depend on C and D,
-which are confirmed.
+All decision notes are ready; slices 1–6 follow ADR-A, B, E, F and slices 7–8 follow ADR-C, D.
 
 ## Out of Scope
 

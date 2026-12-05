@@ -1,7 +1,7 @@
 # Architecture
 
 > **Status: proposed** in [PRD 001](../.prds/001-intake-agent-foundation.md). The decisions behind it
-> are ADR-A…F in the PRD: A–D are confirmed, E–F are pending. When the PRD ships, `/archive` turns the confirmed ones
+> are ADR-A…F in the PRD: all are confirmed (2026-12-05). When the PRD ships, `/archive` turns the confirmed ones
 > into ADRs in [adr/](adr/) and this file becomes the description of what was built.
 
 ## 1. Idea in one paragraph

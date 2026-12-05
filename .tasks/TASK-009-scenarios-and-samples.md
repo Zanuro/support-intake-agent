@@ -14,6 +14,8 @@ Scenario runner using `ScriptedChannel` that replays the six PRD § Testing Deci
 ## Acceptance criteria
 - [ ] `make test-integration` runs the six scenarios and asserts on stored records (status, fields, missing_fields)
 - [ ] Scenario success rate for the configured model is printed so model choices can be compared
+- [ ] Speakable ticket ids drop letters that speech recognition confuses with words (TASK-008 found `A` heard as "a": 10/12 ids exact); TTS→STT round trip of 20 random ids comes back exact ≥ 19/20
+- [ ] At least two scenarios run through the voice channel in file-driven mode (`INTAKE_VOICE_INPUT_DIR`, clips generated with `say`) and assert on the stored record
 - [ ] `docs/samples/` holds at least three representative records (complete, incomplete, correction)
 - [ ] Follow ready architecture decision note `ADR-A: Conversation control`: code owns the ticket draft, phase and caps; the LLM changes fields only through tool calls that the domain validates before the reply is written. Evidence: no code path writes ticket fields except the domain `apply`; unit tests drive the agent with a scripted Fake model.
 - [ ] Follow ready architecture decision note `ADR-B: LLM — open-weight model served locally by Ollama`: Ollama adapter behind the `ChatModel` port, model per job from settings (default `qwen3:8b`, thinking off for turns); no hosted-LLM SDK added. Evidence: `metadata.models` recorded; integration test passes against local Ollama or skips with a labelled reason.

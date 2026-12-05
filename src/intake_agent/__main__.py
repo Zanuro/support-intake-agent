@@ -1,5 +1,7 @@
-"""Text chat in the terminal: `make chat` / `python -m intake_agent`."""
+"""The terminal entry point: text chat (`make chat`) or push-to-talk voice (`make voice`,
+`python -m intake_agent --voice`)."""
 
+import argparse
 import asyncio
 import logging
 import os
@@ -7,17 +9,25 @@ import sys
 
 from pydantic import ValidationError
 
+from intake_agent.audio import AudioError
 from intake_agent.config import Settings
 from intake_agent.domain.record import ConversationRecord
-from intake_agent.factory import StartupError, make_text_channel, open_session_runner
+from intake_agent.factory import (
+    StartupError,
+    make_text_channel,
+    open_session_runner,
+    open_voice_channel,
+)
 from intake_agent.llm import BadModelResponseError, ChatModelError, ChatModelTimeoutError
+from intake_agent.speech import SpeechError
 
 EXIT_NOT_SAVED = 1
 EXIT_STARTUP_ERROR = 2
 EXIT_INTERRUPTED = 130  # shell convention for Ctrl-C
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    voice = _parse(argv).voice
     try:
         settings = Settings()
     except ValidationError as exc:
@@ -27,7 +37,7 @@ def main() -> int:
         level=settings.log_level, stream=sys.stderr, format="%(levelname)s %(name)s: %(message)s"
     )
     try:
-        record, saved_to = asyncio.run(_chat(settings))
+        record, saved_to = asyncio.run(_converse(settings, voice=voice))
     except StartupError as exc:
         print(f"Cannot start: {_startup_problem(exc.cause, settings)}", file=sys.stderr)
         return EXIT_STARTUP_ERROR
@@ -60,14 +70,28 @@ def _silence_stdout() -> None:
     os.dup2(devnull, sys.stdout.fileno())
 
 
-async def _chat(settings: Settings) -> tuple[ConversationRecord, str | None]:
+def _parse(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="python -m intake_agent", description=__doc__)
+    parser.add_argument(
+        "--voice", action="store_true", help="talk instead of typing (push-to-talk)"
+    )
+    return parser.parse_args(argv)
+
+
+async def _converse(settings: Settings, *, voice: bool) -> tuple[ConversationRecord, str | None]:
+    """Voice checks its audio and speech models first: a missing microphone fails fast."""
+    channel = await open_voice_channel(settings) if voice else make_text_channel()
     async with open_session_runner(settings) as runner:
-        record = await runner.run(make_text_channel())
+        record = await runner.run(channel)
         return record, runner.saved_to
 
 
-def _startup_problem(error: ChatModelError, settings: Settings) -> str:
+def _startup_problem(error: ChatModelError | SpeechError | AudioError, settings: Settings) -> str:
     """What went wrong at startup and the exact fix (PRD error matrix: never a stack trace)."""
+    if isinstance(error, AudioError):
+        return f"{error} Voice needs a microphone and a speaker; use `make chat` to type instead."
+    if isinstance(error, SpeechError):
+        return f"{error} (Or use `make chat` to type instead.)"
     host = settings.ollama_host
     if isinstance(error, ChatModelTimeoutError):
         return (

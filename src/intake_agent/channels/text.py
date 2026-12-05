@@ -4,7 +4,7 @@ import asyncio
 import threading
 from typing import TextIO
 
-from intake_agent.channels.port import ChannelClosedError, EndOfInput, Utterance
+from intake_agent.channels.port import ChannelClosedError, ChannelProblem, EndOfInput, Utterance
 from intake_agent.domain.record import ChannelKind
 
 CUSTOMER_PROMPT = "you> "
@@ -20,11 +20,15 @@ class TextChannel:
     def kind(self) -> ChannelKind:
         return ChannelKind.TEXT
 
+    @property
+    def models(self) -> dict[str, str]:
+        return {}
+
     async def receive(self) -> Utterance | EndOfInput:
         """Next non-blank line; EOF (Ctrl-D, end of a pipe) means the customer left."""
         while True:
             self._write(CUSTOMER_PROMPT)
-            line = await _read_line(self._input)
+            line = await read_line(self._input)
             if not line:
                 self._write("\n")
                 return EndOfInput()
@@ -36,6 +40,9 @@ class TextChannel:
     async def send(self, text: str) -> None:
         self._write(f"{AGENT_PREFIX}{text}\n")
 
+    def take_problems(self) -> list[ChannelProblem]:
+        return []  # typing in a terminal has nothing to recover from
+
     def _write(self, text: str) -> None:
         try:
             self._output.write(text)
@@ -44,7 +51,7 @@ class TextChannel:
             raise ChannelClosedError(f"the output is closed ({type(exc).__name__})") from exc
 
 
-async def _read_line(stream: TextIO) -> str:
+async def read_line(stream: TextIO) -> str:
     """Read one line without blocking the event loop.
 
     A daemon thread (not `asyncio.to_thread`) so that Ctrl-C at the prompt can end the program:

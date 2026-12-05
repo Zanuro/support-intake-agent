@@ -104,6 +104,10 @@ class SpeechToText(Protocol):
         """What was said; empty for silence or no audio. Raises `SpeechError`."""
         ...
 
+    async def check_ready(self) -> None:
+        """Startup check: load the model now; raises `SpeechModelUnavailableError` with the fix."""
+        ...
+
 
 class TextToSpeech(Protocol):
     @property
@@ -112,4 +116,8 @@ class TextToSpeech(Protocol):
     async def synthesize(self, text: str, language: str | None = None) -> Audio:
         """The reply spoken in the voice for `language` (default voice if None or unknown);
         empty audio for blank text. Raises `SpeechError`."""
+        ...
+
+    async def check_ready(self) -> None:
+        """Startup check: load the model and voices now; raises `SpeechModelUnavailableError`."""
         ...

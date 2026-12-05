@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from intake_agent.speech.port import Audio, SpeechError, Transcript
+from intake_agent.speech.port import Audio, SpeechError, SpeechModelUnavailableError, Transcript
 
 FAKE_LANGUAGE = "en"
 FAKE_CONFIDENCE = 0.95
@@ -15,9 +15,19 @@ class FakeSpeechToText:
 
     model_id = "fake-stt"
 
-    def __init__(self, script: Sequence[str | Transcript | SpeechError] = ()) -> None:
+    def __init__(
+        self,
+        script: Sequence[str | Transcript | SpeechError] = (),
+        *,
+        unavailable: SpeechModelUnavailableError | None = None,
+    ) -> None:
         self._script = list(script)
+        self._unavailable = unavailable
         self.heard: list[Audio] = []
+
+    async def check_ready(self) -> None:
+        if self._unavailable is not None:
+            raise self._unavailable
 
     async def transcribe(self, audio: Audio) -> Transcript:
         self.heard.append(audio)
@@ -47,9 +57,19 @@ class FakeTextToSpeech:
 
     model_id = "fake-tts"
 
-    def __init__(self, failures: Sequence[SpeechError] = ()) -> None:
+    def __init__(
+        self,
+        failures: Sequence[SpeechError] = (),
+        *,
+        unavailable: SpeechModelUnavailableError | None = None,
+    ) -> None:
         self._failures = list(failures)
+        self._unavailable = unavailable
         self.spoken: list[tuple[str, str | None]] = []
+
+    async def check_ready(self) -> None:
+        if self._unavailable is not None:
+            raise self._unavailable
 
     async def synthesize(self, text: str, language: str | None = None) -> Audio:
         self.spoken.append((text, language))

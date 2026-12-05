@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from intake_agent.channels.spoken import speakable
 from intake_agent.config import Settings
 from intake_agent.domain.fields import check_order_number_heard
 from intake_agent.factory import make_speech
@@ -156,6 +157,24 @@ async def test_an_order_number_survives_the_round_trip_from_voice_to_text(tts, s
     print(f"round trip heard: {transcript.text!r} ({transcript.confidence:.2f})")
     assert transcript.language == "en"
     check_order_number_heard("NG-482913", transcript.text)  # the digits are recognisable
+
+
+async def test_a_read_back_order_number_spoken_spelled_out_is_heard_as_one_order_number(tts, stt):
+    audio = await tts.synthesize(speakable("Let me read your ticket back. Order NG-482913."))
+
+    transcript = await stt.transcribe(audio)
+
+    print(f"read-back heard: {transcript.text!r} ({transcript.confidence:.2f})")
+    check_order_number_heard("NG-482913", transcript.text)
+
+
+async def test_a_ticket_id_spoken_spelled_out_can_be_written_down_exactly(tts, stt):
+    audio = await tts.synthesize(speakable("Your ticket number is TKT-7K4Q2M."))
+
+    transcript = await stt.transcribe(audio)
+
+    print(f"ticket id heard: {transcript.text!r} ({transcript.confidence:.2f})")
+    assert "tkt7k4q2m" in re.sub(r"\W", "", transcript.text.lower())  # said as written, no 7K "for"
 
 
 def test_corrupt_kokoro_weights_are_unavailable_with_the_fix(tmp_path):

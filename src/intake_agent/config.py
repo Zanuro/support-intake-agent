@@ -41,6 +41,13 @@ class Settings(BaseSettings):
     # Voice per reply language; env form "es=ef_dora,pt=pf_dora".
     tts_voices: Annotated[dict[str, str], NoDecode] = {"es": "ef_dora", "pt": "pf_dora"}
 
+    # Voice channel (ADR-D). An input folder of WAV files replaces the microphone (demos, checks).
+    voice_input_dir: Path | None = None
+    voice_output_dir: Path | None = None  # with an input folder: write replies here, don't play
+    voice_max_record_s: float = Field(default=30.0, gt=0)  # a recording stops by itself then
+    # From this many unclear utterances in a row, the re-ask suggests typing instead.
+    voice_misses_before_typing: int = Field(default=2, ge=1)
+
     @field_validator("tts_voices", mode="before")
     @classmethod
     def _parse_voice_map(cls, value: object) -> object:

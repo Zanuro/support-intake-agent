@@ -41,7 +41,7 @@ Suites:
 
 ## Blocked by
 - [x] TASK-005
-- [ ] TASK-008
+- [x] TASK-008
 - [ ] TASK-009
 
 ## User stories addressed

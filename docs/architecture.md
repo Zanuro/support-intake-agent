@@ -250,7 +250,28 @@ classDiagram
 | B3 RAG | `Retriever` port + `search_knowledge_base` tool | `knowledge_base/*.md` chunked by heading; lexical first, embeddings optional |
 | B4 Cross-session memory | `ConversationRepository.find_by(order_number / email)` | Small index file; previous ticket summary injected into the greeting |
 
-## 8. Scaling path (for the README, not built)
+## 8. Scenario runner (TASK-009)
+
+Scripted conversations replayed against the real local models, judged on the stored record:
+
+- **Specs are data:** `evals/datasets/scenarios.json`, typed by `scenarios/spec.py` (pydantic,
+  `extra="forbid"`; a bad file is a `ScenarioSpecError` naming the file and the JSON path). Each
+  scenario has the customer's typed lines, optional spoken lines (one per turn, for voice) and the
+  expected outcome: status, allowed close reasons, exact validated values, fields that must be
+  present / empty (nothing invented), exact `missing_fields`, proposals code must have refused, a
+  value accepted before a correction, a turn limit. Never reply wording.
+- **Runner:** `scenarios/runner.py` `run_scenario(scenario, settings, channel=…)` builds the session
+  through the factory exactly as `make chat` / `make voice` do (text: `ScriptedChannel`; voice:
+  the spoken lines become WAV clips made by macOS `say` at run time, heard by the file-driven
+  `VoiceChannel` through Whisper, replies spoken by Kokoro into WAV files). It reads the record
+  back from disk and compares it with pure `mismatches()`. It never raises for a scenario: a runtime
+  that can't start (Ollama, model, speech weights, `say`) is `skipped` with the labelled reason,
+  anything else is `failed` with the error.
+- **Entry points:** `make test-integration` runs every scenario once (text, plus voice for the
+  spoken ones) and prints the table; `make scenarios N=3` repeats them and prints the pass rate per
+  scenario. Nothing is retried. TASK-010's conversation eval reuses the spec file and the runner.
+
+## 9. Scaling path (for the README, not built)
 
 - **Model serving:** local Ollama is a single-user setup. At scale the same `ChatModel` port points
   at a GPU inference server (vLLM / TGI) or a hosted API, and speech moves to GPU workers or a speech

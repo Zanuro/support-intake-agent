@@ -1,0 +1,142 @@
+"""A stored record is compared with a scenario's expected outcome by pure code: each mismatch is a
+line a developer can act on, and no mismatch means the scenario passed."""
+
+from datetime import UTC, datetime
+
+from intake_agent.domain.record import (
+    ChannelKind,
+    ConversationRecord,
+    FieldEvent,
+    Metadata,
+    Speaker,
+    Turn,
+)
+from intake_agent.domain.ticket import Ticket, TicketDraft
+from intake_agent.scenarios.spec import Expected, mean_reply_ms, mismatches
+
+AT = datetime(2026, 12, 5, 10, 0, tzinfo=UTC)
+DRAFT = TicketDraft(
+    order_number="NG-482913",
+    description="The camping stove leaks gas at the valve",
+    category="damaged_item",
+    urgency="high",
+)
+COMPLETE = Expected.model_validate(
+    {
+        "status": "complete",
+        "close_reasons": ["confirmed"],
+        "fields": {"order_number": "NG-482913", "category": "damaged_item", "urgency": "high"},
+        "present": ["description"],
+        "absent": ["customer_name", "contact_email"],
+        "missing": [],
+    }
+)
+
+
+def record(**changes):
+    """A complete conversation as the runner stores it; `changes` override its fields."""
+    values = {
+        "conversation_id": "c-1",
+        "channel": ChannelKind.TEXT,
+        "status": "complete",
+        "close_reason": "confirmed",
+        "started_at": AT,
+        "ticket": Ticket(ticket_id="TKT-7K4Q2M", **DRAFT.model_dump()),
+        "draft": DRAFT,
+        "missing_fields": [],
+        "turns": [
+            Turn(index=0, role=Speaker.AGENT, text="Hi", at=AT),
+            Turn(index=1, role=Speaker.CUSTOMER, text="NG-482913, stove leaks, high", at=AT),
+            Turn(index=2, role=Speaker.AGENT, text="Read-back", at=AT),
+            Turn(index=3, role=Speaker.CUSTOMER, text="yes", at=AT),
+        ],
+        "metadata": Metadata(app_version="0", prompt_version="p", models={}, caps={}),
+    }
+    return ConversationRecord.model_validate(values | changes)
+
+
+def test_a_record_with_the_expected_outcome_has_no_mismatches():
+    assert mismatches(record(), COMPLETE) == []
+
+
+def test_a_different_status_or_close_reason_is_a_mismatch_naming_both_values():
+    stored = record(status="abandoned", close_reason="input_ended", ticket=None)
+
+    found = mismatches(stored, COMPLETE)
+
+    assert "status: abandoned, expected complete" in found
+    assert "close_reason: input_ended, expected one of confirmed" in found
+
+
+def test_wrong_empty_or_invented_field_values_are_mismatches():
+    draft = TicketDraft(
+        **DRAFT.model_dump()
+        | {"urgency": "critical", "description": None, "contact_email": "x@example.com"}
+    )
+
+    found = mismatches(record(draft=draft, ticket=None), COMPLETE)
+
+    assert "urgency: 'critical', expected 'high'" in found
+    assert "description: empty, expected a value" in found
+    assert "contact_email: 'x@example.com', expected empty (never given)" in found
+
+
+def test_missing_fields_must_match_exactly_when_the_scenario_names_them():
+    stored = record(missing_fields=["urgency"])
+
+    assert mismatches(stored, COMPLETE) == ["missing_fields: ['urgency'], expected []"]
+
+
+def test_a_value_the_scenario_expects_code_to_refuse_must_show_up_as_a_rejected_proposal():
+    expected = COMPLETE.model_copy(update={"rejected": ["order_number"]})
+    accepted_only = [FieldEvent(turn=1, field="order_number", proposed="NG-482913", accepted=True)]
+    refused_first = [
+        FieldEvent(
+            turn=1,
+            field="order_number",
+            proposed="NG-12345",
+            accepted=False,
+            reason_code="wrong_length",
+        ),
+        *accepted_only,
+    ]
+
+    assert mismatches(record(field_events=accepted_only), expected) == [
+        "order_number: no proposed value was rejected, expected one"
+    ]
+    assert mismatches(record(field_events=refused_first), expected) == []
+
+
+def test_more_customer_turns_than_the_scenario_allows_is_a_mismatch():
+    expected = COMPLETE.model_copy(update={"max_customer_turns": 1})
+
+    assert mismatches(record(), expected) == ["customer turns: 2, expected at most 1"]
+
+
+def test_the_mean_reply_latency_counts_only_agent_replies_that_answer_a_customer():
+    turns = [
+        Turn(index=0, role=Speaker.AGENT, text="Hi", at=AT),  # greeting: no latency
+        Turn(index=1, role=Speaker.CUSTOMER, text="NG-482913", at=AT),
+        Turn(index=2, role=Speaker.AGENT, text="Thanks", at=AT, latency_ms=1000),
+        Turn(index=3, role=Speaker.CUSTOMER, text="yes", at=AT),
+        Turn(index=4, role=Speaker.AGENT, text="Done", at=AT, latency_ms=3000),
+    ]
+
+    assert mean_reply_ms(record(turns=turns)) == 2000
+    assert mean_reply_ms(record(turns=turns[:2])) is None
+
+
+def test_a_correction_scenario_needs_the_earlier_value_to_have_been_accepted_first():
+    """Seen in a voice run: "Medium urgency." was heard as "media emergency", so the customer's
+    "actually, high" set the urgency for the first time and no correction happened at all."""
+    expected = COMPLETE.model_copy(update={"corrected": {"urgency": "medium"}})
+    only_high = [FieldEvent(turn=3, field="urgency", proposed="high", accepted=True)]
+    medium_then_high = [
+        FieldEvent(turn=2, field="urgency", proposed="Medium", accepted=True),
+        *only_high,
+    ]
+
+    assert mismatches(record(field_events=only_high), expected) == [
+        "urgency: 'medium' was never accepted before the correction"
+    ]
+    assert mismatches(record(field_events=medium_then_high), expected) == []

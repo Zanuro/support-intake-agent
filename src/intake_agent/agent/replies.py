@@ -37,7 +37,7 @@ def read_back(draft: TicketDraft) -> str:
 
 
 def _spell(ticket_id: str) -> str:
-    """'TKT-7K4Q2M' → 'T K T, 7 K 4 Q 2 M': easy to say and to write down."""
+    """'TKT-7K3Q2M' → 'T K T, 7 K 3 Q 2 M': easy to say and to write down."""
     return ", ".join(" ".join(part) for part in ticket_id.split("-"))
 
 

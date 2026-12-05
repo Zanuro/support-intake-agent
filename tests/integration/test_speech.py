@@ -7,6 +7,7 @@ on recognised words, language and audio shape, never on exact punctuation.
 
 import asyncio
 import os
+import random
 import re
 import subprocess
 import sys
@@ -16,6 +17,7 @@ import numpy as np
 import pytest
 
 from intake_agent.channels.spoken import speakable
+from intake_agent.clock import SpeakableTicketIds
 from intake_agent.config import Settings
 from intake_agent.domain.fields import check_order_number_heard
 from intake_agent.factory import make_speech
@@ -168,13 +170,22 @@ async def test_a_read_back_order_number_spoken_spelled_out_is_heard_as_one_order
     check_order_number_heard("NG-482913", transcript.text)
 
 
-async def test_a_ticket_id_spoken_spelled_out_can_be_written_down_exactly(tts, stt):
-    audio = await tts.synthesize(speakable("Your ticket number is TKT-7K4Q2M."))
+ROUND_TRIP_IDS = 20
 
-    transcript = await stt.transcribe(audio)
 
-    print(f"ticket id heard: {transcript.text!r} ({transcript.confidence:.2f})")
-    assert "tkt7k4q2m" in re.sub(r"\W", "", transcript.text.lower())  # said as written, no 7K "for"
+async def test_spoken_ticket_ids_can_be_written_down_exactly_at_least_19_times_in_20(tts, stt):
+    """Random ids from the speakable alphabet, spelled out by Kokoro and heard by Whisper."""
+    ids = SpeakableTicketIds(random.Random(2026))
+    exact = []
+    for ticket_id in (ids.new_id() for _ in range(ROUND_TRIP_IDS)):
+        audio = await tts.synthesize(speakable(f"Your ticket number is {ticket_id}."))
+        heard = (await stt.transcribe(audio)).text
+        written = re.sub(r"\W", "", heard.lower())
+        exact.append(ticket_id.replace("-", "").lower() in written)
+        print(f"{ticket_id} heard as {heard!r}")
+
+    print(f"ticket ids exact: {sum(exact)}/{ROUND_TRIP_IDS}")
+    assert sum(exact) >= ROUND_TRIP_IDS - 1
 
 
 def test_corrupt_kokoro_weights_are_unavailable_with_the_fix(tmp_path):

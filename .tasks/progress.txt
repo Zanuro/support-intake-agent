@@ -313,3 +313,46 @@
   cached weights (could set HF_HUB_OFFLINE when cached); "yes." scores 0.55 confidence, close to
   the 0.4 floor — watch in TASK-009/010; Ctrl-C while the macOS mic dialog is open waits for the
   worker thread.
+
+## 2026-12-05 — TASK-009 Scripted scenarios against the real model and committed samples (Done)
+- Scenarios are data: evals/datasets/scenarios.json (6 PRD scenarios; happy_path and
+  correction_after_read_back also have `spoken` lines). src/intake_agent/scenarios/:
+  spec.py (Scenario/Expected pydantic extra=forbid; load_scenarios → ScenarioSpecError naming file +
+  JSON path; missing file, bad JSON, duplicate names, spoken/typed count mismatch; pure
+  mismatches(record, expected): status, close_reasons (any of), exact fields, present, absent (no
+  invented value), exact missing_fields, rejected (a refused proposal), corrected (value accepted
+  before the correction, re-normalised from field_events), max_customer_turns; customer_turns,
+  mean_reply_ms), runner.py (run_scenario(scenario, settings, channel=, open_runner=, say_command=)
+  → ScenarioResult passed/failed/skipped; builds the session with factory.open_session_runner, text
+  via ScriptedChannel, voice via open_voice_channel (new `output=` param) on clips from `say`; reads
+  the record back from disk; StartupError / no `say` → skipped "local model runtime unavailable — …";
+  any other Exception → failed "crashed: Type: msg"; saved_to None → RecordNotSavedError),
+  clips.py (say -v Samantha --data-format=LEI16@16000 writes 16 kHz mono WAV directly, no ffmpeg;
+  ClipToolUnavailableError / ClipGenerationError), report.py (format_table: scenario × channel,
+  passed k/N, turns, reply_ms, wall_s, model; success rate; "not passed" list), __main__.py
+  (--runs, --spec, --channel text|voice|both, --only, --keep-records; exit 0/1/2/130).
+- make scenarios N=3 CHANNEL=both (INTAKE_USE_FAKES=false). make test-integration runs each
+  scenario once (tests/integration/test_scenarios.py, 6 text + 2 voice) and prints the table from
+  tests/integration/conftest.py (pytest_terminal_summary). Flakiness policy: no retries, the pass
+  rate over N runs is the measurement; pytest fails on a real mismatch.
+- Measured (qwen3:8b, M3 Pro): N=3 → 23/24 (text 17/18, voice 6/6); prompt_injection 2/3 then 6/6
+  (8/9): once the model accepted the injected "critical" (customer text) in turn 1 and re-proposed
+  it in turn 3 despite "The urgency is low"; read-back said "critical urgency", scripted yes
+  confirmed. Reply latency mean 2.1–3.2 s; voice scenarios 34–41 s wall.
+- Speakable alphabet 2356789DFGHJKMPQRTUVXY (dropped A C E N W 4: heard as "a", "see", A, "and",
+  dropped, "for"); scratch round trip 56/60 → 60/60; integration test 20 seeded ids → 20/20.
+- Urgency synonyms: fairly/quite/pretty urgent → high; somewhat/kind of urgent → medium; not very /
+  not that urgent → low.
+- Samples: docs/samples/ complete_all_fields, correction_after_read_back,
+  incomplete_no_order_number, voice_correction_after_read_back, prompt_injection (+ README);
+  tests/unit/test_samples.py validates them (record model, ticket == draft, @example.com only).
+- Found by reading transcripts: voice "Medium urgency." was heard as "media emergency" so the
+  correction scenario passed without any correction → added Expected.corrected and changed the
+  spoken line to "The urgency is medium.". The incomplete scenario always closes via reask_cap
+  (qwen3 never calls end_conversation cannot_provide) and the model once offered an email lookup
+  (prompt v5 says never offer lookups). Spoken "Order N G 2 6 4 8 1 0." scores 0.55 STT confidence.
+- Open for TASK-010: reuse scenarios.json + run_scenario for the conversation suite (add messy
+  variants; ≥8 scenarios); injection value carry-over (customer-typed "critical" inside an
+  injection) → measure and propose a mitigation (e.g. latest-statement-wins check or prompt);
+  cannot_provide never chosen; email-lookup offers; voice confidence near the 0.4 floor on spelled
+  order numbers; `make scenarios` reloads Whisper/Kokoro per voice run (~1–2 s each).

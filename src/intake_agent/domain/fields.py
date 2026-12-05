@@ -174,9 +174,11 @@ _CATEGORY_SYNONYMS = _synonym_table(
 _URGENCY_SYNONYMS = _synonym_table(
     Urgency,
     {
-        Urgency.LOW: "not urgent, no rush, whenever, minor, not important",
-        Urgency.MEDIUM: "normal, moderate, soon, this week",
-        Urgency.HIGH: "urgent, asap, as soon as possible, important, quickly, urgente",
+        Urgency.LOW: "not urgent, no rush, whenever, minor, not important, not very urgent, "
+        "not that urgent",
+        Urgency.MEDIUM: "normal, moderate, soon, this week, somewhat urgent, kind of urgent",
+        Urgency.HIGH: "urgent, asap, as soon as possible, important, quickly, urgente, "
+        "fairly urgent, quite urgent, pretty urgent",
         Urgency.CRITICAL: "emergency, immediately, right now, very urgent, emergencia",
     },
 )

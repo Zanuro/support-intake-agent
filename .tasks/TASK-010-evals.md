@@ -42,7 +42,7 @@ Suites:
 ## Blocked by
 - [x] TASK-005
 - [x] TASK-008
-- [ ] TASK-009
+- [x] TASK-009
 
 ## User stories addressed
 - User story #36 (replay scenarios against the real model)

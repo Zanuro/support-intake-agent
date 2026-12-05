@@ -34,7 +34,7 @@
 
 ## Blocked by
 - [x] TASK-004
-- [ ] TASK-007
+- [x] TASK-007
 
 ## User stories addressed
 - User story #15

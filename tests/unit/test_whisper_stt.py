@@ -1,0 +1,158 @@
+"""faster-whisper STT adapter against a stand-in for the vendor model (no weights, no vendor lib).
+
+The adapter gets a loader returning an object shaped like `faster_whisper.WhisperModel`; the real
+model runs in the integration lane (`tests/integration/test_speech.py`).
+"""
+
+import math
+import struct
+from collections.abc import Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pytest
+from numpy.typing import NDArray
+
+from intake_agent.speech import (
+    Audio,
+    SpeechErrorKind,
+    SpeechModelUnavailableError,
+    TranscriptionFailedError,
+)
+from intake_agent.speech.whisper_adapter import FasterWhisperSpeechToText
+
+SPEECH = Audio(pcm=struct.pack("<4h", 0, 3000, 0, -3000) * 8_000, sample_rate=16_000)  # 2 s
+
+
+@dataclass
+class StandInSegment:
+    text: str
+    start: float
+    end: float
+    avg_logprob: float
+    no_speech_prob: float
+
+
+@dataclass
+class StandInInfo:
+    language: str
+    language_probability: float
+    duration: float
+
+
+class StandInWhisper:
+    """Answers `transcribe` like faster-whisper: a lazy segment generator plus info."""
+
+    def __init__(
+        self,
+        segments: list[StandInSegment],
+        language: str = "en",
+        fails_with: Exception | None = None,
+    ) -> None:
+        self.segments = segments
+        self.language = language
+        self.fails_with = fails_with  # raised while the segments are read, as faster-whisper does
+        self.calls: list[tuple[NDArray[np.float32], dict[str, object]]] = []
+
+    def transcribe(self, audio: NDArray[np.float32], **options: object):
+        self.calls.append((audio, options))
+        return self._generate(), StandInInfo(self.language, 0.99, 2.0)
+
+    def _generate(self) -> Iterator[StandInSegment]:
+        yield from self.segments
+        if self.fails_with is not None:
+            raise self.fails_with
+
+
+def adapter(model: StandInWhisper) -> FasterWhisperSpeechToText:
+    return FasterWhisperSpeechToText(
+        lambda: model, model="small", cache_dir=Path("/cache/whisper"), min_confidence=0.4
+    )
+
+
+async def test_speech_comes_back_as_text_with_language_confidence_and_duration():
+    model = StandInWhisper(
+        [StandInSegment(" Hola, mi pedido llegó tarde.", 0.0, 2.0, math.log(0.85), 0.01)],
+        language="es",
+    )
+
+    transcript = await adapter(model).transcribe(SPEECH)
+
+    assert transcript.text == "Hola, mi pedido llegó tarde."
+    assert transcript.language == "es"
+    assert transcript.confidence > 0.8
+    assert not transcript.low_confidence
+    assert transcript.duration_s == 2.0
+
+
+@pytest.mark.parametrize(
+    "audio",
+    [Audio(pcm=b"", sample_rate=16_000), Audio(pcm=b"\x00\x00" * 32_000, sample_rate=16_000)],
+    ids=["no audio", "2 s of silence"],
+)
+async def test_empty_or_silent_audio_is_an_empty_transcript_without_running_the_model(audio):
+    model = StandInWhisper([StandInSegment(" Thank you.", 0.0, 2.0, -0.2, 0.9)])  # hallucination
+
+    transcript = await adapter(model).transcribe(audio)
+
+    assert transcript.is_empty
+    assert transcript.duration_s == audio.duration_s
+    assert model.calls == []
+
+
+async def test_audio_at_another_rate_reaches_the_model_as_16_khz_samples_in_range():
+    tts_rate_speech = Audio(pcm=struct.pack("<4h", 0, 32767, 0, -32768) * 6_000, sample_rate=24_000)
+    model = StandInWhisper([StandInSegment(" Hello.", 0.0, 1.0, -0.1, 0.0)])
+
+    transcript = await adapter(model).transcribe(tts_rate_speech)
+
+    samples, options = model.calls[0]
+    assert len(samples) == 16_000  # 1 s at Whisper's rate
+    assert samples.dtype == "float32"
+    assert -1.0 <= samples.min() < 0 < samples.max() <= 1.0
+    assert options["vad_filter"] is True  # Whisper's own speech filter drops noise-only parts
+    assert transcript.duration_s == 1.0
+
+
+@pytest.mark.parametrize(
+    "vendor_error",
+    [RuntimeError("CTranslate2: out of memory"), ValueError("bad input shape")],
+)
+async def test_a_failure_inside_the_model_is_a_transcription_failure(vendor_error):
+    model = StandInWhisper([StandInSegment(" Hi", 0.0, 1.0, -0.1, 0.0)], fails_with=vendor_error)
+
+    with pytest.raises(TranscriptionFailedError, match="small") as caught:
+        await adapter(model).transcribe(SPEECH)
+    assert caught.value.kind is SpeechErrorKind.TRANSCRIPTION_FAILED
+    assert caught.value.__cause__ is vendor_error
+
+
+def failing_loader(error: Exception):
+    def load() -> StandInWhisper:
+        raise error
+
+    return load
+
+
+@pytest.mark.parametrize(
+    ("load_error", "fix"),
+    [
+        (OSError("offline and not in the cache"), "the first run downloads"),
+        (ValueError("Invalid model size 'huge'"), "INTAKE_STT_MODEL"),
+        (RuntimeError("Unable to open file 'model.bin'"), "delete /cache/whisper"),
+        (ImportError("libctranslate2.so: cannot open shared object file"), "uv sync"),
+    ],
+    ids=["weights missing, download failed", "unknown model size", "corrupt weights", "no lib"],
+)
+async def test_a_model_that_cannot_be_loaded_is_unavailable_with_the_fix(load_error, fix):
+    stt = FasterWhisperSpeechToText(
+        failing_loader(load_error), model="small", cache_dir=Path("/cache/whisper"),
+        min_confidence=0.4,
+    )  # fmt: skip
+
+    with pytest.raises(SpeechModelUnavailableError, match="Fix:") as caught:
+        await stt.check_ready()
+    assert caught.value.kind is SpeechErrorKind.MODEL_UNAVAILABLE
+    assert "small" in str(caught.value)
+    assert fix in str(caught.value)

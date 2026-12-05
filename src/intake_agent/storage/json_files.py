@@ -1,6 +1,7 @@
 """JSON-file ConversationRepository: one file per conversation, atomically replaced (ADR-E)."""
 
 import asyncio
+import contextlib
 import os
 import tempfile
 from pathlib import Path
@@ -22,8 +23,16 @@ class JsonFileConversationRepository:
     async def save(self, record: ConversationRecord) -> str:
         path = self.path_for(record)
         payload = record.model_dump_json(indent=2)
+        write = asyncio.ensure_future(asyncio.to_thread(_write_atomically, path, payload))
         try:
-            await asyncio.to_thread(_write_atomically, path, payload)
+            await asyncio.shield(write)
+        except asyncio.CancelledError:
+            # Ctrl-C mid-write: the thread can't be stopped. Let it finish first, so it can't
+            # land after (and overwrite) the final save the runner makes next. If it fails, the
+            # final save reports the storage problem.
+            with contextlib.suppress(OSError):
+                await write
+            raise
         except OSError as exc:
             raise StorageError(f"could not write {path}: {exc.strerror or exc}") from exc
         return str(path)

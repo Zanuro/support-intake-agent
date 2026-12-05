@@ -5,7 +5,10 @@ description = "Voice + text customer-support intake agent: interviews a customer
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "faster-whisper>=1.2.1",
     "httpx>=0.28",
+    "kokoro-onnx>=0.6.1",
+    "numpy>=2.0",
     "ollama>=0.6.5",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",

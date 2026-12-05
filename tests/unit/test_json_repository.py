@@ -1,3 +1,4 @@
+import asyncio
 import json
 from datetime import UTC, datetime
 
@@ -123,3 +124,23 @@ async def test_summary_is_written_with_the_v1_summary_field_set(tmp_path):
     assert set(raw["summary"]) == V1_SUMMARY_FIELDS
     assert raw["summary"]["generated_by"] == "fallback"
     assert raw["summary_error"] == "summary_timeout: no summary within 15 s"
+
+
+async def test_a_save_cancelled_mid_write_cannot_overwrite_a_later_save(tmp_path):
+    """Ctrl-C while a turn's save is being written: the final save must win, not the old one."""
+    repository = JsonFileConversationRepository(tmp_path)
+    old = make_record()
+    old.summary_error = "x" * 30_000_000  # big enough to still be writing when Ctrl-C lands
+    newer = make_record()
+    newer.summary_error = "final"
+
+    first = asyncio.create_task(repository.save(old))
+    await asyncio.sleep(0.005)  # its write is under way in a worker thread
+    first.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await first
+    await repository.save(newer)
+    await asyncio.get_running_loop().shutdown_default_executor()  # every write has finished
+
+    stored = json.loads(repository.path_for(newer).read_text())
+    assert stored["summary_error"] == "final"

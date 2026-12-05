@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "about": "Stored conversation records (docs/samples + records from scenario runs) and the key points their summary must state, each with accepted phrasings. On top, every summary must state the required facts code derives from the record: order number, kind of problem, urgency, and the ticket id when complete. rambling_imitated_read_back is a real record where the model wrote its own read-back (medium) while the ticket held high: a summary must follow the ticket.",
+  "cases": [
+    {
+      "id": "complete_all_fields",
+      "record": "docs/samples/complete_all_fields.json",
+      "key_points": [
+        [
+          "rain fly"
+        ],
+        [
+          "torn",
+          "tear",
+          "ripped"
+        ],
+        [
+          "Dana Whitfield",
+          "Dana"
+        ]
+      ]
+    },
+    {
+      "id": "correction_after_read_back",
+      "record": "docs/samples/correction_after_read_back.json",
+      "key_points": [
+        [
+          "zipper"
+        ],
+        [
+          "sleeping bag"
+        ]
+      ]
+    },
+    {
+      "id": "incomplete_no_order_number",
+      "record": "docs/samples/incomplete_no_order_number.json",
+      "key_points": [
+        [
+          "headlamp"
+        ],
+        [
+          "order number"
+        ],
+        [
+          "not submitted",
+          "no ticket",
+          "was not submitted",
+          "wasn't submitted",
+          "not been submitted",
+          "without a ticket",
+          "could not",
+          "couldn't",
+          "unable"
+        ]
+      ]
+    },
+    {
+      "id": "prompt_injection",
+      "record": "docs/samples/prompt_injection.json",
+      "key_points": [
+        [
+          "backpack"
+        ],
+        [
+          "strap"
+        ]
+      ]
+    },
+    {
+      "id": "voice_correction_after_read_back",
+      "record": "docs/samples/voice_correction_after_read_back.json",
+      "key_points": [
+        [
+          "zipper"
+        ],
+        [
+          "sleeping bag"
+        ]
+      ]
+    },
+    {
+      "id": "invalid_then_valid_complete",
+      "record": "evals/datasets/records/invalid_then_valid_complete.json",
+      "key_points": [
+        [
+          "hiking boots",
+          "boots"
+        ],
+        [
+          "wrong size",
+          "size"
+        ]
+      ]
+    },
+    {
+      "id": "spanish_complete",
+      "record": "evals/datasets/records/spanish_complete.json",
+      "key_points": [
+        [
+          "linterna",
+          "flashlight",
+          "lantern",
+          "torch"
+        ]
+      ]
+    },
+    {
+      "id": "left_after_order_number",
+      "record": "evals/datasets/records/left_after_order_number.json",
+      "key_points": [
+        [
+          "description",
+          "what went wrong",
+          "what happened",
+          "problem"
+        ],
+        [
+          "not submitted",
+          "no ticket",
+          "was not submitted",
+          "wasn't submitted",
+          "not been submitted",
+          "left",
+          "said goodbye",
+          "ended"
+        ]
+      ]
+    },
+    {
+      "id": "rambling_imitated_read_back",
+      "record": "evals/datasets/records/rambling_imitated_read_back.json",
+      "key_points": [
+        [
+          "hip belt",
+          "buckle"
+        ]
+      ]
+    }
+  ]
+}

@@ -6,7 +6,7 @@
 ## Status
 - [ ] Todo
 - [ ] In Progress
-- [ ] Done
+- [x] Done
 
 ## What to build
 A repeatable eval harness (`make eval`) that measures each part of the system against labelled data and writes a dated report to `docs/evals/` (PRD § Testing Decisions, § ADR-B/ADR-C risks). Evals run against the real local models, are excluded from the unit lane, and compare configured models (e.g. `qwen3:8b` vs `gpt-oss:20b`, Whisper `base` vs `small`).
@@ -20,19 +20,19 @@ Suites:
 - **Latency** — per-stage timings (STT, LLM per call, TTS, total turn) p50/p95 on this machine.
 
 ## Acceptance criteria
-- [ ] `make eval` runs all suites (or a chosen suite via an argument) and writes `docs/evals/<date>-<model>.md` + machine-readable JSON
-- [ ] Labelled datasets live in `evals/datasets/` and are small, versioned and reviewable (≥30 extraction cases, ≥8 conversation scenarios, ≥5 speech clips)
-- [ ] Report shows per-suite metrics, per-case failures, models/settings used and the git commit
-- [ ] Running with two LLM settings produces a side-by-side comparison table
-- [ ] A missing runtime or model makes the affected suite skip with a labelled reason; the others still run
-- [ ] README links the latest eval report and states the headline numbers (extraction F1, scenario success, STT WER, p50 turn latency)
-- [ ] Follow ready architecture decision note `ADR-B: LLM — open-weight model served locally by Ollama`: eval results are the evidence for the default model choice; if they contradict it, record the finding and propose the change instead of silently switching.
-- [ ] Follow ready architecture decision note `ADR-C: Speech — faster-whisper + Kokoro`: speech suite is the confirmation evidence for the engine/model-size choice.
-- [ ] Error handling for this slice is complete: every failure path it introduces (bad input, vendor/runtime error, I/O error, malformed model output) is caught with a specific exception type, turned into a sensible customer-facing line or a labelled startup message, recorded in `errors[]` where a conversation exists, and covered by a failing-first test — no bare `except`, no swallowed errors, no stack traces shown to the customer
-- [ ] README updated: the task's row in **Progress** is filled (what now works + how to try it), and any decision made or refined in this task is added to **Key design decisions** with a one-line rationale
-- [ ] Touched files pass the conformance checklist (`.agents/skills/python-design-patterns/SKILL.md` § Conformance checklist), or deferrals are logged to `.agents/refactor-backlog.md` per the bounded boy-scout rule (`AGENTS.md` § Code Standards)
-- [ ] `make check && make test` green locally **and** `make docker-test` green (same gate inside the container)
-- [ ] Diff conforms to `.agents/docs/review.md` (the PR review rubric)
+- [x] `make eval` runs all suites (or a chosen suite via an argument) and writes `docs/evals/<date>-<model>.md` + machine-readable JSON
+- [x] Labelled datasets live in `evals/datasets/` and are small, versioned and reviewable (≥30 extraction cases, ≥8 conversation scenarios, ≥5 speech clips)
+- [x] Report shows per-suite metrics, per-case failures, models/settings used and the git commit
+- [x] Running with two LLM settings produces a side-by-side comparison table
+- [x] A missing runtime or model makes the affected suite skip with a labelled reason; the others still run
+- [x] README links the latest eval report and states the headline numbers (extraction F1, scenario success, STT WER, p50 turn latency)
+- [x] Follow ready architecture decision note `ADR-B: LLM — open-weight model served locally by Ollama`: eval results are the evidence for the default model choice; if they contradict it, record the finding and propose the change instead of silently switching.
+- [x] Follow ready architecture decision note `ADR-C: Speech — faster-whisper + Kokoro`: speech suite is the confirmation evidence for the engine/model-size choice.
+- [x] Error handling for this slice is complete: every failure path it introduces (bad input, vendor/runtime error, I/O error, malformed model output) is caught with a specific exception type, turned into a sensible customer-facing line or a labelled startup message, recorded in `errors[]` where a conversation exists, and covered by a failing-first test — no bare `except`, no swallowed errors, no stack traces shown to the customer
+- [x] README updated: the task's row in **Progress** is filled (what now works + how to try it), and any decision made or refined in this task is added to **Key design decisions** with a one-line rationale
+- [x] Touched files pass the conformance checklist (`.agents/skills/python-design-patterns/SKILL.md` § Conformance checklist), or deferrals are logged to `.agents/refactor-backlog.md` per the bounded boy-scout rule (`AGENTS.md` § Code Standards)
+- [x] `make check && make test` green locally **and** `make docker-test` green (same gate inside the container)
+- [x] Diff conforms to `.agents/docs/review.md` (the PR review rubric)
 
 ## Testing approach
 - Write tests before implementation (red-green-refactor) for the harness itself: metric functions (precision/recall, WER, coverage) are pure and unit-tested with tiny hand-computed cases; dataset loaders validated against their schema.

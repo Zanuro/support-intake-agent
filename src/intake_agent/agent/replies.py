@@ -8,7 +8,7 @@ category and urgency are confirmed explicitly. Pure code.
 import re
 from collections.abc import Sequence
 
-from intake_agent.domain.fields import FIELD_SPECS, SPECS_BY_NAME, FieldName
+from intake_agent.domain.fields import FIELD_SPECS, SPECS_BY_NAME, FieldName, phrase_key
 from intake_agent.domain.intake_state import CloseReason
 from intake_agent.domain.ticket import TicketDraft
 
@@ -20,10 +20,14 @@ def _say(draft: TicketDraft, field: FieldName) -> str:
     return "" if value is None else SPECS_BY_NAME[field].say(str(value))
 
 
+READ_BACK_OPENING = "Let me read your ticket back."
+_READ_BACK_MARKERS = (phrase_key(READ_BACK_OPENING), phrase_key("I've put it down as"))
+
+
 def read_back(draft: TicketDraft) -> str:
     description = _say(draft, FieldName.DESCRIPTION)
     parts = [
-        f"Let me read your ticket back. Order {_say(draft, FieldName.ORDER_NUMBER)}.",
+        f"{READ_BACK_OPENING} Order {_say(draft, FieldName.ORDER_NUMBER)}.",
         f'What happened: "{description}"{"" if description[-1:] in ".!?" else "."}',
         f"I've put it down as {_say(draft, FieldName.CATEGORY)}, "
         f"with {_say(draft, FieldName.URGENCY)}.",
@@ -34,6 +38,13 @@ def read_back(draft: TicketDraft) -> str:
         parts.append(f"Email: {_say(draft, FieldName.CONTACT_EMAIL)}.")
     parts.append(CONFIRM_QUESTION)
     return " ".join(parts)
+
+
+def imitates_read_back(text: str) -> bool:
+    """True when a model reply is written like the read-back. Only code reads the ticket back:
+    a model-written one can state values the ticket doesn't hold, and a yes would confirm them."""
+    said = phrase_key(text)
+    return any(marker in said for marker in _READ_BACK_MARKERS)
 
 
 def _spell(ticket_id: str) -> str:

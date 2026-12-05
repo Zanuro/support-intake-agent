@@ -42,7 +42,7 @@ No new tests. This task runs existing tests and existing verification rituals â€
 - [x] TASK-007
 - [x] TASK-008
 - [x] TASK-009
-- [ ] TASK-010
+- [x] TASK-010
 
 ## User stories addressed
 - User story #43 (one-command start for the reviewer) and the consolidated regression gate

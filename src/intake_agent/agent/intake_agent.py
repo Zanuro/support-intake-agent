@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from intake_agent.agent.prompts import SYSTEM_PROMPT
 from intake_agent.agent.tools import TOOLS, run_tool
+from intake_agent.domain.fields import SPECS_BY_NAME
 from intake_agent.domain.ticket import FieldResult, TicketDraft, missing
 from intake_agent.llm import ChatMessage, ChatModel, ModelResponse, Role
 
@@ -104,9 +105,5 @@ def _fallback_reply(draft: TicketDraft, results: list[FieldResult]) -> str:
     still_missing = missing(draft)
     if not still_missing:
         return "Thanks, I have everything I need."
-    ask = f"Sorry, I didn't quite get that. Could you tell me your {_spoken(still_missing[0])}?"
+    ask = f"Sorry, I didn't quite get that. {SPECS_BY_NAME[still_missing[0]].question}"
     return f"{ask} {hint}" if hint else ask
-
-
-def _spoken(field: str) -> str:
-    return field.replace("_", " ")

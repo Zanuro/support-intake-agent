@@ -34,7 +34,7 @@ No new tests. This task runs existing tests and existing verification rituals â€
 
 ## Blocked by
 - [x] TASK-001
-- [ ] TASK-002
+- [x] TASK-002
 - [ ] TASK-003
 - [ ] TASK-004
 - [ ] TASK-005

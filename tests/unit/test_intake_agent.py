@@ -35,9 +35,9 @@ async def test_rejected_order_number_goes_back_to_the_model_with_reason_and_is_n
     assert [(r.field, r.accepted) for r in outcome.field_results] == [("order_number", False)]
     result = last_tool_result(model)
     assert result["accepted"] == {}
-    assert result["rejected"][0]["reason_code"] == "bad_format"
+    assert result["rejected"][0]["reason_code"] == "wrong_length"
     assert "6 digits" in result["rejected"][0]["hint"]
-    assert result["missing"] == ["order_number"]
+    assert result["missing"] == ["order_number", "description", "category", "urgency"]
 
 
 @pytest.mark.parametrize(
@@ -78,3 +78,85 @@ async def test_empty_model_reply_is_replaced_by_a_fallback_reply_built_from_stat
 
     assert "order number" in outcome.reply
     assert [p.kind for p in outcome.problems] == ["empty_reply"]
+
+
+async def test_several_fields_in_one_call_are_validated_together_and_reported_back():
+    model = FakeChatModel(
+        [
+            update_ticket(order_number="NG 123-456", category="late", urgency="purple"),
+            ModelResponse(text="Noted. How urgent is it?"),
+        ]
+    )
+
+    outcome = await IntakeAgent(model).respond(TicketDraft(), "NG 123-456 is late")
+
+    assert outcome.draft.order_number == "NG-123456"
+    assert outcome.draft.category == "shipping_delay"
+    result = last_tool_result(model)
+    assert result["accepted"] == {"order_number": "NG-123456", "category": "shipping_delay"}
+    assert [(r["field"], r["reason_code"]) for r in result["rejected"]] == [
+        ("urgency", "unknown_value")
+    ]
+    assert result["missing"] == ["description", "urgency"]
+
+
+async def test_unknown_field_name_is_refused_with_the_list_of_allowed_fields():
+    call = ToolCall(name="update_ticket", arguments={"order_number": "NG-123456", "phone": "555"})
+    model = FakeChatModel([ModelResponse(tool_calls=[call]), ModelResponse(text="Sorry?")])
+
+    outcome = await IntakeAgent(model).respond(TicketDraft(), "NG-123456, call me on 555")
+
+    assert outcome.draft == TicketDraft()  # the whole call is refused; nothing is stored
+    error = last_tool_result(model)["error"]
+    assert "phone" in error
+    for field in ["order_number", "description", "category", "urgency", "contact_email"]:
+        assert field in error
+
+
+@pytest.mark.parametrize(
+    ("arguments", "named_field"),
+    [
+        ({"order_number": 123456}, "order_number"),
+        ({"urgency": ["high"]}, "urgency"),
+        ({"description": {"text": "broken"}}, "description"),
+    ],
+)
+async def test_wrong_typed_value_is_refused_naming_the_field(arguments, named_field):
+    call = ToolCall(name="update_ticket", arguments=arguments)
+    model = FakeChatModel([ModelResponse(tool_calls=[call]), ModelResponse(text="Sorry?")])
+
+    outcome = await IntakeAgent(model).respond(TicketDraft(), "hello")
+
+    assert outcome.draft == TicketDraft()
+    error = last_tool_result(model)["error"]
+    assert named_field in error and "string" in error
+    assert [p.kind for p in outcome.problems] == ["malformed_tool_call"]
+
+
+async def test_update_ticket_without_any_field_is_refused_as_a_tool_error():
+    model = FakeChatModel([update_ticket(), ModelResponse(text="Sorry?")])
+
+    outcome = await IntakeAgent(model).respond(TicketDraft(), "hello")
+
+    assert "at least one field" in last_tool_result(model)["error"]
+    assert [p.kind for p in outcome.problems] == ["malformed_tool_call"]
+
+
+@pytest.mark.parametrize(
+    ("draft", "asks_about"),
+    [
+        (TicketDraft(), "order number"),
+        (TicketDraft(order_number="NG-123456"), "what went wrong"),
+        (TicketDraft(order_number="NG-123456", description="Tent pole snapped"), "kind of problem"),
+        (
+            TicketDraft(order_number="NG-1", description="Pole snapped", category="damaged_item"),
+            "how urgent",
+        ),
+    ],
+)
+async def test_fallback_reply_asks_for_the_next_missing_field_in_plain_words(draft, asks_about):
+    model = FakeChatModel([ModelResponse(text="")])
+
+    outcome = await IntakeAgent(model).respond(draft, "hmm")
+
+    assert asks_about in outcome.reply.lower()

@@ -24,3 +24,32 @@
 - Known gaps for TASK-006: no retry/fallback path for storage; ChatModel has no error type yet
   (add ChatModelError with the Ollama adapter in TASK-003); stdout BrokenPipe not handled.
 - Gotcha: a test of a daemon-thread reader can hang when the thread dies; wrap in asyncio.wait_for.
+
+## 2026-12-05 — TASK-002 Full ticket schema, normalisers and field history (Done)
+- New domain/fields.py = the one place per field: FieldName, ReasonCode, Category/Urgency enums,
+  synonym tables (en + a few es/pt words, accents stripped), one normaliser per field raising
+  InvalidFieldValueError(reason_code, hint), FieldSpec(name, required, max_length, question, hint,
+  normalise) in asking order (order_number, description, category, urgency, customer_name,
+  contact_email), SPECS_BY_NAME, validate() for the shared empty/too_long checks.
+  domain/ticket.py keeps TicketDraft/Ticket/ProposedValues/apply/missing/to_ticket, driven by specs.
+- Reason codes: empty, bad_format, wrong_length, unknown_value, not_specific, too_long.
+  Bare 6 digits are accepted as NG-######. Description = >=2 non-filler words, stored verbatim
+  (trimmed). Email: format only, lowercased, spoken "at"/"dot" accepted.
+- REQUIRED = order_number, description, category, urgency → the TASK-001 temporary rule now closes
+  `complete` only when all four are valid (still no read-back: TASK-004).
+- Tools: a malformed update_ticket call (unknown field, non-string, no fields) is refused whole with a
+  tool error listing allowed fields (+ errors[llm] malformed_tool_call); valid calls are judged per
+  field. Tool description invites several fields per call. Agent fallback asks spec.question.
+- Prompt: PROMPT_VERSION intake-v2; field list rendered from FIELD_SPECS.
+- Fake ChatModel (unscripted) now asks one missing field at a time, tracking the field it asked for
+  from the tool result (missing/rejected). Its QUESTIONS dict deliberately duplicates the spec
+  questions (llm/ must not import domain).
+- Record shape unchanged at top level; draft/ticket gained the new keys (additive, schema "1" kept,
+  V1_DRAFT_FIELDS/V1_TICKET_FIELDS pinned in test_json_repository). FieldEvent still has no normalised
+  value or hint (PRD shape); add it with a version note if support needs it.
+- pytest now runs with filterwarnings=error (a pydantic serializer warning exposed a draft holding str
+  in an enum field; apply re-validates the draft).
+- Open for later: TASK-003 should give ProposedValues per-field JSON-schema descriptions if the real
+  model needs them, and check the description is really verbatim (not paraphrased) in scenarios;
+  "double five"/es-pt digit words not supported in order numbers; the Fake shows the raw enum hint
+  (snake_case) — the real model rephrases it.

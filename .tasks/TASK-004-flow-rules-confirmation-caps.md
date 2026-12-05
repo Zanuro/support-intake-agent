@@ -32,7 +32,7 @@ Closing rules from PRD § Implementation Contract 4–6 and § Conversation flow
 - Follow the `tdd` skill (`.agents/skills/tdd/SKILL.md`) and shape modules with `python-design-patterns` first.
 
 ## Blocked by
-- [ ] TASK-002
+- [x] TASK-002
 
 ## User stories addressed
 - User story #6

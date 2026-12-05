@@ -10,7 +10,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from intake_agent.domain.ticket import FieldName, ReasonCode, Ticket, TicketDraft
+from intake_agent.domain.fields import FieldName, ReasonCode
+from intake_agent.domain.ticket import Ticket, TicketDraft
 
 SCHEMA_VERSION = "1"
 

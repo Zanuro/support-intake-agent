@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 import pytest
 
 from intake_agent.domain.record import ChannelKind, ConversationRecord, Metadata
+from intake_agent.domain.ticket import Ticket, TicketDraft
 from intake_agent.storage import JsonFileConversationRepository, StorageError
 
 STARTED = datetime(2026, 12, 5, 23, 59, tzinfo=UTC)
@@ -26,6 +27,16 @@ V1_TOP_LEVEL_FIELDS = {
     "metadata",
 }
 
+V1_DRAFT_FIELDS = {
+    "order_number",
+    "description",
+    "category",
+    "urgency",
+    "customer_name",
+    "contact_email",
+}
+V1_TICKET_FIELDS = {"ticket_id", *V1_DRAFT_FIELDS}
+
 
 def make_record(conversation_id="c-1"):
     return ConversationRecord(
@@ -46,6 +57,25 @@ async def test_record_is_written_as_schema_v1_json_under_its_start_date(tmp_path
     assert set(raw) == V1_TOP_LEVEL_FIELDS
     assert raw["schema_version"] == "1"
     assert ConversationRecord.model_validate(raw) == make_record("c-1")
+
+
+async def test_draft_and_ticket_are_written_with_the_v1_ticket_field_set(tmp_path):
+    draft = TicketDraft(
+        order_number="NG-123456",
+        description="Tent pole snapped",
+        category="damaged_item",
+        urgency="high",
+    )
+    record = make_record("c-2")
+    record.draft = draft
+    record.ticket = Ticket(ticket_id="t-1", **draft.model_dump())
+
+    await JsonFileConversationRepository(tmp_path).save(record)
+
+    raw = json.loads((tmp_path / "2026-12-05" / "c-2.json").read_text())
+    assert set(raw["draft"]) == V1_DRAFT_FIELDS
+    assert set(raw["ticket"]) == V1_TICKET_FIELDS
+    assert (raw["ticket"]["category"], raw["ticket"]["urgency"]) == ("damaged_item", "high")
 
 
 async def test_unwritable_data_dir_raises_storage_error(tmp_path):

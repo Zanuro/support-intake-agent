@@ -4,7 +4,12 @@ PRD error matrix: a storage write error is recorded and the save is retried once
 store; from then on that conversation is saved there, so its record never splits across two places.
 Each failure is recorded in the record's `errors[]` when saving goes from working to failing, not on
 every turn. The record itself stays in memory whatever happens, so the caller can still use it.
+
+A step-wise session (one turn per request) carries `SavingState` between turns, so a new keeper
+picks up where the last one left off.
 """
+
+from pydantic import BaseModel, ConfigDict
 
 from intake_agent.clock import Clock
 from intake_agent.domain.record import ConversationRecord, ErrorStage
@@ -16,20 +21,42 @@ SAVED_TO_FALLBACK = "saved_to_fallback"
 FALLBACK_WRITE_FAILED = "fallback_write_failed"
 
 
+class SavingState(BaseModel):
+    """Where one conversation's saves go and which failures its `errors[]` already holds."""
+
+    model_config = ConfigDict(frozen=True)
+
+    on_fallback: bool = False
+    announced: bool = False  # the switch to the fallback is in `errors[]`
+    failing: bool = False  # the latest save failed (and that failure is recorded)
+    saved_to: str | None = None  # where the latest save landed; None if it failed
+
+
 class RecordKeeper:
     def __init__(
         self,
         primary: ConversationRepository,
         fallback: ConversationRepository | None,
         clock: Clock,
+        resume: SavingState | None = None,
     ) -> None:
         self._primary = primary
         self._fallback = fallback
         self._clock = clock
-        self._on_fallback = False
-        self._announced = False  # the switch to the fallback is in `errors[]`
-        self._failing = False  # the latest save failed (and that failure is recorded)
-        self.saved_to: str | None = None  # where the latest save landed; None if it failed
+        resume = resume if resume is not None else SavingState()
+        self._on_fallback = resume.on_fallback
+        self._announced = resume.announced
+        self._failing = resume.failing
+        self.saved_to: str | None = resume.saved_to
+
+    @property
+    def state(self) -> SavingState:
+        return SavingState(
+            on_fallback=self._on_fallback,
+            announced=self._announced,
+            failing=self._failing,
+            saved_to=self.saved_to,
+        )
 
     @property
     def on_fallback(self) -> bool:

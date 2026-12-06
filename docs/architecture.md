@@ -29,7 +29,7 @@ flowchart TB
         scripted["ScriptedChannel<br/>tests · demos"]
     end
 
-    session["② Session runner<br/>loop · caps · close · save every turn"]
+    session["② Session runner<br/>loop · caps · close · save every turn<br/>run(channel) · start / step / end"]
 
     subgraph core["③ Core — no I/O"]
         direction LR
@@ -107,6 +107,18 @@ sequenceDiagram
 
 Per-turn limits are at most 3 LLM calls, a request timeout and one bounded retry. On failure, the agent
 uses a fallback reply built from state, with no LLM call.
+
+**One turn per call (PRD 002, ADR-I).** `run(channel)` holds the whole conversation over a live
+channel. For a serverless web API, `start(kind)` → greeting + `SessionSnapshot`, `step(snapshot,
+utterance)` → that turn's replies + the next snapshot, and `end(snapshot)` (customer left) do the same
+work one call at a time on a fresh runner. The snapshot is everything the loop keeps between turns:
+the record, the `IntakeState`, and the `RecordKeeper`'s `SavingState` (moved to the fallback store,
+failure already recorded). Both paths share the private turn code (`_handle`, `_close`, `_finish`);
+replies go to the channel in `run` and into a list in the steps. Ctrl-C, closed output and the
+where-it-was-saved note stay in `run`; a step whose turn closes the conversation writes the summary and
+`ended_at` before returning. Between requests the snapshot travels through the browser as an
+HMAC-signed token (`session_token.py`): JSON → zlib → base64url, issued-at inside the signed payload,
+constant-time compare, 1 h expiry, 256 KB limit checked before decoding.
 
 ## 4. Conversation lifecycle
 
@@ -309,7 +321,9 @@ Scripted conversations replayed against the real local models, judged on the sto
   TASK-013 already covers both), and speech moves to GPU workers or a speech
   vendor behind the same ports.
 - **Concurrency:** the session runner is per-conversation and stateless between turns apart from the
-  record, so it can run as N workers behind a websocket or telephony gateway.
+  `SessionSnapshot` (record + intake state + saving state), so any worker can take any turn
+  (`start` / `step` / `end`, built for the serverless demo in PRD 002) behind a websocket or
+  telephony gateway.
 - **State and storage:** move the record from local JSON to object storage or Postgres (JSONB) behind
   the same repository port, and add an index for lookups.
 - **Latency:** stream STT partials, LLM tokens and TTS audio, and add barge-in through a realtime

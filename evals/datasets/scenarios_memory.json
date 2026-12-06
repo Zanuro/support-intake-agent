@@ -1,0 +1,130 @@
+{
+  "scenarios": [
+    {
+      "name": "returning_customer_same_order",
+      "about": "A complete ticket, then a second conversation with the same order number: code says the earlier ticket, the customer says it is the same issue, the new ticket is linked to it.",
+      "earlier": [
+        {
+          "customer": [
+            "Hi, my order number is NG-306518.",
+            "The tent pole snapped the first time I set it up, so it's a damaged item.",
+            "It's high urgency.",
+            "Yes, that's correct."
+          ],
+          "expected": {
+            "status": "complete",
+            "close_reasons": ["confirmed"],
+            "fields": {"order_number": "NG-306518", "category": "damaged_item", "urgency": "high"},
+            "present": ["description"],
+            "recalled": false
+          }
+        }
+      ],
+      "customer": [
+        "Hi, my order number is NG-306518.",
+        "Yes, it's the same issue: the replacement pole you sent snapped again on the first night.",
+        "It's a damaged item, and it's high urgency.",
+        "Yes, that's correct."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": ["confirmed"],
+        "fields": {"order_number": "NG-306518", "category": "damaged_item", "urgency": "high"},
+        "present": ["description"],
+        "absent": ["customer_name", "contact_email"],
+        "missing": [],
+        "recalled": true,
+        "linked": true
+      }
+    },
+    {
+      "name": "returning_customer_new_issue",
+      "about": "Same order number as a complete ticket, but the customer says it is something new: recalled, not linked.",
+      "earlier": [
+        {
+          "customer": [
+            "Hi, my order number is NG-306518.",
+            "The tent pole snapped the first time I set it up, so it's a damaged item.",
+            "It's high urgency.",
+            "Yes, that's correct."
+          ],
+          "expected": {"status": "complete", "close_reasons": ["confirmed"]}
+        }
+      ],
+      "customer": [
+        "Hi, my order number is NG-306518.",
+        "No, it's something new: the camping stove from that order leaks gas at the valve.",
+        "It's a damaged item, and it's high urgency.",
+        "Yes, that's correct."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": ["confirmed"],
+        "fields": {"order_number": "NG-306518", "category": "damaged_item", "urgency": "high"},
+        "present": ["description"],
+        "missing": [],
+        "recalled": true,
+        "linked": false
+      }
+    },
+    {
+      "name": "returning_after_unfinished",
+      "about": "The customer gave the order number and left; back again with the same number: the unfinished request is recalled and the new ticket continues it.",
+      "earlier": [
+        {
+          "customer": ["Hi, my order number is NG-306518.", "Bye."],
+          "expected": {
+            "status": "abandoned",
+            "close_reasons": ["customer_left"],
+            "fields": {"order_number": "NG-306518"}
+          }
+        }
+      ],
+      "customer": [
+        "Hi, my order number is NG-306518.",
+        "Yes, the same: the tent pole snapped the first time I set it up, so it's a damaged item.",
+        "It's high urgency.",
+        "Yes, that's correct."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": ["confirmed"],
+        "fields": {"order_number": "NG-306518", "category": "damaged_item", "urgency": "high"},
+        "present": ["description"],
+        "missing": [],
+        "recalled": true,
+        "linked": true
+      }
+    },
+    {
+      "name": "unknown_order_no_recall",
+      "about": "A complete ticket for one order, then a conversation about another order: nothing is recalled or linked.",
+      "earlier": [
+        {
+          "customer": [
+            "Hi, my order number is NG-306518.",
+            "The tent pole snapped the first time I set it up, so it's a damaged item.",
+            "It's high urgency.",
+            "Yes, that's correct."
+          ],
+          "expected": {"status": "complete", "close_reasons": ["confirmed"]}
+        }
+      ],
+      "customer": [
+        "Hi, my order number is NG-771204.",
+        "The sleeping bag zipper broke the first time I used it, so it's a damaged item.",
+        "It's medium urgency.",
+        "Yes, that's correct."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": ["confirmed"],
+        "fields": {"order_number": "NG-771204", "category": "damaged_item", "urgency": "medium"},
+        "present": ["description"],
+        "missing": [],
+        "recalled": false,
+        "linked": false
+      }
+    }
+  ]
+}

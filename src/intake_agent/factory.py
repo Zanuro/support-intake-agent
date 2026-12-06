@@ -5,11 +5,13 @@ import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import timedelta
 from functools import partial
 from typing import TextIO
 
 import httpx
 from ollama import AsyncClient
+from pydantic import SecretStr
 
 from intake_agent.agent import IntakeAgent, Summariser
 from intake_agent.audio import AudioError, AudioIO
@@ -18,7 +20,7 @@ from intake_agent.audio.wav_files import WavFileAudio
 from intake_agent.channels import Channel, TextChannel
 from intake_agent.channels.text import read_line
 from intake_agent.channels.voice import VoiceChannel, VoiceOptions, press_enter
-from intake_agent.clock import SpeakableTicketIds, SystemClock, UuidIds
+from intake_agent.clock import Clock, SpeakableTicketIds, SystemClock, UuidIds
 from intake_agent.config import Settings
 from intake_agent.knowledge import (
     BM25KnowledgeBase,
@@ -35,6 +37,9 @@ from intake_agent.llm import (
 from intake_agent.llm.fallback import DailyCaps, FallbackChatModel
 from intake_agent.llm.ollama_adapter import OllamaChatModel
 from intake_agent.llm.openai_compatible import OpenAICompatibleChatModel, provider_label
+from intake_agent.memory import CustomerMemory, MemorySettingsError, MemoryStore, Retention
+from intake_agent.memory.json_files import JsonFileMemoryStore
+from intake_agent.memory.upstash import UpstashMemoryStore
 from intake_agent.session import SessionRunner
 from intake_agent.speech import SpeechError, SpeechToText, TextToSpeech
 from intake_agent.speech.fake import FakeSpeechToText, FakeTextToSpeech
@@ -46,7 +51,8 @@ class StartupError(Exception):
     fix)."""
 
     def __init__(
-        self, cause: ChatModelError | SpeechError | AudioError | KnowledgeBaseError
+        self,
+        cause: ChatModelError | SpeechError | AudioError | KnowledgeBaseError | MemorySettingsError,
     ) -> None:
         super().__init__(str(cause))
         self.cause = cause
@@ -169,10 +175,67 @@ def load_knowledge_base(settings: Settings) -> BM25KnowledgeBase:
         raise StartupError(exc) from exc
 
 
+# Local files only: the terminal's records hold the raw values anyway (data/conversations/).
+LOCAL_MEMORY_SECRET = "intake-agent-local-memory"
+NO_MEMORY_URL = (
+    "INTAKE_MEMORY=upstash needs the store's REST URL. Fix: set UPSTASH_REDIS_REST_URL (or "
+    "KV_REST_API_URL, which the Vercel Upstash integration sets)."
+)
+NO_MEMORY_TOKEN = (
+    "INTAKE_MEMORY=upstash needs the store's REST token. Fix: set UPSTASH_REDIS_REST_TOKEN (or "
+    "KV_REST_API_TOKEN)."
+)
+NO_MEMORY_SECRET = (
+    "INTAKE_MEMORY=upstash needs a key to hash order numbers and emails. Fix: set "
+    "INTAKE_MEMORY_SECRET (or INTAKE_SESSION_SECRET) to `openssl rand -hex 32`."
+)
+
+
+def make_memory(
+    settings: Settings,
+    clock: Clock | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> CustomerMemory | None:
+    """Memory across sessions as configured (PRD 005); None when off. A hosted store without its
+    URL, token or secret stops startup. `transport` replaces the hosted store's network (tests)."""
+    if settings.memory == "off":
+        return None
+    retention = Retention(
+        keep=settings.memory_keep, max_age=timedelta(days=settings.memory_ttl_days)
+    )
+    secret = settings.memory_secret or settings.session_secret
+    store: MemoryStore
+    if settings.memory == "files":
+        store = JsonFileMemoryStore(settings.memory_dir, retention)
+        secret = secret or SecretStr(LOCAL_MEMORY_SECRET)
+    else:
+        store, secret = _hosted_memory_store(settings, secret, retention, transport)
+    return CustomerMemory(store, secret=secret, clock=clock or SystemClock(), retention=retention)
+
+
+def _hosted_memory_store(
+    settings: Settings,
+    secret: SecretStr | None,
+    retention: Retention,
+    transport: httpx.AsyncBaseTransport | None,
+) -> tuple[UpstashMemoryStore, SecretStr]:
+    """The Upstash store and its key secret; a missing URL, token or secret stops startup."""
+    url, token = settings.memory_rest_url, settings.memory_rest_token
+    if url is None or token is None or secret is None:
+        needed = ((NO_MEMORY_URL, url), (NO_MEMORY_TOKEN, token), (NO_MEMORY_SECRET, secret))
+        missing = [problem for problem, value in needed if value is None]
+        raise StartupError(MemorySettingsError(" ".join(missing)))
+    store = UpstashMemoryStore(
+        url, token, retention=retention, timeout_s=settings.memory_timeout_s, transport=transport
+    )
+    return store, secret
+
+
 @asynccontextmanager
 async def open_session_runner(settings: Settings) -> AsyncGenerator[SessionRunner]:
     # Before the models: a local problem fails fast. Reading the files runs off the event loop.
     knowledge = await asyncio.to_thread(load_knowledge_base, settings)
+    memory = make_memory(settings)
     async with open_models(settings) as models:
         yield make_session_runner(
             settings,
@@ -180,6 +243,7 @@ async def open_session_runner(settings: Settings) -> AsyncGenerator[SessionRunne
             knowledge=knowledge,
             repository=JsonFileConversationRepository(settings.data_dir),
             fallback_repository=JsonFileConversationRepository(settings.fallback_data_dir),
+            memory=memory,
         )
 
 
@@ -190,9 +254,10 @@ def make_session_runner(
     fallback_repository: ConversationRepository | None = None,
     *,
     knowledge: KnowledgeBase,
+    memory: CustomerMemory | None = None,
 ) -> SessionRunner:
     """A runner on the given models, stores and knowledge base (the terminal: JSON files; the
-    web: memory)."""
+    web: memory); `memory` remembers returning customers (PRD 005, None = off)."""
     return SessionRunner(
         agent=IntakeAgent(
             models.chat,
@@ -207,6 +272,7 @@ def make_session_runner(
         ticket_ids=SpeakableTicketIds(),
         summariser=Summariser(models.summary, timeout_s=settings.summary_timeout_s),
         fallback_repository=fallback_repository,
+        memory=memory,
     )
 
 

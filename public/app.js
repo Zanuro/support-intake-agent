@@ -23,6 +23,7 @@ const ui = {
   speak: el("speak-replies"),
   banner: el("banner"),
   modelName: el("model-name"),
+  memoryNote: el("memory-note"),
   status: el("status"),
   phase: el("phase"),
   fields: el("fields"),
@@ -509,6 +510,7 @@ async function checkHealth() {
     ui.modelName.textContent = health.chat_fallback_model
       ? `${health.chat_model}, falls back to ${health.chat_fallback_model}`
       : health.chat_model;
+    ui.memoryNote.hidden = !health.memory || health.memory === "off";
     return true;
   } catch (error) {
     ui.modelName.textContent = "(unknown)";

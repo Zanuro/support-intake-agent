@@ -206,3 +206,48 @@ def test_a_spanish_brief_asks_for_knowledge_searches_in_english():
     assert "search_knowledge_base" not in "\n".join(
         render_state_brief(IntakeState(), field_events=[]).splitlines()[:-2]
     )
+
+
+def recalled(same_issue=None):
+    from datetime import UTC, datetime
+
+    from intake_agent.domain.memory import MemoryEntry
+    from intake_agent.domain.record import Recall
+
+    contact = MemoryEntry(
+        conversation_id="c-1",
+        closed_at=datetime(2026, 12, 5, 17, 30, tzinfo=UTC),
+        status="complete",
+        close_reason="confirmed",
+        ticket_id="TKT-2H5MV2",
+        category="damaged_item",
+        urgency="high",
+        issue="The tent pole snapped",
+    )
+    return Recall(contacts=[contact], asked_turn=4, same_issue=same_issue)
+
+
+def test_a_recalled_earlier_contact_is_in_the_brief_with_its_ticket_and_issue():
+    brief = render_state_brief(IntakeState(), field_events=[], recall=recalled())
+
+    line = next(text for text in brief.splitlines() if text.startswith("- Previous contact"))
+    for fact in ("2026-12-05", "TKT-2H5MV2", "damaged_item", "high", "complete", "tent pole"):
+        assert fact in line
+    assert "not values for this ticket" in brief
+
+
+def test_the_customers_answer_about_the_same_issue_is_in_the_brief():
+    same = render_state_brief(IntakeState(), field_events=[], recall=recalled(same_issue=True))
+    new = render_state_brief(IntakeState(), field_events=[], recall=recalled(same_issue=False))
+
+    assert "said this is the same issue" in same
+    assert "said this is a new issue" in new
+
+
+def test_without_a_recall_the_brief_is_unchanged():
+    state = IntakeState(draft=TicketDraft(order_number="NG-123456"))
+
+    with_none = render_state_brief(state, field_events=[], recall=None)
+
+    assert with_none == render_state_brief(state, field_events=[])
+    assert "Previous contact" not in with_none

@@ -587,3 +587,15 @@
   by a later answer. Measured through a loopback usage-counting proxy (scratch, not committed).
 - Vercel (personal scope): INTAKE_LLM_FALLBACK_MODEL / _REASONING_EFFORT set for production and
   preview; not deployed (owner deploys with make deploy).
+
+## 2026-12-06 — TASK-023 Memory across sessions (done)
+- PRD 005. A closed conversation files a small note (ticket id, date, status, category, urgency,
+  scrubbed ≤ 80-char issue, language, missing fields) under HMAC-hashed order number / email keys.
+  Stores: in-memory Fake, JSON files (`data/memory/`, `make chat` / `make voice`), Upstash REST (web).
+- Recall is code-triggered on the turn a new identifier is accepted; the line is code-written
+  (catalog, en/es/pt) and asks "same issue or new?"; code reads the answer and links the records.
+  A counterfactual where the model wrote the line repeated the order number 10/10 → kept code.
+- Memory failures → `errors[]` stage `memory` (`memory_unavailable` / `memory_bad_data`), WARNING log,
+  conversation carries on. Hosted store needs Vercel terms acceptance → web memory off, owner steps in README.
+- qwen3:8b memory scenarios N=3 text: 12/12. Lesson: the unscripted Fake proposes a whole message as a
+  field, so a "No, something new" answer counted as a re-ask → `end_turn(answered_recall=)`.

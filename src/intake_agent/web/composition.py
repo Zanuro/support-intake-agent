@@ -23,6 +23,7 @@ from intake_agent.config import Settings
 from intake_agent.factory import (
     StartupError,
     load_knowledge_base,
+    make_memory,
     make_session_runner,
     open_models,
 )
@@ -30,6 +31,7 @@ from intake_agent.knowledge import KnowledgeBase, NoKnowledge
 from intake_agent.llm import ChatModelError
 from intake_agent.llm.fallback import DailyCaps
 from intake_agent.llm.openai_compatible import provider_label
+from intake_agent.memory import CustomerMemory
 from intake_agent.session import SessionRunner
 from intake_agent.speech import RecordedAudio, RecordingToText, SpeechError, Transcript
 from intake_agent.speech.fake import FakeSpeechToText
@@ -90,7 +92,8 @@ def services_from_settings(
     settings: Settings, transport: httpx.AsyncBaseTransport | None = None
 ) -> WebServices:
     knowledge, knowledge_problems = _knowledge(settings)
-    problems = _config_problems(settings) + knowledge_problems
+    memory, memory_problems = _memory(settings, transport)
+    problems = _config_problems(settings) + knowledge_problems + memory_problems
     recogniser = _recogniser(settings, transport)
     # The instance's memory of which models are over their daily quota: every request's models
     # share it, so a capped model is skipped until its cap ends, not asked again per request.
@@ -104,7 +107,11 @@ def services_from_settings(
             settings, check_ready=False, transport=transport, caps=caps
         ) as models:
             yield make_session_runner(
-                settings, models, InMemoryConversationRepository(), knowledge=knowledge
+                settings,
+                models,
+                InMemoryConversationRepository(),
+                knowledge=knowledge,
+                memory=memory,
             )
 
     async def health() -> Health:
@@ -118,6 +125,7 @@ def services_from_settings(
             stt_model=recogniser.model_id if recogniser is not None else NO_STT,
             chat_fallback_model=_chat_fallback_model(settings),
             problems=found,
+            memory=settings.memory if memory is not None else "off",
         )
 
     return WebServices(
@@ -142,6 +150,20 @@ def _knowledge(settings: Settings) -> tuple[KnowledgeBase, list[str]]:
     except StartupError as exc:
         log.error("cannot start the web demo: %s", exc)
         return NoKnowledge(), [str(exc)]
+
+
+def _memory(
+    settings: Settings, transport: httpx.AsyncBaseTransport | None
+) -> tuple[CustomerMemory | None, list[str]]:
+    """Memory across sessions (PRD 005): off unless INTAKE_MEMORY says otherwise (on Vercel:
+    upstash). Switched on without its URL, token or secret, the demo is unavailable and
+    /api/health names the setting, like a missing session secret. `transport` replaces the
+    hosted store's network (tests)."""
+    try:
+        return make_memory(settings, transport=transport), []
+    except StartupError as exc:
+        log.error("cannot start the web demo: %s", exc)
+        return None, [str(exc)]
 
 
 def _config_problems(settings: Settings) -> list[str]:

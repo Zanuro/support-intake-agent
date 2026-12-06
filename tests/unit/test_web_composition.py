@@ -252,3 +252,75 @@ def test_a_capped_primary_is_skipped_by_later_requests_of_the_same_instance():
     assert first["replies"] == ["Thanks!"] and second["replies"] == ["Thanks!"]
     assert endpoint.chat_models[:2] == ["qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
     assert set(endpoint.chat_models[asked:]) == {"openai/gpt-oss-20b"}  # the primary is skipped
+
+
+def test_memory_is_off_on_the_web_unless_switched_on_and_health_says_so():
+    from intake_agent.web.composition import app_from_settings
+
+    health = TestClient(app_from_settings(offline_settings())).get("/api/health").json()
+
+    assert health["memory"] == "off"
+
+
+class FakeUpstash:
+    """Upstash's REST API in process: MGET on `/`, SET … EX pipelines on `/pipeline`."""
+
+    def __init__(self):
+        self.values: dict[str, str] = {}
+
+    def handle(self, request):
+        body = json.loads(request.content)
+        if request.url.path == "/pipeline":
+            for command in body:
+                self.values[command[1]] = command[2]
+            return httpx.Response(200, json=[{"result": "OK"}] * len(body))
+        return httpx.Response(200, json={"result": [self.values.get(k) for k in body[1:]]})
+
+
+def test_with_upstash_memory_a_second_web_conversation_hears_about_the_first():
+    from intake_agent.web.composition import app_from_settings
+
+    upstash = FakeUpstash()
+    settings = offline_settings(
+        memory="upstash",
+        memory_rest_url="https://memory.upstash.test",
+        memory_rest_token="upstash-test-token",
+        session_secret=SecretStr(SECRET),
+    )
+    client = TestClient(app_from_settings(settings, httpx.MockTransport(upstash.handle)))
+    token = client.post("/api/start").json()["token"]
+    for text in ["NG-123456", "The tent pole snapped on the first night", "broken", "asap"]:
+        token = client.post("/api/turn", json={"token": token, "text": text}).json()["token"]
+    first = client.post("/api/turn", json={"token": token, "text": "yes"}).json()["record"]
+
+    token = client.post("/api/start").json()["token"]
+    second = client.post("/api/turn", json={"token": token, "text": "NG-123456"}).json()
+
+    assert first["ticket"]["ticket_id"] in second["replies"][0]
+    assert client.get("/api/health").json()["memory"] == "upstash"
+    assert upstash.values and not any("123456" in key for key in upstash.values)
+    assert not any("123456" in value for value in upstash.values.values())
+
+
+def test_upstash_memory_without_its_url_makes_the_demo_unavailable_naming_the_setting():
+    from intake_agent.web.composition import app_from_settings
+
+    settings = offline_settings(memory="upstash", memory_rest_token="upstash-test-token")
+    client = TestClient(app_from_settings(settings))
+
+    health = client.get("/api/health")
+
+    assert health.status_code == 503
+    assert any("UPSTASH_REDIS_REST_URL" in p for p in health.json()["problems"])
+    assert "upstash-test-token" not in health.text
+    assert client.post("/api/start").status_code == 503
+
+
+def test_the_page_says_what_memory_keeps_only_when_health_says_it_is_on():
+    from pathlib import Path
+
+    page = Path("public/index.html").read_text(encoding="utf-8")
+    script = Path("public/app.js").read_text(encoding="utf-8")
+
+    assert '<span id="memory-note" hidden>' in page and "kept for 30 days" in page
+    assert 'ui.memoryNote.hidden = !health.memory || health.memory === "off"' in script

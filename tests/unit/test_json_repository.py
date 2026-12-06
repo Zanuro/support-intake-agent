@@ -32,6 +32,9 @@ V1_TOP_LEVEL_FIELDS = {
     "missing_fields",
     "field_events",
     "kb_lookups",  # additive, PRD 004
+    "recall",  # additive, PRD 005
+    "related_ticket_ids",  # additive, PRD 005
+    "previous_conversation_ids",  # additive, PRD 005
     "turns",
     "summary",
     "summary_error",

@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from intake_agent import __version__
 from intake_agent.agent import PROMPT_VERSION, IntakeAgent, Line, Summariser, TurnOutcome, line
 from intake_agent.agent.problems import ProblemKind, TurnProblem
-from intake_agent.agent.replies import closing_line, read_back
+from intake_agent.agent.replies import closing_line, read_back, recall_line
 from intake_agent.agent.summariser import interrupted_summary
 from intake_agent.channels import (
     Channel,
@@ -29,6 +29,7 @@ from intake_agent.channels import (
 from intake_agent.clock import Clock, IdGenerator
 from intake_agent.domain.intake_state import Caps, CloseReason, EndReason, IntakeState
 from intake_agent.domain.language import DEFAULT_LANGUAGE, turn_language
+from intake_agent.domain.memory import MemoryEntry, memory_keys
 from intake_agent.domain.record import (
     ChannelKind,
     ConversationRecord,
@@ -36,14 +37,16 @@ from intake_agent.domain.record import (
     FieldEvent,
     KbLookup,
     Metadata,
+    Recall,
     Speaker,
     SttInfo,
     Turn,
 )
 from intake_agent.domain.ticket import TicketDraft, missing, to_ticket
-from intake_agent.domain.utterances import is_farewell
+from intake_agent.domain.utterances import is_farewell, same_issue_answer
 from intake_agent.error_log import record_error
 from intake_agent.llm import ChatModelErrorKind
+from intake_agent.memory import CustomerMemory
 from intake_agent.storage import ConversationRepository, RecordKeeper, SavingState
 
 # English first: the conversation switches once the customer clearly writes another language.
@@ -105,7 +108,9 @@ class SessionRunner:
         summariser: Summariser,
         caps: Caps | None = None,
         fallback_repository: ConversationRepository | None = None,
+        memory: CustomerMemory | None = None,
     ) -> None:
+        """`memory`: earlier conversations of returning customers (PRD 005); None = off."""
         self._agent = agent
         self._summariser = summariser
         self._repository = repository
@@ -114,6 +119,7 @@ class SessionRunner:
         self._ticket_ids = ticket_ids
         self._caps = caps if caps is not None else Caps()
         self._fallback_repository = fallback_repository
+        self._memory = memory
         self._keeper = RecordKeeper(repository, fallback_repository, clock)
 
     @property
@@ -213,6 +219,10 @@ class SessionRunner:
         (the caller re-raises it, after the save)."""
         record.ended_at = self._clock.now()
         interrupted = await self._summarise(record)
+        try:
+            await self._remember(record)
+        except asyncio.CancelledError:  # Ctrl-C while filing the note: save, then stop
+            interrupted = True
         await self._keeper.save(record)
         if output_open:
             await self._say_where_saved(channel, record)
@@ -277,11 +287,14 @@ class SessionRunner:
             return await self._close(channel, record, state.end(EndReason.CUSTOMER_LEFT))
         if state.confirmed_by_reply:  # a plain yes to the read-back: no model call needed
             return await self._close(channel, record, state.submit(), reply_to=customer_turn)
+        answered_recall = _read_recall_answer(record, text)
+        before = state.draft
         outcome = await self._agent.respond(
             state,
             history=record.turns[:-1],
             field_events=record.field_events,
             language=record.language,
+            recall=record.recall,
         )
         _apply_outcome(record, outcome, turn_index=customer_turn.index)
         for problem in outcome.problems:
@@ -292,17 +305,87 @@ class SessionRunner:
             model_failed=outcome.model_failed,
             model_busy=outcome.model_busy,
             answered_question=bool(outcome.lookups),
+            answered_recall=answered_recall,
         )
         if state.closed:
             return await self._close(channel, record, state, reply_to=customer_turn)
-        reply = outcome.reply
-        if state.needs_read_back:  # code reads the ticket back: the confirmation applies to it
-            # A knowledge answer given this turn is said first; the read-back stays last.
-            parts = (outcome.kb_answer, read_back(state.draft, record.language))
-            reply, state = " ".join(part for part in parts if part), state.read_back_given()
+        recalled = await self._recall(record, before=before, after=state.draft)
+        reply, state = self._reply(record, state, outcome, recalled)
         _sync(record, state)
         await self._agent_says(channel, record, reply, reply_to=customer_turn)
         return state
+
+    def _reply(
+        self,
+        record: ConversationRecord,
+        state: IntakeState,
+        outcome: TurnOutcome,
+        recalled: list[MemoryEntry],
+    ) -> tuple[str, IntakeState]:
+        """What the agent says this turn: code's read-back when due, code's recall line when
+        memory found an earlier contact, else the model's reply."""
+        if state.needs_read_back:  # code reads the ticket back: the confirmation applies to it
+            # A knowledge answer given this turn is said first, then an earlier contact memory
+            # found; the read-back stays last.
+            told = self._recall_line(record, recalled, ask=False)
+            parts = (outcome.kb_answer, told, read_back(state.draft, record.language))
+            return " ".join(part for part in parts if part), state.read_back_given()
+        if recalled:  # code says it once, instead of the model's next question
+            return self._recall_reply(record, recalled, outcome), state
+        return outcome.reply, state
+
+    async def _recall(
+        self, record: ConversationRecord, *, before: TicketDraft, after: TicketDraft
+    ) -> list[MemoryEntry]:
+        """Earlier contacts filed under an order number or email accepted this turn (PRD 005):
+        accepted means validated and heard from the customer, so memory is only ever looked up
+        with the customer's own identifiers. Returns the contacts not recalled before."""
+        if self._memory is None:
+            return []
+        known_keys = memory_keys(before)
+        new_keys = [key for key in memory_keys(after) if key not in known_keys]
+        if not new_keys:
+            return []
+        recalled = await self._memory.recall(new_keys, exclude=record.conversation_id)
+        if recalled.problem is not None:
+            problem = recalled.problem
+            self._error(record, ErrorStage.MEMORY, problem.kind, problem.message)
+        known = record.recall.contacts if record.recall is not None else []
+        seen = {contact.conversation_id for contact in known}
+        fresh = [entry for entry in recalled.entries if entry.conversation_id not in seen]
+        if fresh:
+            contacts = sorted([*known, *fresh], key=lambda c: c.closed_at, reverse=True)
+            recall = record.recall or Recall()
+            record.recall = recall.model_copy(update={"contacts": contacts})
+        return fresh
+
+    def _recall_line(
+        self, record: ConversationRecord, recalled: list[MemoryEntry], *, ask: bool
+    ) -> str:
+        if not recalled:
+            return ""
+        today = self._clock.now().date()
+        return recall_line(recalled[0], today=today, language=record.language, ask=ask)
+
+    def _recall_reply(
+        self, record: ConversationRecord, recalled: list[MemoryEntry], outcome: TurnOutcome
+    ) -> str:
+        """The first recall asks whether this is the same issue (the next customer turn answers
+        it); a later one, e.g. by the email, only says it before the model's reply."""
+        recall = record.recall
+        if recall is None or recall.asked_turn is not None:
+            return f"{self._recall_line(record, recalled, ask=False)} {outcome.reply}".strip()
+        recall.asked_turn = len(record.turns)  # the agent turn about to be said
+        parts = (outcome.kb_answer, self._recall_line(record, recalled, ask=True))
+        return " ".join(part for part in parts if part)
+
+    async def _remember(self, record: ConversationRecord) -> None:
+        """File the closed conversation's note for its next conversation (PRD 005)."""
+        if self._memory is None:
+            return
+        problem = await self._memory.remember(record)
+        if problem is not None:
+            self._error(record, ErrorStage.MEMORY, problem.kind, problem.message)
 
     def _turn_problem(self, record: ConversationRecord, problem: TurnProblem) -> None:
         """Record what went wrong in the agent's turn: an outage (model, knowledge base) at
@@ -422,6 +505,22 @@ def _sync(record: ConversationRecord, state: IntakeState) -> None:
     record.missing_fields = state.missing
     record.status = state.status
     record.close_reason = state.close_reason
+
+
+def _read_recall_answer(record: ConversationRecord, said: str) -> bool:
+    """The customer's answer to "the same issue, or something new?" (asked by the agent turn just
+    before theirs), read by code: the same issue links the new record to the earlier contact.
+    True when the message answered it (that turn isn't a re-ask of the field being asked for)."""
+    recall = record.recall
+    asked_last = recall is not None and recall.asked_turn == len(record.turns) - 2
+    if recall is None or not asked_last or not recall.contacts:
+        return False
+    recall.same_issue = same_issue_answer(said)
+    if recall.same_issue:
+        earlier = recall.contacts[0]
+        record.previous_conversation_ids = [earlier.conversation_id]
+        record.related_ticket_ids = [earlier.ticket_id] if earlier.ticket_id else []
+    return recall.same_issue is not None
 
 
 def _apply_outcome(record: ConversationRecord, outcome: TurnOutcome, turn_index: int) -> None:

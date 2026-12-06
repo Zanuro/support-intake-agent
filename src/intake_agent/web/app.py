@@ -60,6 +60,7 @@ class Health(BaseModel):
     # The model that answers when the chat model is rate limited (TASK-022); null = none.
     chat_fallback_model: str | None = None
     problems: list[str] = []  # what to fix, when not ok
+    memory: str = "off"  # memory across sessions (PRD 005): off, files or upstash
 
 
 class RequestLimiter(Protocol):

@@ -7,11 +7,12 @@ help: ## List targets
 setup: ## Install deps into .venv (uv), local speech stack included (`local` extra)
 	uv sync --extra local
 
-chat: ## Text conversation in the terminal
-	uv run python -m intake_agent
+MEMORY ?= files
+chat: ## Text conversation in the terminal (remembers returning customers in data/memory; MEMORY=off to forget)
+	INTAKE_MEMORY=$(MEMORY) uv run python -m intake_agent
 
-voice: ## Push-to-talk voice conversation (real local models: Ollama, Whisper, Kokoro)
-	INTAKE_USE_FAKES=false uv run python -m intake_agent --voice
+voice: ## Push-to-talk voice conversation (real local models: Ollama, Whisper, Kokoro; MEMORY=off to forget)
+	INTAKE_USE_FAKES=false INTAKE_MEMORY=$(MEMORY) uv run python -m intake_agent --voice
 
 PORT ?= 8000
 web: ## Web demo on http://localhost:8000 (offline Fakes by default; hosted: see README Hosting)

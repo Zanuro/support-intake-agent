@@ -115,6 +115,7 @@ Updated by every task (`.tasks/`, [PRD 001](.prds/001-intake-agent-foundation.md
 | 019 Knowledge-base answers (RAG) | Mid-intake the customer can ask a general question ("how long do refunds take?"). The agent calls `search_knowledge_base`, which runs BM25 over the 15 provided articles in `knowledge_base/`, answers in one or two sentences only from the returned passages, names the article ("Our Refund policy article says…"), then asks for the next ticket detail. A search never changes the ticket, doesn't use up the asked field's attempts, and its answer is said before code's read-back. Every search is stored in the record as `kb_lookups[]` (turn, query, article ids, top score). A broken article or a missing folder stops startup with the file and the problem (exit 2). A failed search is a tool error with `errors[]` stage `knowledge`. The regression check found the extra tool shifted qwen3:8b on ordinary turns, and two fixes close README improvements 1 and 2: a description hint in the brief, and the tool nudge while confirming. **Measured on qwen3:8b (M3 Pro):** retrieval hit@1 21/22, hit@3 22/22, off-topic → nothing found 5/6. The knowledge conversations (N=3) completed 9/9, searched 9/9, cited the title 9/9 and invented no number 9/9. `kb_question_mid_intake` passed 3/3, and the six gate scenarios passed 18/18 (the commit before: 18/18). After rebasing onto TASK-015/018/020 the numbers are the same (gate 18/18, knowledge 9/9 on every rate, `kb_question_mid_intake` 3/3). On the web demo the knowledge base is indexed once per function instance, and the page shows "Sources: Refund policy" under the answer. A Spanish or Portuguese customer gets the answer in their language from the English articles | Offline (Fake model, real retrieval): `printf 'How long do refunds take?\nng 123456\nThe tent pole snapped\nbroken\nasap\nyes\n' \| make chat` gives 'From our "Refund policy" article: …' and then `complete`. Local model: `printf 'NG-604218\nBefore that, how long do refunds take?\nThe zipper of my sleeping bag broke on the first night, it is a damaged item\nmedium\nyes\n' \| INTAKE_USE_FAKES=false make chat` gives "Our Refund policy article says … 5 to 10 business days …", then `complete`, with `kb_lookups` in the JSON. Spanish: `printf 'Hola, mi pedido es NG-604218.\nAntes de seguir, ¿cuánto tarda un reembolso?\nEl cierre de mi saco de dormir se rompió la primera noche, es un artículo dañado.\nurgencia media\nsí, está bien\n' \| INTAKE_USE_FAKES=false make chat` gives a Spanish answer naming "Refund policy" (searched as "how long do refunds take"), then `complete`. Web: `make web`, ask "How long do refunds take?". `make eval SUITE=knowledge` ([report](docs/evals/2026-12-06-qwen3-8b-knowledge.md)) | done |
 | 016 Recorded demo | **<https://nimbus-intake-demo.vercel.app/demo/>**: a captioned ~4-minute video of three real voice conversations on the local stack (qwen3:8b via Ollama, faster-whisper small, Kokoro): happy path; a refused 5-digit order number then a correction after the read-back; a Spanish customer asking a knowledge-base question mid-intake. Each frame shows the speaker, the line (as Whisper heard it / as the agent said it) and the live ticket from `field_events`; the page has each transcript and the stored record (`public/demo/records/`, schema v1, re-checked by a unit test). `intake_agent.demo` holds the pure parts (pairing turns with clips / `reply-NNN.wav`, panel state, caption wrap, frame timing, page HTML) and records each conversation again until its record shows the intended outcome; `scripts/make_demo.py` (Pillow, uv inline metadata) draws frames and ffmpeg encodes. The optional fourth conversation (frustrated customer + prompt injection) was recorded fine but left out: it pushed the video to 5.4 min | `make demo` (macOS: `say`, ffmpeg, Ollama); `make demo ONLY=happy_path` | done |
 | 022 Model fallback on quota | When the hosted model is rate limited (HTTP 429), the call goes at once to a second open-weight model with its own Groq quota, `openai/gpt-oss-20b` (`INTAKE_LLM_FALLBACK_MODEL`, its own `INTAKE_LLM_FALLBACK_REASONING_EFFORT=low`: gpt-oss rejects `none`), for turns and the summary alike. A daily-cap 429 (tokens/requests per day, or a Retry-After over 60 s) is remembered per instance until its Retry-After (default 10 min), so later calls and requests skip that model instead of asking again; a per-minute 429 is not. Timeouts, outages, auth and bad answers are not failed over (the existing retry / apology handle them). Only when both models are rate limited does the customer get "Sorry, I'm getting a lot of requests right now, please try again in a moment." The record stays schema v1: `metadata.models.chat` names the primary, and each turn (and the summary) a fallback model answered gets an INFO `errors[]` entry `model_fallback`, e.g. "answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: daily cap)". `/api/health` has `chat_fallback_model` and the page says "Runs on the open-weight model qwen/qwen3.8-27b, falls back to openai/gpt-oss-20b". Set for the demo (production + preview), live after the next `make deploy`. gpt-oss-20b alone on Groq: 5/6 scenarios (N=1), see Evaluation results | `uv run pytest tests/unit -k "fallback or capped"`; `INTAKE_LLM_FALLBACK_MODEL=openai/gpt-oss-20b` with the Groq variables of row 013, then `make chat` | done |
+| 023 Memory across sessions | Bonus B4 ([PRD 005](.prds/005-cross-session-memory.md)). When a conversation closes, code files a small note (ticket id, date, status, category, urgency, a scrubbed ≤ 80-character issue line, language, missing fields; no name, email or transcript) under HMAC-hashed keys for the accepted order number and email (`src/intake_agent/memory/`). On the turn a later conversation accepts the same order number or email, code looks it up (no model call, no new tool) and says, in the conversation's language: "I see you contacted us earlier today about a damaged item: ticket TKT-36Y7QD, "The tent pole snapped…". Is this about the same issue, or something new?" (before the read-back, without the question, when everything came at once). The answer is read by code: same issue → `related_ticket_ids` + `previous_conversation_ids`; new or unclear → not linked; the record keeps `recall {contacts, asked_turn, same_issue}`. The model gets a "Previous contacts" brief line from then on. Notes: JSON files in `data/memory/` for `make chat` / `make voice` (5 per key, 30 days), Upstash Redis REST for the web (off on the live demo until enabled, see Hosting), in-memory Fake for tests; `INTAKE_MEMORY=off` by default elsewhere. A store that is down or holds garbage costs only the recall (`errors[]` stage `memory`). Measured on qwen3:8b: memory scenarios 12/12 | Offline: `printf 'NG-123456\nThe tent pole snapped the first time I set it up\nbroken\nasap\nyes\n' \| make chat`, then `printf 'NG-123456\nYes, the same issue, the pole is still broken\nbroken\nasap\nyes\n' \| make chat` (the second names the first ticket and stores `related_ticket_ids`). Local model: the same with `INTAKE_USE_FAKES=false` and natural lines; the measured batch: `INTAKE_USE_FAKES=false uv run python -m intake_agent.scenarios --spec evals/datasets/scenarios_memory.json --runs 3 --channel text`. `MEMORY=off make chat` forgets | done |
 
 ## System architecture overview
 
@@ -220,6 +221,45 @@ HEAD commit's author (a GitHub merge commit) isn't a member of the Vercel scope.
 
 Run the same thing locally: `make web` (offline Fakes, no key; the microphone then always gets
 "didn't catch that"), or with the Groq variables from the Progress row above.
+
+### Memory across sessions on the web (023): off until enabled
+
+The live demo runs with **memory off** (`/api/health` → `"memory":"off"`); conversations stay fully
+stateless. With memory on, the function files a small note per closed conversation in **Upstash Redis**
+(REST API over HTTPS, keys HMAC'd with a server secret, 30-day expiry) and the page header adds:
+"To recognise returning customers, a short ticket note (ticket number, date, kind of problem; not the
+conversation) is kept for 30 days…" (the footer already says it is a fictional demo).
+
+Checked on 2026-12-06 for the personal scope only: `vercel integration add upstash/upstash-kv --plan
+free … --scope vlad-luzias-projects` stops at **"Terms have not been accepted. Open Vercel
+Dashboard?"**: the marketplace terms need a browser click by the owner, so nothing was created
+(`vercel integration list --all` → no resources) and nothing was worked around. Steps to enable it:
+
+1. Vercel dashboard, scope **vlad-luzias-projects** (not the team) → Storage / Marketplace →
+   **Upstash for Redis** (`upstash/upstash-kv`) → accept the terms; choose the **Free** plan.
+2. Create the database and connect it to project `nimbus-intake-demo` — in the dashboard, or now from
+   the CLI (repo root linked to the project):
+   ```bash
+   vercel integration add upstash/upstash-kv --plan free -m primaryRegion=iad1 -m eviction=true \
+     -m autoUpgrade=false --name nimbus-intake-memory --scope vlad-luzias-projects
+   ```
+   The integration injects `KV_REST_API_URL` and `KV_REST_API_TOKEN` (plus a read-only token,
+   `KV_URL`, `REDIS_URL`, which the app doesn't use). The app reads those, or Upstash's own
+   `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` if you create the database at upstash.com.
+3. Switch it on (the memory secret is optional: without it `INTAKE_SESSION_SECRET` keys the hashes):
+   ```bash
+   printf upstash | vercel env add INTAKE_MEMORY production --scope vlad-luzias-projects
+   openssl rand -hex 32 | vercel env add INTAKE_MEMORY_SECRET production --sensitive --scope vlad-luzias-projects
+   make deploy
+   curl -s https://nimbus-intake-demo.vercel.app/api/health   # … "memory":"upstash"
+   ```
+4. Try it: finish one conversation with an order number, start a new one with the same number → the
+   reply names the earlier ticket. Off again: `vercel env rm INTAKE_MEMORY production` + `make deploy`.
+
+A misconfigured store (no URL / token / secret) makes the demo unavailable and `/api/health` names the
+variable; a store that is down only costs the recall (`errors[]` `memory_unavailable`), never a turn.
+About 3 small requests per conversation (one MGET on the order number, one MGET + one pipelined SET at
+the close), far inside the free plan.
 
 ## Key design decisions
 
@@ -355,6 +395,23 @@ ADR-A…G).
 | **Summary in English** for the support team; its input names the customer's language (ADR-M) | The team reads one language; the record keeps the customer's |
 | **es / pt scenarios in their own file** (`scenarios_multilingual.json`), measured with `--spec`, kept out of the integration lane | Flakiness policy: the gate stays on the six PRD scenarios; the multilingual rate is a measurement, reported with N |
 
+### Memory across sessions (PRD 005, TASK-023)
+
+| Decision | Why |
+|---|---|
+| **"Multi-turn memory" read as memory across sessions**: a returning customer (same order number or email) hears about their earlier ticket | In-session context is already core (C5); across sessions is what the bonus adds |
+| **A note per closed conversation, not the transcript** (`MemoryEntry`: conversation id, closed_at, status / close reason, ticket id, category, urgency, a ≤ 80-character issue line, language, missing fields). The issue line is the customer's description (else the summary's first sentence) with order numbers, emails and the name replaced by "…" | Enough to say "ticket TKT-2H5MV2 about a snapped tent pole" and to link tickets; nothing a leak would expose beyond that. No name or email is stored, so none can be read out to someone else |
+| **Recall is triggered by code on the turn an order number or email is accepted**, not by a model tool | Deterministic, no extra model call, no new tool or prompt rule: a conversation without a hit sends the model byte-identical prompts (TASK-018 / 019 measured how a small model drifts on any change to what it sees). "Accepted" means validated and heard from the customer (`check_heard`), so memory is only ever looked up with identifiers the customer gave in this conversation |
+| **Code writes the recall line from the catalog (en / es / pt)** and asks "Is this about the same issue, or something new?"; on a turn that ends in the read-back the line goes before the read-back, without the question | Same reason as the read-back: wording that must be right (ticket id, date) is code-owned, so it is said every time a note is found (100% by construction, measured on qwen3:8b below) and never paraphrased with extra details. The model learns about it from a "Previous contacts" line in the state brief (only present after a hit) |
+| **The answer is read by code** (`same_issue_answer`: same / still / mismo / mesmo… → linked; new / different / otro / novo… → not linked; "not the same" → not linked; anything else → unclear, not linked), and that turn isn't a re-ask | Linking changes the stored ticket, so it isn't left to the model; an unclear answer links nothing rather than guess |
+| **Same issue → `related_ticket_ids` + `previous_conversation_ids`** on the new record (additive, schema stays v1), plus `recall {contacts, asked_turn, same_issue}` | The support team sees the thread of contacts; old v1 records still load |
+| **Keys are HMAC-SHA256 of `field:normalised value`** (`INTAKE_MEMORY_SECRET`, else `INTAKE_SESSION_SECRET`) before any store sees them | Order numbers have only 10⁶ values, so a plain hash could be reversed by trying them all; with a server secret the hosted store never holds a usable order number or email |
+| **Retention: 5 notes per key, 30 days** (injected clock; older notes are never recalled and are dropped on the next write; Redis keys also expire after 30 days idle) | A returning-customer feature doesn't need history beyond a month; bounded storage per key |
+| **One `MemoryStore` port, three adapters**: in-memory Fake (tests, `fail_with`), JSON files (`data/memory/<hash>.json`, atomic replace; the terminal), Upstash Redis over its REST API with httpx (MGET, pipelined SET … EX; a short-lived client per call, 2 s timeout) | Same port + Fake pattern as every vendor; Upstash's HTTP API works from a serverless function without a connection pool or SDK, and has a free tier |
+| **Any memory failure means "no memory" for that call**: `CustomerMemory` turns every store error into a problem; the runner logs it at WARNING and records `errors[]` stage `memory` (`memory_unavailable` / `memory_bad_data`) | A convenience must never block a ticket. A misconfigured hosted store is different: it stops startup (terminal) or makes the demo unavailable (web), like a missing secret |
+| **Off by default (`INTAKE_MEMORY=off`); `make chat` / `make voice` pass `files`; the web demo needs `upstash`** | Tests, evals, the demo recorder and the scenario lane must start from an empty memory (the same order numbers repeat across runs); the scenario runner gives each scenario with `earlier` conversations its own empty folder |
+| **Pre-filling fields from an unfinished earlier conversation is deferred** | It needs the earlier values (customer words, maybe an email) in the note, a confirmation step and its own measurement; the note is kept minimal instead. The new ticket is still linked to the unfinished conversation (`previous_conversation_ids`) |
+
 ### Record and reliability
 
 | Decision | Why |
@@ -435,6 +492,12 @@ exception or reason code, and an `errors[]` entry when a conversation exists.
 | Model sends a search with no / empty / > 300-character query (019) | nothing (tool error goes back to the model) | `malformed_tool_call` |
 | Knowledge-base search fails mid-turn (a future remote retriever; BM25 can't) (019) | the model says it can't check that right now and the support team will follow up | `errors[]` stage `knowledge`, kind `knowledge_search_failed` |
 | No article matches the question (019) | the model says it doesn't have that information (tool result `found: false`), no guessing | `kb_lookups[]` entry with `article_ids: []` |
+| Memory store unreachable, timed out, refused (HTTP 4xx/5xx, a refused command) on recall (023) | the turn's normal reply, no recall line | stage `memory`, kind `memory_unavailable` (WARNING); the conversation carries on without memory |
+| Memory store answers with something that isn't a note (not JSON, wrong shape, an unreadable file) on recall (023) | the turn's normal reply, no recall line | `memory` / `memory_bad_data` |
+| Memory store fails when the closing conversation's note is filed (023) | the normal closing line | `memory` / `memory_unavailable` in the final save |
+| Unreadable notes found under a key while filing a new one (023) | the normal closing line | replaced by the new note; `memory` / `memory_bad_data` |
+| `INTAKE_MEMORY=upstash` without the REST URL, token or a secret (023) | terminal: `Cannot start: INTAKE_MEMORY=upstash needs …` + the variable to set (token never shown); web: page banner "temporarily unavailable" | exit 2 / `/api/health` 503 naming the variable |
+| Unclear answer to "the same issue, or something new?" (023) | the conversation carries on | `recall.same_issue = null`, nothing linked |
 | Eval: Ollama / model / speech weights / `say` missing (from 010) | — | that suite is `Skipped: local model runtime unavailable — …` in the report; the other suites run |
 | Eval: one case crashes | — | recorded as that case's failure (`crashed: <Type>: <message>`); the suite goes on |
 | Eval: a whole suite crashes | — | suite reported `Crashed: …`; the next suite runs |
@@ -509,6 +572,20 @@ in the customer's words, and the tool accepts read-back wording with an article 
 dañado", "um item danificado", "a damaged item"). Spelled ids by
 voice (Kokoro es/pt → Whisper): the closing line with the ticket id round-trips exactly in both
 languages, order numbers 4/4; isolated ticket ids 3/4 es, 2/4 pt (Spanish "Y", Portuguese "Q").
+
+**Memory across sessions (TASK-023).** Four two-conversation scenarios
+(`evals/datasets/scenarios_memory.json`: same order + same issue → linked; same order + something
+new → recalled, not linked; an unfinished earlier conversation + same issue → linked to it; another
+order → nothing recalled), each earlier conversation judged too, local qwen3:8b, N=3, text:
+**12/12** (every earlier conversation passed as well; mean reply 1.8–2.7 s). The recall line is
+code-written, so whenever a note is found it is said (12/12 recalled where expected, 0/3 where not).
+For the decision record, the alternative (the facts and an instruction in the `update_ticket`
+result, the model writes the line) was replayed on the same English turn: 10/10 named the ticket id
+and asked "same or new" too, but each reply also repeated the order number and paraphrased the date
+("December 5th"); code-written was kept for identical wording in every language and model and
+prompts that stay byte-identical when there is no hit.
+Integration lane after this task: 7/8 (`correction_after_read_back` text failed once with the
+known prose-only correction, see Known issues; rerun 3/3).
 
 ## Known issues
 
@@ -606,9 +683,12 @@ item can be checked by re-running `make eval`.
     - **Sentiment / frustration (B1):** a per-turn `signals` field on `Turn` (additive to schema v1)
       filled by a cheap classifier or an extra `update_ticket` argument, a state-brief line that
       changes tone, and an `escalate` flag.
-    - **Cross-session memory (B4):** `ConversationRepository.find_by(order_number | email)` over a
-      small index (records already store both normalised), and the previous ticket summary in the
-      greeting.
+    - **Cross-session memory (B4), built in TASK-023 — next steps:** recall by order number only
+      when the email on file matches too (an order number is weak proof of identity: today anyone who
+      types it hears the earlier ticket id and issue line); offer to continue an unfinished
+      conversation with its collected values ("Shall I continue where we left off?" → pre-filled
+      values validated again and read back), which needs those values in the note; enable the hosted
+      store on the live demo (README → Hosting, owner steps).
 
 ## Requirements coverage
 
@@ -634,7 +714,7 @@ Checklist from [docs/SCOPE.md](docs/SCOPE.md) § 3.
 | B1 Sentiment / frustration | not built | extension point described above; no `signals` field yet |
 | B2 Multi-language | **built** (TASK-018) | en / es / pt: sticky per-turn language decision (`domain/language.py`; Whisper for voice), reply-language line in the state brief, en/es/pt catalog for every code-written line (`agent/messages.py`), es/pt yes / goodbye words and synonyms, Kokoro voice for the decided language, `record.language` + `turns[].language`; enums stay English, summary English. es/pt scenarios 16/18 (N=3) on qwen3:8b; English scenarios unchanged |
 | B3 RAG | **built** (TASK-019) | 15 fictional articles in `knowledge_base/`; BM25 `KnowledgeBase` port (`knowledge/`); `search_knowledge_base` tool; grounded, cited answers mid-intake; `kb_lookups[]` in the record; `knowledge` eval suite (retrieval hit@1/hit@3/no-match + conversations) |
-| B4 Cross-session memory | not built | records store normalised order number and email; repository has no lookup yet |
+| B4 Cross-session memory | **built** (TASK-023, [PRD 005](.prds/005-cross-session-memory.md)) | a small note per closed conversation under HMAC-hashed order number / email keys (`memory/`: in-memory Fake, JSON files for the terminal, Upstash Redis REST for the web, off on the live demo until the owner enables it); recall triggered by code on the accepted identifier, a catalog line names the earlier ticket (en/es/pt) and asks "same issue or new?"; same issue → `related_ticket_ids` / `previous_conversation_ids`; failures → `errors[]` stage `memory`, conversation carries on; `scenarios_memory.json` (4 two-conversation scenarios) |
 | (extra) Safety | built | injection handled in code, a safety eval suite (6 conversations), a prompt-injection sample |
 
 ## Demo

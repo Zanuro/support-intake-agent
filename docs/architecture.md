@@ -45,6 +45,7 @@ flowchart TB
         speech["SpeechToText · TextToSpeech · AudioIO"]
         repo["ConversationRepository"]
         kbport["KnowledgeBase<br/>BM25 (pure Python) · Fake"]
+        memport["MemoryStore (PRD 005)<br/>JSON files · Upstash REST · Fake<br/>behind CustomerMemory (HMAC keys)"]
     end
 
     subgraph vendors["⑤ Outside world"]
@@ -53,6 +54,7 @@ flowchart TB
         speechvendors[("faster-whisper · Kokoro · mic / speaker")]
         files[("data/conversations/*.json")]
         articles[("knowledge_base/*.md<br/>15 articles, loaded at startup")]
+        notes[("data/memory/&lt;hash&gt;.json<br/>or Upstash Redis (web, opt-in)")]
     end
 
     customer <--> channels
@@ -69,8 +71,10 @@ flowchart TB
     repo --> files
     tools --> kbport
     kbport --> articles
+    session -- "recall on an accepted order number / email ·<br/>remember at close" --> memport
+    memport --> notes
 
-    reserved["Reserved (bonus PRDs): TurnSignals (sentiment, language) ·<br/>customer lookup (cross-session memory)"]
+    reserved["Reserved (bonus PRDs): TurnSignals (sentiment)"]
     tools -.-> reserved
 ```
 
@@ -243,6 +247,13 @@ classDiagram
         language
         missing_fields[]
         summary_error?: why the model summary failed
+        related_ticket_ids[]: earlier tickets this one continues (PRD 005)
+        previous_conversation_ids[]
+    }
+    class Recall {
+        contacts[]: MemoryEntry (conversation_id, closed_at, status, ticket_id?, category?, urgency?, issue, language, missing_fields)
+        asked_turn?: the agent turn that asked "same issue?"
+        same_issue?: true | false | null
     }
     class Ticket {
         ticket_id
@@ -277,7 +288,7 @@ classDiagram
     }
     class ErrorEntry {
         at
-        stage: llm | stt | tts | audio | storage | channel
+        stage: llm | stt | tts | audio | storage | channel | knowledge | memory
         kind
         message
     }
@@ -294,6 +305,7 @@ classDiagram
     ConversationRecord --> "0..1" Summary
     ConversationRecord --> "*" ErrorEntry
     ConversationRecord --> "1" Metadata
+    ConversationRecord --> "0..1" Recall : recall
 ```
 
 ## 6. Ports and test doubles
@@ -306,6 +318,7 @@ classDiagram
 | `AudioIO` | `sounddevice` mic + speaker; `WavFileAudio` (input folder of WAVs, replies to files) | Feeds fixture bytes; swallows playback |
 | `ConversationRepository` | JSON files, atomic replace | In-memory dict |
 | `KnowledgeBase` (PRD 004) | `BM25KnowledgeBase`: pure-Python BM25 over the `##` sections of `knowledge_base/*.md`, title + tags boosted, score floor 3.0 → "nothing found"; built at startup (~2 ms for 15 articles); `NoKnowledge` (finds nothing) when the agent is given none | Returns given passages for any query, or raises `KnowledgeSearchError`; records the queries |
+| `MemoryStore` (PRD 005) | `JsonFileMemoryStore` (`data/memory/<hash>.json`, atomic replace; terminal) and `UpstashMemoryStore` (Upstash Redis REST over httpx: `MGET`, pipelined `SET … EX`; web, opt-in), both behind `CustomerMemory` (HMAC-SHA256 keys, 30-day / 5-note retention, failures → problems, never raised) | `InMemoryMemoryStore`; `fail_with` raises `MemoryUnavailableError` / `MemoryBadDataError` |
 | `Clock`, `IdGenerator` | System time; UUID4 hex conversation ids; speakable `TKT-` ticket ids | Fixed clock, sequential / seeded ids for reproducible records |
 
 ## 7. Base the next PRDs build on
@@ -315,7 +328,7 @@ classDiagram
 | B1 Sentiment / frustration | a new `Turn.signals` field + record rollup (additive to schema v1, not added yet); agent state brief | New per-turn classifier (or extra tool output); tone rules in the prompt; `escalate` flag |
 | B2 Multi-language (**built**, TASK-018) | `domain/language.py` decides the language per customer turn (sticky); `record.language` + `Turn.language`; state brief "Reply language" line (es / pt only; English prompts unchanged); `agent/messages.py` catalog for code-written lines; `Channel.send(text, language)` | Kokoro voice per language follows the session's decision; enum values stay English; summary in English. See § 10 |
 | B3 RAG — **built (PRD 004, TASK-019)** | `KnowledgeBase` port + `search_knowledge_base` tool (one handler + one registry entry) | `knowledge_base/*.md` chunked by heading, BM25; an embedding retriever would be a second adapter (async port then) |
-| B4 Cross-session memory | `ConversationRepository.find_by(order_number / email)` | Small index file; previous ticket summary injected into the greeting |
+| B4 Cross-session memory — **built (PRD 005, TASK-023)** | `MemoryStore` port behind `CustomerMemory`; the session runner recalls on the turn an order number / email is accepted and remembers at close | A note per conversation (not the record) under hashed keys; a catalog recall line + "same issue?" question; a "Previous contacts" brief line only after a hit; `recall` / `related_ticket_ids` / `previous_conversation_ids` on the record |
 
 ## 8. Scenario runner (TASK-009)
 

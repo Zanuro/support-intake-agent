@@ -23,6 +23,7 @@ from intake_agent.llm import (
     ChatModelUnavailableError,
     FakeChatModel,
     ModelResponse,
+    RateLimitedError,
     ToolCall,
 )
 from intake_agent.session import GREETING, SessionRunner
@@ -300,6 +301,27 @@ async def test_model_timeout_mid_conversation_is_recorded_and_the_conversation_g
     ]
     assert stored.status == "complete"
     assert stored.ticket is not None and stored.ticket.order_number == "NG-123456"
+
+
+async def test_rate_limited_turn_is_recorded_and_the_customer_is_asked_to_try_again_shortly():
+    """PRD 002 error matrix: hosted model 429 → its own apology, `errors[]` llm `rate_limited`,
+    and the conversation goes on."""
+    repository = InMemoryConversationRepository()
+    limited = RateLimitedError("Rate limit reached (TPM)", retry_after_s=None)
+    model = FakeChatModel([limited] * 2)
+    channel = ScriptedChannel(["NG-123456", "NG-123456", *REST_OF_TICKET])
+
+    record = await make_runner(model, repository).run(channel)
+
+    stored = repository.get(record.conversation_id)
+    assert stored.turns[2].text == (
+        "Sorry, I'm getting a lot of requests right now, please try again in a moment."
+    )
+    assert [(e.stage, e.kind) for e in stored.errors] == [
+        ("llm", "rate_limited"),
+        ("llm", "rate_limited"),
+    ]
+    assert stored.status == "complete"
 
 
 FULL_CALL = update_ticket(

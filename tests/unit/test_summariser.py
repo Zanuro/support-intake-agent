@@ -11,7 +11,12 @@ from intake_agent.agent.summariser import Summariser, fallback_summary
 from intake_agent.domain.intake_state import CloseReason, ConversationStatus
 from intake_agent.domain.record import ChannelKind, ConversationRecord, Metadata, Speaker, Turn
 from intake_agent.domain.ticket import Ticket, TicketDraft
-from intake_agent.llm import ChatModelTimeoutError, ChatModelUnavailableError, FakeChatModel
+from intake_agent.llm import (
+    ChatModelTimeoutError,
+    ChatModelUnavailableError,
+    FakeChatModel,
+    RateLimitedError,
+)
 
 AT = datetime(2026, 12, 5, 10, 0, tzinfo=UTC)
 DRAFT = TicketDraft(
@@ -77,6 +82,17 @@ async def test_unavailable_summary_model_gives_a_fallback_summary_and_a_problem(
     assert outcome.problem is not None
     assert outcome.problem.kind == "summary_unavailable"
     assert "Ollama is not reachable" in outcome.problem.message
+
+
+async def test_rate_limited_summary_model_gives_a_fallback_summary_naming_the_kind():
+    model = FakeChatModel(summaries=[RateLimitedError("Rate limit reached (TPM)", 30.0)])
+
+    outcome = await Summariser(model, timeout_s=5).summarise(closed_record())
+
+    assert outcome.summary.generated_by == "fallback"
+    assert outcome.problem is not None
+    assert outcome.problem.kind == "summary_unavailable"
+    assert outcome.problem.message.startswith("rate_limited:")
 
 
 class SilentModel:

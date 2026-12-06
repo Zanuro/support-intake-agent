@@ -92,6 +92,8 @@ def _startup_problem(error: ChatModelError | SpeechError | AudioError, settings:
         return f"{error} Voice needs a microphone and a speaker; use `make chat` to type instead."
     if isinstance(error, SpeechError):
         return f"{error} (Or use `make chat` to type instead.)"
+    if settings.llm_provider == "openai_compatible":
+        return _hosted_startup_problem(error, settings)
     host = settings.ollama_host
     if isinstance(error, ChatModelTimeoutError):
         return (
@@ -105,6 +107,17 @@ def _startup_problem(error: ChatModelError | SpeechError | AudioError, settings:
             "its log."
         )
     return f"{error} (INTAKE_OLLAMA_HOST={host})"  # unreachable / not pulled: names its fix
+
+
+def _hosted_startup_problem(error: ChatModelError, settings: Settings) -> str:
+    """The hosted endpoint's errors already name their fix (key, model); never the key itself."""
+    base_url = settings.llm_base_url
+    if isinstance(error, ChatModelTimeoutError):
+        return (
+            f"{base_url} did not answer within {settings.llm_timeout_s:g} s. Fix: check the "
+            "network and INTAKE_LLM_BASE_URL, or raise INTAKE_LLM_TIMEOUT_S."
+        )
+    return f"{error} (INTAKE_LLM_BASE_URL={base_url})"
 
 
 def _describe(exc: ValidationError) -> str:

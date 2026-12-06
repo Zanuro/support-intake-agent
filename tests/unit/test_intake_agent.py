@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import UTC, datetime
 
 import pytest
@@ -17,6 +18,7 @@ from intake_agent.llm import (
     FakeChatModel,
     ModelNotFoundError,
     ModelResponse,
+    RateLimitedError,
     Role,
     ToolCall,
 )
@@ -253,6 +255,60 @@ async def test_a_failed_model_call_is_retried_once_before_the_customer_hears_an_
     assert [(p.kind, p.message) for p in outcome.problems] == [
         ("unavailable", "Ollama is not reachable (retried)")
     ]
+
+
+RATE_LIMIT_REPLY = "Sorry, I'm getting a lot of requests right now, please try again in a moment."
+
+
+async def test_rate_limited_again_on_the_retry_asks_to_try_again_in_a_moment():
+    """PRD 002 error matrix: a hosted model's 429 gets its own apology, not "say it again"."""
+    limited = RateLimitedError("Rate limit reached (TPM)", retry_after_s=None)
+    model = FakeChatModel([limited, limited])
+
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "my order is NG-123456"))
+
+    assert outcome.reply == RATE_LIMIT_REPLY
+    assert outcome.model_failed
+    assert [p.kind for p in outcome.problems] == ["rate_limited", "rate_limited"]
+
+
+async def test_rate_limited_call_is_retried_after_the_wait_the_server_asked_for():
+    model = FakeChatModel(
+        [
+            RateLimitedError("Rate limit reached (TPM)", retry_after_s=0.2),
+            ModelResponse(text="Thanks! What went wrong?"),
+        ]
+    )
+    agent = IntakeAgent(model, retry_delay_s=0.0, max_retry_wait_s=10.0)
+
+    started = time.perf_counter()
+    outcome = await agent.respond(said(TicketDraft(order_number="NG-123456"), "hello"))
+
+    assert time.perf_counter() - started >= 0.2  # waited what was asked, not retry_delay_s
+    assert outcome.reply == "Thanks! What went wrong?"
+    assert not outcome.model_failed
+    assert [p.kind for p in outcome.problems] == ["rate_limited"]
+
+
+async def test_rate_limited_call_asking_for_a_longer_wait_than_allowed_is_not_retried():
+    """The customer is waiting: a 60 s wait is worse than an apology now."""
+    model = FakeChatModel(
+        [
+            RateLimitedError("Rate limit reached (RPD)", retry_after_s=60.0),
+            ModelResponse(text="never asked for"),
+        ]
+    )
+
+    outcome = await IntakeAgent(model, max_retry_wait_s=10.0).respond(
+        said(TicketDraft(), "my order is NG-123456")
+    )
+
+    assert len(model.requests) == 1
+    assert outcome.reply == RATE_LIMIT_REPLY
+    assert outcome.model_failed
+    [problem] = outcome.problems
+    assert problem.kind == "rate_limited"
+    assert "not retried" in problem.message and "60 s" in problem.message
 
 
 def turn(index, role, text):

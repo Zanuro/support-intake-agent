@@ -411,3 +411,19 @@
   confirmed closing line) → fixed in TASK-012 (#14). Non-blocking ones stay in README Known
   issues / Potential improvements.
 - PRD 001 complete except the human-only live-mic run and demo video.
+
+## 2026-12-06 — TASK-013 Hosted chat model (done)
+- OpenAI-compatible ChatModel adapter (httpx, no SDK) chosen by INTAKE_LLM_PROVIDER in factory.py
+  only; metadata.models.chat = groq:qwen/qwen3.8-27b (openai_compatible:<model> for other hosts).
+- Port: ChatModelErrorKind rate_limited (RateLimitedError.retry_after_s) + auth_failed. Agent: the one
+  retry waits Retry-After up to INTAKE_LLM_MAX_RETRY_WAIT_S (10 s), else not retried; give-up line
+  "Sorry, I'm getting a lot of requests right now, please try again in a moment."
+- Tool-call ids from position; Groq 400 tool_use_failed and non-object argument JSON → malformed call.
+  Summary: json_schema strict, json_object + schema-in-prompt fallback on 400 param=response_format.
+- Key: SecretStr, Authorization header only, scrubbed from every error (and Groq org_… ids).
+- Groq free tier: 7 000 input tokens/min; scenarios N=3 text 14/18 (78%) with a 60 s retry bound
+  (91 429s, all retried; mean reply 16.4 s, unthrottled 0.3–0.5 s); 0/5 with the default bound when
+  conversations run back to back. Misses: no submit_ticket on "yes" after the read-back (3/4).
+- Integration lane (Ollama) 24 passed + 2 hosted labelled skips without the key; hosted tests 2/2
+  with the key. Shared closed_conversation() moved to tests/integration/records.py.
+

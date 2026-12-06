@@ -48,7 +48,7 @@ flowchart TB
 
     subgraph vendors["⑤ Outside world"]
         direction LR
-        ollama[("Ollama · local open model<br/>qwen3:8b default")]
+        ollama[("Ollama · local open model<br/>qwen3:8b default<br/>or an OpenAI-compatible endpoint<br/>(Groq, qwen/qwen3.8-27b)")]
         speechvendors[("faster-whisper · Kokoro · mic / speaker")]
         files[("data/conversations/*.json")]
     end
@@ -234,7 +234,7 @@ classDiagram
 
 | Port | Real adapter | Fake (unit lane) |
 |---|---|---|
-| `ChatModel` | Ollama (`ollama` async client): native tool calling, JSON-schema `format` for the summary, `keep_alive` | Scripted responses and tool calls; can return malformed calls or raise on demand |
+| `ChatModel` | Ollama (`ollama` async client): native tool calling, JSON-schema `format` for the summary, `keep_alive`. Or (`INTAKE_LLM_PROVIDER=openai_compatible`, TASK-013) any OpenAI-compatible `/chat/completions` endpoint over `httpx` (Groq by default): tools, `response_format` `json_schema` with a `json_object` fallback, `reasoning_effort`, 429 → `rate_limited` | Scripted responses and tool calls; can return malformed calls or raise on demand |
 | `SpeechToText` | faster-whisper (`small`, int8, CPU) | Returns scripted text / language / confidence; can return empty or raise |
 | `TextToSpeech` | Kokoro (ONNX) | Records the text it was asked to speak |
 | `AudioIO` | `sounddevice` mic + speaker; `WavFileAudio` (input folder of WAVs, replies to files) | Feeds fixture bytes; swallows playback |
@@ -305,7 +305,8 @@ Scripted conversations replayed against the real local models, judged on the sto
 ## 9. Scaling path (for the README, not built)
 
 - **Model serving:** local Ollama is a single-user setup. At scale the same `ChatModel` port points
-  at a GPU inference server (vLLM / TGI) or a hosted API, and speech moves to GPU workers or a speech
+  at a GPU inference server (vLLM / TGI) or a hosted API (the OpenAI-compatible adapter from
+  TASK-013 already covers both), and speech moves to GPU workers or a speech
   vendor behind the same ports.
 - **Concurrency:** the session runner is per-conversation and stateless between turns apart from the
   record, so it can run as N workers behind a websocket or telephony gateway.

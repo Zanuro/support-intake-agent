@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # The repository root (src/intake_agent/config.py → ../..): read-only content shipped with the code,
@@ -87,6 +87,32 @@ class Settings(BaseSettings):
     # Per-client soft limit on conversation requests, per serverless instance (best effort).
     web_requests_per_minute: int = Field(default=20, ge=1)
 
+    # Memory across sessions (PRD 005): off (default: tests, evals, scenarios start blank), files
+    # (memory_dir; `make chat` / `make voice` pass it) or upstash (Upstash Redis REST, the web).
+    memory: Literal["off", "files", "upstash"] = "off"
+    memory_dir: Path = Path("data/memory")
+    # HMAC key of the hashed memory keys; empty = session_secret (required for upstash).
+    memory_secret: SecretStr | None = None
+    memory_ttl_days: int = Field(default=30, ge=1)  # a note is never recalled after this
+    memory_keep: int = Field(default=5, ge=1)  # notes kept per order number / email
+    memory_timeout_s: float = Field(default=2.0, gt=0)  # per hosted-store request
+    # Upstash's own variable names, or the ones the Vercel Upstash integration injects.
+    memory_rest_url: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "memory_rest_url", "INTAKE_MEMORY_REST_URL", "UPSTASH_REDIS_REST_URL", "KV_REST_API_URL"
+        ),
+    )
+    memory_rest_token: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "memory_rest_token",
+            "INTAKE_MEMORY_REST_TOKEN",
+            "UPSTASH_REDIS_REST_TOKEN",
+            "KV_REST_API_TOKEN",
+        ),
+    )
+
     # Voice channel (ADR-D). An input folder of WAV files replaces the microphone (demos, checks).
     voice_input_dir: Path | None = None
     voice_output_dir: Path | None = None  # with an input folder: write replies here, don't play
@@ -100,6 +126,9 @@ class Settings(BaseSettings):
         "llm_fallback_reasoning_effort",
         "llm_api_key",
         "session_secret",
+        "memory_secret",
+        "memory_rest_url",
+        "memory_rest_token",
         mode="before",
     )
     @classmethod

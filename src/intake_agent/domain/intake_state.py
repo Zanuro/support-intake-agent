@@ -237,13 +237,16 @@ class IntakeState(BaseModel):
         model_failed: bool = False,
         model_busy: bool = False,
         answered_question: bool = False,
+        answered_recall: bool = False,
     ) -> "IntakeState":
         """Settle the phase after the customer's turn; caps may close the conversation.
 
         `model_busy`: a hosted model refused the turn on its quota (rate limited). Not an outage,
         so it neither counts towards nor resets `model_failures`, and it isn't a re-ask.
         `answered_question`: the model answered a knowledge-base question this turn (PRD 004):
-        unless a value was refused, the customer didn't fail to give the asked field."""
+        unless a value was refused, the customer didn't fail to give the asked field.
+        `answered_recall`: the customer answered code's "the same issue?" question (PRD 005): not
+        a re-ask, even when the model tried to save the answer as a value and it was refused."""
         if self.closed:
             return self
         if model_busy:
@@ -257,7 +260,9 @@ class IntakeState(BaseModel):
         rejected = any(not r.accepted for r in self.turn_results)
         # Not the customer failing to give the asked field: the model was down or busy, or the
         # customer asked a question and got an answer (the turn cap still bounds a run of them).
-        excused = model_failed or model_busy or (answered_question and not rejected)
+        excused = (
+            model_failed or model_busy or answered_recall or (answered_question and not rejected)
+        )
         if not self.missing and not rejected:
             state = self.model_copy(update={"phase": Phase.CONFIRMING})
         elif excused:

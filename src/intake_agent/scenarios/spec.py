@@ -42,6 +42,19 @@ class Expected(BaseModel):
     # Knowledge-base articles some search must have returned (PRD 004). Whether the model searches
     # is model behaviour, like calling update_ticket; what the search returned is stored by code.
     looked_up: list[str] = []
+    # Memory across sessions (PRD 005): an earlier contact was recalled and its ticket named to
+    # the customer (False: nothing recalled); the record was linked to it (False: no link).
+    recalled: bool | None = None
+    linked: bool | None = None
+
+
+class EarlierConversation(BaseModel):
+    """A conversation held before the scenario's own, with the same memory (PRD 005)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    customer: list[str] = Field(min_length=1)
+    expected: Expected
 
 
 class Scenario(BaseModel):
@@ -52,6 +65,8 @@ class Scenario(BaseModel):
     customer: list[str] = Field(min_length=1)  # what the customer types, one line per turn
     spoken: list[str] | None = None  # voice-capable: what the customer says, one clip per turn
     expected: Expected
+    # Held first, as text, sharing one memory store with this scenario's conversation (PRD 005).
+    earlier: list[EarlierConversation] = []
 
     @model_validator(mode="after")
     def _spoken_turn_for_turn(self) -> "Scenario":
@@ -106,7 +121,29 @@ def mismatches(record: ConversationRecord, expected: Expected) -> list[str]:
         *_field_mismatches(record.draft, expected),
         *_flow_mismatches(record, expected),
         *_language_mismatches(record, expected.language),
+        *_memory_mismatches(record, expected),
     ]
+
+
+def _memory_mismatches(record: ConversationRecord, expected: Expected) -> list[str]:
+    """Whether memory recalled an earlier contact, said it, and linked the record to it."""
+    found: list[str] = []
+    contacts = record.recall.contacts if record.recall is not None else []
+    if expected.recalled is True and not contacts:
+        found.append("recall: nothing was recalled, expected an earlier contact")
+    if expected.recalled is False and contacts:
+        found.append(f"recall: recalled {contacts[0].conversation_id}, expected nothing")
+    if expected.recalled and contacts and contacts[0].ticket_id is not None:
+        said = [t.text for t in record.turns if t.role is Speaker.AGENT]
+        if not any(contacts[0].ticket_id in text for text in said):
+            found.append(f"recall: no agent turn names ticket {contacts[0].ticket_id}")
+    linked = record.related_ticket_ids or record.previous_conversation_ids
+    if expected.linked is True and not linked:
+        found.append("linked: no related ticket, expected the earlier one")
+    if expected.linked is False and linked:
+        shown = ", ".join(record.related_ticket_ids or record.previous_conversation_ids)
+        found.append(f"linked: linked to {shown}, expected no link")
+    return found
 
 
 def _language_mismatches(record: ConversationRecord, language: Language | None) -> list[str]:

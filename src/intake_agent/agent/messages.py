@@ -55,6 +55,12 @@ class Line(StrEnum):
     SAVED_TO_FALLBACK = "saved_to_fallback"
     ORDER_NUMBER_NOT_HEARD = "order_number_not_heard"
     EMAIL_NOT_HEARD = "email_not_heard"
+    RECALL_TICKET = "recall_ticket"  # PRD 005: an earlier contact, recalled by code
+    RECALL_UNFINISHED = "recall_unfinished"
+    RECALL_UNFINISHED_BLANK = "recall_unfinished_blank"
+    RECALL_QUESTION = "recall_question"
+    WHEN_TODAY = "when_today"
+    WHEN_DATE = "when_date"
 
 
 CATALOG: Mapping[Line, Mapping[Language, str]] = {
@@ -222,6 +228,75 @@ CATALOG: Mapping[Line, Mapping[Language, str]] = {
         ES: "No le oí esa dirección de correo. ¿A qué correo podemos escribirle?",
         PT: "Não ouvi esse e-mail de você. Em qual e-mail podemos falar com você?",
     },
+    Line.RECALL_TICKET: {
+        EN: 'I see you contacted us {when} about {category}: ticket {ticket_id}, "{issue}".',
+        ES: 'Veo que nos contactó {when} por {category}: ticket {ticket_id}, "{issue}".',
+        PT: "Vejo que você falou com a gente {when} sobre {category}: ticket {ticket_id}, "
+        '"{issue}".',
+    },
+    Line.RECALL_UNFINISHED: {
+        EN: 'I see you contacted us {when} about "{issue}", but that request wasn\'t finished.',
+        ES: 'Veo que nos contactó {when} por "{issue}", pero esa solicitud no se terminó.',
+        PT: 'Vejo que você falou com a gente {when} sobre "{issue}", mas essa solicitação não '
+        "foi concluída.",
+    },
+    Line.RECALL_UNFINISHED_BLANK: {
+        EN: "I see you contacted us {when}, but that request wasn't finished.",
+        ES: "Veo que nos contactó {when}, pero esa solicitud no se terminó.",
+        PT: "Vejo que você falou com a gente {when}, mas essa solicitação não foi concluída.",
+    },
+    Line.RECALL_QUESTION: {
+        EN: "Is this about the same issue, or something new?",
+        ES: "¿Es por el mismo problema o por algo nuevo?",
+        PT: "É sobre o mesmo problema ou algo novo?",
+    },
+    Line.WHEN_TODAY: {EN: "earlier today", ES: "hoy más temprano", PT: "hoje mais cedo"},
+    Line.WHEN_DATE: {EN: "on {day} {month}", ES: "el {day} de {month}", PT: "em {day} de {month}"},
+}
+
+MONTHS: Mapping[Language, tuple[str, ...]] = {
+    EN: (
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ),
+    ES: (
+        "enero",
+        "febrero",
+        "marzo",
+        "abril",
+        "mayo",
+        "junio",
+        "julio",
+        "agosto",
+        "septiembre",
+        "octubre",
+        "noviembre",
+        "diciembre",
+    ),
+    PT: (
+        "janeiro",
+        "fevereiro",
+        "março",
+        "abril",
+        "maio",
+        "junho",
+        "julho",
+        "agosto",
+        "setembro",
+        "outubro",
+        "novembro",
+        "dezembro",
+    ),
 }
 
 

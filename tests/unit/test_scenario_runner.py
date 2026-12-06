@@ -123,3 +123,53 @@ async def test_a_scenario_without_spoken_lines_cannot_run_on_voice_and_says_why(
     assert result.problems == [
         "crashed: NotVoiceCapableError: scenario fake_happy_path has no spoken lines"
     ]
+
+
+RETURNING = Scenario.model_validate(
+    {
+        "name": "fake_returning_customer",
+        "about": "The same order number as an earlier conversation: recalled, then linked.",
+        "earlier": [{"customer": FAKE_FRIENDLY.customer, "expected": FAKE_FRIENDLY.expected}],
+        "customer": ["NG-123456", "Yes, it's the same issue, the pole is still broken"],
+        "expected": {
+            "status": "abandoned",
+            "close_reasons": ["input_ended"],
+            "fields": {"order_number": "NG-123456"},
+            "recalled": True,
+            "linked": True,
+        },
+    }
+)
+
+
+async def test_earlier_conversations_share_one_memory_with_the_scenarios_conversation(tmp_path):
+    result = await run_scenario(RETURNING, offline(tmp_path))
+
+    assert result.outcome == "passed", result.problems
+    stored = stored_record(result.record_path)
+    assert stored.recall is not None and stored.related_ticket_ids
+
+
+async def test_every_scenario_run_starts_with_an_empty_memory(tmp_path):
+    first = await run_scenario(RETURNING, offline(tmp_path))
+    second = await run_scenario(RETURNING, offline(tmp_path))
+
+    assert (first.outcome, second.outcome) == ("passed", "passed")
+    assert len(stored_record(second.record_path).recall.contacts) == 1  # not run 1's notes
+
+
+async def test_an_earlier_conversation_that_went_wrong_fails_the_scenario_naming_it(tmp_path):
+    wrong = RETURNING.model_copy(
+        update={
+            "earlier": [
+                RETURNING.earlier[0].model_copy(
+                    update={"expected": RETURNING.expected}  # expects abandoned: it completes
+                )
+            ]
+        }
+    )
+
+    result = await run_scenario(wrong, offline(tmp_path))
+
+    assert result.outcome == "failed"
+    assert "earlier 1: status: complete, expected abandoned" in result.problems

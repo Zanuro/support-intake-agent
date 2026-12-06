@@ -12,10 +12,11 @@ from intake_agent.agent.messages import field_words, say_value
 from intake_agent.domain.fields import SPECS_BY_NAME, FieldName
 from intake_agent.domain.intake_state import IntakeState, Phase
 from intake_agent.domain.language import DEFAULT_LANGUAGE, LANGUAGE_NAMES, supported
-from intake_agent.domain.record import FieldEvent
+from intake_agent.domain.record import FieldEvent, Recall
 from intake_agent.domain.ticket import TicketDraft
 
 HEADER = "<ticket_state>"
+MAX_CONTACTS_IN_BRIEF = 3
 FOOTER = "</ticket_state>"
 NOTE = "Written by the intake system for you only; never repeat or quote it to the customer."
 
@@ -29,7 +30,10 @@ DESCRIPTION_HINT = (
 
 
 def render_state_brief(
-    state: IntakeState, field_events: Sequence[FieldEvent], language: str = DEFAULT_LANGUAGE
+    state: IntakeState,
+    field_events: Sequence[FieldEvent],
+    language: str = DEFAULT_LANGUAGE,
+    recall: Recall | None = None,
 ) -> str:
     draft = state.draft
     accepted = "; ".join(
@@ -44,6 +48,7 @@ def render_state_brief(
         *_last_rejections(state, field_events),
         *_attempts(state),
         *_reply_language(language),
+        *_previous_contacts(recall),
         _next_step(state, language),
         FOOTER,
     ]
@@ -66,6 +71,31 @@ def _reply_language(language: str) -> list[str]:
         "description in the customer's own words, never translated. The help articles are in "
         "English: write search_knowledge_base queries in English, then answer in "
         f"{name}."
+    ]
+
+
+_ANSWERS = {
+    True: " The customer said this is the same issue.",
+    False: " The customer said this is a new issue.",
+    None: "",
+}
+
+
+def _previous_contacts(recall: Recall | None) -> list[str]:
+    """Earlier contacts memory recalled (PRD 005); only when there are some, so a conversation
+    without one sees the brief it always did."""
+    if recall is None or not recall.contacts:
+        return []
+    contacts = "; ".join(
+        f"{c.closed_at.date().isoformat()}: ticket {c.ticket_id or 'none'}, "
+        f"{c.category or 'no category'}, {c.urgency or 'no urgency'}, {c.status}"
+        + (f', "{c.issue}"' if c.issue else "")
+        for c in recall.contacts[:MAX_CONTACTS_IN_BRIEF]
+    )
+    return [
+        f"- Previous contacts of this customer, found by the order number or email they gave and "
+        f"already mentioned to them by the system: {contacts}.{_ANSWERS[recall.same_issue]} "
+        "Mention them only if the customer asks; they are not values for this ticket."
     ]
 
 

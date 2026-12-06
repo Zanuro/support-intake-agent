@@ -18,6 +18,7 @@ dist/
 # Runtime output (sample conversations are committed under docs/samples/)
 data/conversations/*
 !data/conversations/.gitkeep
+data/memory/
 *.wav
 *.mp3
 *.mp4

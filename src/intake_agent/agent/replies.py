@@ -9,11 +9,13 @@ from the catalog in `agent/messages.py` (en / es / pt). Pure code.
 import re
 import unicodedata
 from collections.abc import Sequence
+from datetime import date
 
-from intake_agent.agent.messages import Line, field_words, line, say_value
+from intake_agent.agent.messages import MONTHS, Line, field_words, line, say_value
 from intake_agent.domain.fields import FIELD_SPECS, FieldName, phrase_key
 from intake_agent.domain.intake_state import CloseReason
 from intake_agent.domain.language import DEFAULT_LANGUAGE, Language, supported
+from intake_agent.domain.memory import MemoryEntry
 from intake_agent.domain.ticket import TicketDraft
 
 CONFIRM_QUESTION = line(Line.CONFIRM_QUESTION, DEFAULT_LANGUAGE)
@@ -169,3 +171,31 @@ def claims_submitted(text: str) -> bool:
     """True when a reply says the ticket already exists (the model must never say that)."""
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     return _SUBMIT_CLAIM.search(plain) is not None
+
+
+def recall_line(contact: MemoryEntry, *, today: date, language: str, ask: bool) -> str:
+    """An earlier contact memory recalled (PRD 005): when, the ticket and what it was about (never
+    a name or email), then, with `ask`, whether this conversation is about the same issue."""
+    when = _when(contact.closed_at.date(), today, language)
+    if contact.ticket_id is not None and contact.category is not None:
+        category = say_value(FieldName.CATEGORY, contact.category, language)
+        said = line(
+            Line.RECALL_TICKET,
+            language,
+            when=when,
+            category=category,
+            ticket_id=contact.ticket_id,
+            issue=contact.issue,
+        )
+    elif contact.issue:
+        said = line(Line.RECALL_UNFINISHED, language, when=when, issue=contact.issue)
+    else:
+        said = line(Line.RECALL_UNFINISHED_BLANK, language, when=when)
+    return f"{said} {line(Line.RECALL_QUESTION, language)}" if ask else said
+
+
+def _when(day: date, today: date, language: str) -> str:
+    if day == today:
+        return line(Line.WHEN_TODAY, language)
+    month = MONTHS[supported(language) or Language.EN][day.month - 1]
+    return line(Line.WHEN_DATE, language, day=str(day.day), month=month)

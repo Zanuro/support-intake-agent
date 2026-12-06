@@ -4,6 +4,7 @@
 .pytest_cache
 .ruff_cache
 data/conversations/*
+data/memory
 .env
 .env.*
 !.env.example

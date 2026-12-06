@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from intake_agent.domain.fields import FieldName, ReasonCode
 from intake_agent.domain.intake_state import CloseReason, ConversationStatus
+from intake_agent.domain.memory import MemoryEntry
 from intake_agent.domain.ticket import Ticket, TicketDraft
 
 SCHEMA_VERSION = "1"
@@ -65,6 +66,7 @@ class ErrorStage(StrEnum):
     STORAGE = "storage"
     CHANNEL = "channel"  # e.g. the terminal output closed
     KNOWLEDGE = "knowledge"  # the knowledge base couldn't be searched (PRD 004)
+    MEMORY = "memory"  # the memory of earlier conversations failed (PRD 005)
 
 
 class KbLookup(BaseModel):
@@ -75,6 +77,15 @@ class KbLookup(BaseModel):
     article_ids: list[str]  # articles of the passages returned, best first; [] = nothing matched
     top_score: float | None  # the best passage's retrieval score; None when nothing matched
     titles: list[str] = []  # the articles' titles, same order as article_ids
+
+
+class Recall(BaseModel):
+    """What memory recalled for this conversation (PRD 005): earlier contacts filed under an order
+    number or email the customer gave here, and their answer to "the same issue?"."""
+
+    contacts: list[MemoryEntry] = []  # newest first
+    asked_turn: int | None = None  # the agent turn that asked whether it is the same issue
+    same_issue: bool | None = None  # the customer's answer, read by code; None: not asked/unclear
 
 
 class ErrorEntry(BaseModel):
@@ -120,6 +131,11 @@ class ConversationRecord(BaseModel):
     missing_fields: list[FieldName] = []
     field_events: list[FieldEvent] = []
     kb_lookups: list[KbLookup] = []  # additive (PRD 004): knowledge-base searches, in order
+    # Additive (PRD 005): earlier contacts memory recalled, and the ones the customer said this
+    # conversation continues (the same issue).
+    recall: Recall | None = None
+    related_ticket_ids: list[str] = []
+    previous_conversation_ids: list[str] = []
     turns: list[Turn] = []
     summary: Summary | None = None  # written at close (model or fallback); null while open
     summary_error: str | None = None  # why the model summary failed, when the fallback was used

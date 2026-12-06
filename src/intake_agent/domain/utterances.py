@@ -63,3 +63,35 @@ def is_farewell(utterance: str) -> bool:
     return any(w in _FAREWELL_WORDS for w in words) and all(
         w in _FAREWELL_WORDS or w in _FAREWELL_FILLER for w in words
     )
+
+
+# The answer to "is this about the same issue, or something new?" (PRD 005).
+_SAME_WORDS = _words("same,mismo,misma,mesmo,mesma")
+_STILL_WORDS = _words("still,again,yet,sigue,todavia,aun,ainda,continua")
+_NEW_WORDS = _words(
+    "new,different,another,other,else,"
+    # Spanish
+    "nuevo,nueva,otro,distinto,distinta,diferente,"
+    # Portuguese
+    "novo,nova,outro,outra,diferente"
+)
+_NEGATIONS = _words("no,not,nope,isnt,nao")
+
+
+def same_issue_answer(utterance: str) -> bool | None:
+    """True for 'yes, same issue' / 'it's still broken'; False for 'no, something new' / 'not the
+    same'; None when the message doesn't answer the question (a question back, or a new
+    description alone)."""
+    if "?" in utterance:
+        return None
+    words = set(phrase_key(utterance).split())
+    negated = bool(words & _NEGATIONS)
+    if words & _SAME_WORDS:
+        return not negated
+    if words & _NEW_WORDS:
+        return False
+    if words & _STILL_WORDS:  # "it's still not fixed": the same problem going on
+        return True
+    if negated:
+        return False
+    return True if is_clear_yes(utterance) else None

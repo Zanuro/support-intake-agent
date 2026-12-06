@@ -24,7 +24,7 @@ from intake_agent.agent.state_brief import render_state_brief
 from intake_agent.agent.tools import KnowledgeLookup, Tool, registry, run_tool
 from intake_agent.domain.intake_state import IntakeState, Phase
 from intake_agent.domain.language import DEFAULT_LANGUAGE
-from intake_agent.domain.record import FieldEvent, Speaker, Turn
+from intake_agent.domain.record import FieldEvent, Recall, Speaker, Turn
 from intake_agent.domain.ticket import FieldResult, TicketDraft, missing
 from intake_agent.knowledge import KnowledgeBase, NoKnowledge
 from intake_agent.llm import (
@@ -99,15 +99,17 @@ class IntakeAgent:
         history: Sequence[Turn] = (),
         field_events: Sequence[FieldEvent] = (),
         language: str = DEFAULT_LANGUAGE,
+        recall: Recall | None = None,
     ) -> TurnOutcome:
         """Run the tool loop for the customer message `state.utterance`; never more than
         `max_llm_calls` model calls.
 
         `history` is the conversation before this message; `field_events` feed the state brief;
-        `language` is the conversation language the replies (model and code) are written in.
+        `language` is the conversation language the replies (model and code) are written in;
+        `recall`: earlier contacts memory found for this customer (PRD 005), for the brief.
         """
         turn = _Turn(state, self._tools, language)
-        messages = _prompt(state, history, field_events, language)
+        messages = _prompt(state, history, field_events, language, recall)
         for call in range(self._max_llm_calls):
             try:
                 response = await self._complete(turn, messages)
@@ -154,13 +156,16 @@ def _prompt(
     history: Sequence[Turn],
     field_events: Sequence[FieldEvent],
     language: str,
+    recall: Recall | None = None,
 ) -> list[ChatMessage]:
     """Stable parts first (system prompt, then past turns) so the runtime can reuse its cached
     prefix; the per-turn state brief goes late, right before the customer's message."""
     return [
         ChatMessage(role=Role.SYSTEM, content=SYSTEM_PROMPT),
         *(ChatMessage(role=_ROLES[t.role], content=t.text) for t in history),
-        ChatMessage(role=Role.SYSTEM, content=render_state_brief(state, field_events, language)),
+        ChatMessage(
+            role=Role.SYSTEM, content=render_state_brief(state, field_events, language, recall)
+        ),
         ChatMessage(role=Role.USER, content=state.utterance),
     ]
 

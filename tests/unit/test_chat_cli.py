@@ -247,3 +247,44 @@ def test_offline_chat_answers_a_refund_question_from_the_knowledge_base(tmp_path
     record = json.loads(path.read_text())
     assert record["status"] == "complete"
     assert record["kb_lookups"][0]["article_ids"][0] == "refund-policy"
+
+
+def test_a_second_chat_with_the_same_order_number_hears_about_the_first_ticket(tmp_path):
+    memory = {"INTAKE_MEMORY": "files", "INTAKE_MEMORY_DIR": str(tmp_path / "memory")}
+    first = run_chat(tmp_path, OFFLINE_TICKET, INTAKE_USE_FAKES="true", **memory)
+    [path] = (tmp_path / "out").glob("*/*.json")
+    ticket_id = json.loads(path.read_text())["ticket"]["ticket_id"]
+    assert first.returncode == 0, first.stderr
+
+    second = run_chat(
+        tmp_path,
+        "NG-123456\nYes, the same issue, the pole is still broken\n",
+        INTAKE_USE_FAKES="true",
+        **memory,
+    )
+
+    assert second.returncode == 0, second.stderr
+    assert f"I see you contacted us earlier today about a damaged item: ticket {ticket_id}" in (
+        second.stdout
+    )
+    assert "Is this about the same issue, or something new?" in second.stdout
+    records = [json.loads(p.read_text()) for p in (tmp_path / "out").glob("*/*.json")]
+    [linked] = [r for r in records if r["related_ticket_ids"]]
+    assert linked["related_ticket_ids"] == [ticket_id]
+
+
+def test_a_hosted_memory_without_its_url_stops_chat_with_a_labelled_message(tmp_path):
+    result = run_chat(
+        tmp_path,
+        "",
+        INTAKE_USE_FAKES="true",
+        INTAKE_MEMORY="upstash",
+        UPSTASH_REDIS_REST_URL="",
+        KV_REST_API_URL="",
+    )
+
+    assert result.returncode == 2
+    assert result.stderr.startswith(
+        "Cannot start: INTAKE_MEMORY=upstash needs the store's REST URL"
+    )
+    assert "Traceback" not in result.stderr

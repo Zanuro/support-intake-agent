@@ -60,10 +60,13 @@ async def run_scenario(
     started = time.perf_counter()
     result = partial(ScenarioResult, scenario=scenario.name, channel=channel)
     try:
-        if channel is ChannelKind.VOICE:
-            held = await _converse_by_voice(scenario, settings, open_runner, say_command)
-        else:
-            held = await _converse(ScriptedChannel(scenario.customer), settings, open_runner)
+        with tempfile.TemporaryDirectory(prefix="intake-memory-") as memory_dir:
+            settings = _with_memory(scenario, settings, Path(memory_dir))
+            earlier = await _hold_earlier(scenario, settings, open_runner)
+            if channel is ChannelKind.VOICE:
+                held = await _converse_by_voice(scenario, settings, open_runner, say_command)
+            else:
+                held = await _converse(ScriptedChannel(scenario.customer), settings, open_runner)
     except (StartupError, ClipToolUnavailableError) as exc:
         cause = exc.cause if isinstance(exc, StartupError) else exc
         problem = f"local model runtime unavailable — {cause}"
@@ -72,7 +75,8 @@ async def run_scenario(
         problem = f"crashed: {type(exc).__name__}: {exc}"
         return result(model=settings.llm_model, outcome=Outcome.FAILED, problems=[problem])
     stored, saved_to = held
-    problems = mismatches(stored, scenario.expected)
+    problems = [*earlier.problems, *mismatches(stored, scenario.expected)]
+    problems += _recalled_from_earlier(stored, scenario, earlier.conversation_ids)
     return result(
         model=stored.metadata.models.get("chat", settings.llm_model),
         outcome=Outcome.FAILED if problems else Outcome.PASSED,
@@ -82,6 +86,42 @@ async def run_scenario(
         wall_s=time.perf_counter() - started,
         record_path=saved_to,
     )
+
+
+class _Earlier(BaseModel):
+    problems: list[str] = []
+    conversation_ids: list[str] = []
+
+
+def _with_memory(scenario: Scenario, settings: Settings, memory_dir: Path) -> Settings:
+    """A scenario with earlier conversations gets a memory of its own (PRD 005): an empty folder
+    per run, so runs never see each other's notes. Any other scenario runs without memory."""
+    memory = "files" if scenario.earlier else "off"
+    return settings.model_copy(update={"memory": memory, "memory_dir": memory_dir})
+
+
+async def _hold_earlier(
+    scenario: Scenario, settings: Settings, open_runner: RunnerOpener
+) -> _Earlier:
+    """The earlier conversations, in order, as text; each judged against its own outcome."""
+    held = _Earlier()
+    for number, earlier in enumerate(scenario.earlier, start=1):
+        stored, _ = await _converse(ScriptedChannel(earlier.customer), settings, open_runner)
+        held.problems += [f"earlier {number}: {p}" for p in mismatches(stored, earlier.expected)]
+        held.conversation_ids.append(stored.conversation_id)
+    return held
+
+
+def _recalled_from_earlier(
+    stored: ConversationRecord, scenario: Scenario, earlier_ids: list[str]
+) -> list[str]:
+    """A recall must be of the scenario's own last earlier conversation, not anything else."""
+    if not scenario.expected.recalled or stored.recall is None or not stored.recall.contacts:
+        return []
+    recalled = stored.recall.contacts[0].conversation_id
+    if earlier_ids and recalled != earlier_ids[-1]:
+        return [f"recall: recalled {recalled}, expected the earlier {earlier_ids[-1]}"]
+    return []
 
 
 async def _converse_by_voice(

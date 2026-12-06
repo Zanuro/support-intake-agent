@@ -2,7 +2,12 @@
 
 import pytest
 
-from intake_agent.domain.utterances import is_clear_yes, is_farewell, is_plain_yes
+from intake_agent.domain.utterances import (
+    is_clear_yes,
+    is_farewell,
+    is_plain_yes,
+    same_issue_answer,
+)
 
 
 @pytest.mark.parametrize(
@@ -134,3 +139,26 @@ def test_not_a_spanish_or_portuguese_goodbye(said):
 def test_a_question_is_never_a_clear_yes(said):
     """'enviar' / 'pode' confirm in "pode enviar", but a question asks for something else."""
     assert not is_clear_yes(said)
+
+
+@pytest.mark.parametrize(
+    ("answer", "same"),
+    [
+        ("Yes, it's the same issue.", True),
+        ("yes", True),
+        ("Same problem, the pole is still broken", True),
+        ("It's still not fixed", True),
+        ("Sí, es el mismo problema otra vez", True),
+        ("Sim, é o mesmo problema", True),
+        ("No, it's something new", False),
+        ("No", False),
+        ("Not the same, a different item this time", False),
+        ("It's another problem: the stove leaks", False),
+        ("No, es otro problema", False),
+        ("Não, é um problema novo", False),
+        ("The stove leaks gas at the valve", None),
+        ("What do you mean?", None),
+    ],
+)
+def test_the_answer_to_same_issue_or_new_is_read_by_code(answer, same):
+    assert same_issue_answer(answer) is same

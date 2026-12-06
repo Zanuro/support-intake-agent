@@ -15,7 +15,7 @@ from intake_agent.domain.intake_state import (
     SubmitRefusedError,
     TransitionRefusedError,
 )
-from intake_agent.domain.ticket import ProposedValues
+from intake_agent.domain.ticket import ProposedValues, TicketDraft
 
 
 def test_a_new_conversation_starts_collecting_with_every_required_field_missing():
@@ -405,6 +405,20 @@ def test_a_question_turn_that_also_had_a_value_refused_still_counts_as_a_re_ask(
     state = state.end_turn(call_cap_hit=False, answered_question=True)
 
     assert state.attempts_left(FieldName.ORDER_NUMBER) == 2
+
+
+def test_answering_codes_same_issue_question_is_not_a_re_ask_even_if_the_answer_was_refused():
+    # PRD 005: "No, something new" answers code's question; a model that tried to save it as
+    # the description (refused: too short) doesn't make it the customer's failed attempt.
+    state, _ = (
+        IntakeState(draft=TicketDraft(order_number="NG-123456"))
+        .begin_turn("No, it's something new")
+        .update(propose(description="something new"))
+    )
+
+    state = state.end_turn(call_cap_hit=False, answered_recall=True)
+
+    assert state.attempts_left(FieldName.DESCRIPTION) == 3
 
 
 @pytest.mark.parametrize("outage", [{"model_busy": True}, {"model_failed": True}])

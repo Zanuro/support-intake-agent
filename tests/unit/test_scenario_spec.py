@@ -91,3 +91,13 @@ def test_the_multilingual_scenarios_are_spanish_and_portuguese_conversations():
     assert {s.expected.language for s in scenarios} == {"es", "pt"}
     for scenario in scenarios:  # the customer clearly writes that language from the first turn
         assert detect_language(scenario.customer[0]) == scenario.expected.language, scenario.name
+
+
+def test_the_memory_scenarios_hold_an_earlier_conversation_first():
+    """Measured with `--spec evals/datasets/scenarios_memory.json` (PRD 005), not in the gate."""
+    scenarios = load_scenarios(SCENARIOS_FILE.with_name("scenarios_memory.json"))
+
+    assert all(s.earlier for s in scenarios)
+    assert {s.expected.recalled for s in scenarios} == {True, False}
+    assert {s.expected.linked for s in scenarios} == {True, False}
+    assert all(s.spoken is None for s in scenarios)  # text only: earlier turns are typed

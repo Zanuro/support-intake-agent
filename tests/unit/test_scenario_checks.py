@@ -186,3 +186,57 @@ def test_an_expected_knowledge_lookup_must_have_found_the_article():
     assert mismatches(record(), expected) == [
         "kb_lookups: no search returned 'refund-policy' (found: nothing)"
     ]
+
+
+EARLIER = {
+    "conversation_id": "c-0",
+    "closed_at": AT,
+    "status": "complete",
+    "close_reason": "confirmed",
+    "ticket_id": "TKT-2H5MV2",
+    "category": "damaged_item",
+    "issue": "The tent pole snapped",
+}
+RECALL_SAID = Turn(index=2, role=Speaker.AGENT, text="I see … ticket TKT-2H5MV2 …", at=AT)
+
+
+def remembered(linked: bool, said=RECALL_SAID):
+    turns = record().turns
+    return record(
+        recall={"contacts": [EARLIER], "asked_turn": 2, "same_issue": linked},
+        related_ticket_ids=["TKT-2H5MV2"] if linked else [],
+        previous_conversation_ids=["c-0"] if linked else [],
+        turns=[turns[0], turns[1], said, turns[3]],
+    )
+
+
+def expecting(**memory):
+    return COMPLETE.model_copy(update=memory)
+
+
+def test_a_recalled_and_linked_earlier_contact_matches_when_expected():
+    assert mismatches(remembered(linked=True), expecting(recalled=True, linked=True)) == []
+    assert mismatches(remembered(linked=False), expecting(recalled=True, linked=False)) == []
+    assert mismatches(record(), expecting(recalled=False, linked=False)) == []
+
+
+def test_a_missing_recall_or_link_is_a_mismatch():
+    found = mismatches(record(), expecting(recalled=True, linked=True))
+
+    assert "recall: nothing was recalled, expected an earlier contact" in found
+    assert "linked: no related ticket, expected the earlier one" in found
+
+
+def test_a_recall_never_said_to_the_customer_is_a_mismatch():
+    silent = Turn(index=2, role=Speaker.AGENT, text="Read-back", at=AT)
+
+    found = mismatches(remembered(linked=True, said=silent), expecting(recalled=True))
+
+    assert "recall: no agent turn names ticket TKT-2H5MV2" in found
+
+
+def test_an_unexpected_recall_or_link_is_a_mismatch():
+    found = mismatches(remembered(linked=True), expecting(recalled=False, linked=False))
+
+    assert "recall: recalled c-0, expected nothing" in found
+    assert "linked: linked to TKT-2H5MV2, expected no link" in found

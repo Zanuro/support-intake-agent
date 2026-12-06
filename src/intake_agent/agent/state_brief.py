@@ -89,7 +89,7 @@ def _previous_contacts(recall: Recall | None) -> list[str]:
     contacts = "; ".join(
         f"{c.closed_at.date().isoformat()}: ticket {c.ticket_id or 'none'}, "
         f"{c.category or 'no category'}, {c.urgency or 'no urgency'}, {c.status}"
-        + (f', "{c.issue}"' if c.issue else "")
+        + (f', "{c.issue}"' if c.issue and c.email_matched else "")  # TASK-024
         for c in recall.contacts[:MAX_CONTACTS_IN_BRIEF]
     )
     return [

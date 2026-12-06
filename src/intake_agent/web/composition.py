@@ -156,9 +156,9 @@ def _memory(
     settings: Settings, transport: httpx.AsyncBaseTransport | None
 ) -> tuple[CustomerMemory | None, list[str]]:
     """Memory across sessions (PRD 005): off unless INTAKE_MEMORY says otherwise (on Vercel:
-    upstash). Switched on without its URL, token or secret, the demo is unavailable and
-    /api/health names the setting, like a missing session secret. `transport` replaces the
-    hosted store's network (tests)."""
+    postgres, Neon via the Vercel integration). Switched on without its URL, token or secret, the
+    demo is unavailable and /api/health names the setting, like a missing session secret.
+    `transport` replaces the hosted store's network (tests)."""
     try:
         return make_memory(settings, transport=transport), []
     except StartupError as exc:

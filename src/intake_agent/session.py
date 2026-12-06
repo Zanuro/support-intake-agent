@@ -346,13 +346,24 @@ class SessionRunner:
         new_keys = [key for key in memory_keys(after) if key not in known_keys]
         if not new_keys:
             return []
-        recalled = await self._memory.recall(new_keys, exclude=record.conversation_id)
+        recalled = await self._memory.recall(
+            new_keys, exclude=record.conversation_id, verify_with=memory_keys(after)
+        )
         if recalled.problem is not None:
             problem = recalled.problem
             self._error(record, ErrorStage.MEMORY, problem.kind, problem.message)
         known = record.recall.contacts if record.recall is not None else []
         seen = {contact.conversation_id for contact in known}
         fresh = [entry for entry in recalled.entries if entry.conversation_id not in seen]
+        # An email given after the order number can match a contact already recalled: the brief
+        # may then use its issue line; nothing more is said (TASK-024).
+        matched = {e.conversation_id for e in recalled.entries if e.email_matched}
+        if known and matched & seen:
+            known = [
+                c.model_copy(update={"email_matched": True}) if c.conversation_id in matched else c
+                for c in known
+            ]
+            record.recall = (record.recall or Recall()).model_copy(update={"contacts": known})
         if fresh:
             contacts = sorted([*known, *fresh], key=lambda c: c.closed_at, reverse=True)
             recall = record.recall or Recall()

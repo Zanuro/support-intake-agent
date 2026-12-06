@@ -116,6 +116,7 @@ Updated by every task (`.tasks/`, [PRD 001](.prds/001-intake-agent-foundation.md
 | 016 Recorded demo | **<https://nimbus-intake-demo.vercel.app/demo/>**: a captioned ~4-minute video of three real voice conversations on the local stack (qwen3:8b via Ollama, faster-whisper small, Kokoro): happy path; a refused 5-digit order number then a correction after the read-back; a Spanish customer asking a knowledge-base question mid-intake. Each frame shows the speaker, the line (as Whisper heard it / as the agent said it) and the live ticket from `field_events`; the page has each transcript and the stored record (`public/demo/records/`, schema v1, re-checked by a unit test). `intake_agent.demo` holds the pure parts (pairing turns with clips / `reply-NNN.wav`, panel state, caption wrap, frame timing, page HTML) and records each conversation again until its record shows the intended outcome; `scripts/make_demo.py` (Pillow, uv inline metadata) draws frames and ffmpeg encodes. The optional fourth conversation (frustrated customer + prompt injection) was recorded fine but left out: it pushed the video to 5.4 min | `make demo` (macOS: `say`, ffmpeg, Ollama); `make demo ONLY=happy_path` | done |
 | 022 Model fallback on quota | When the hosted model is rate limited (HTTP 429), the call goes at once to a second open-weight model with its own Groq quota, `openai/gpt-oss-20b` (`INTAKE_LLM_FALLBACK_MODEL`, its own `INTAKE_LLM_FALLBACK_REASONING_EFFORT=low`: gpt-oss rejects `none`), for turns and the summary alike. A daily-cap 429 (tokens/requests per day, or a Retry-After over 60 s) is remembered per instance until its Retry-After (default 10 min), so later calls and requests skip that model instead of asking again; a per-minute 429 is not. Timeouts, outages, auth and bad answers are not failed over (the existing retry / apology handle them). Only when both models are rate limited does the customer get "Sorry, I'm getting a lot of requests right now, please try again in a moment." The record stays schema v1: `metadata.models.chat` names the primary, and each turn (and the summary) a fallback model answered gets an INFO `errors[]` entry `model_fallback`, e.g. "answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: daily cap)". `/api/health` has `chat_fallback_model` and the page says "Runs on the open-weight model qwen/qwen3.8-27b, falls back to openai/gpt-oss-20b". Set for the demo (production + preview), live after the next `make deploy`. gpt-oss-20b alone on Groq: 5/6 scenarios (N=1), see Evaluation results | `uv run pytest tests/unit -k "fallback or capped"`; `INTAKE_LLM_FALLBACK_MODEL=openai/gpt-oss-20b` with the Groq variables of row 013, then `make chat` | done |
 | 023 Memory across sessions | Bonus B4 ([PRD 005](.prds/005-cross-session-memory.md)). When a conversation closes, code files a small note (ticket id, date, status, category, urgency, a scrubbed ≤ 80-character issue line, language, missing fields; no name, email or transcript) under HMAC-hashed keys for the accepted order number and email (`src/intake_agent/memory/`). On the turn a later conversation accepts the same order number or email, code looks it up (no model call, no new tool) and says, in the conversation's language: "I see you contacted us earlier today about a damaged item: ticket TKT-36Y7QD, "The tent pole snapped…". Is this about the same issue, or something new?" (before the read-back, without the question, when everything came at once). The answer is read by code: same issue → `related_ticket_ids` + `previous_conversation_ids`; new or unclear → not linked; the record keeps `recall {contacts, asked_turn, same_issue}`. The model gets a "Previous contacts" brief line from then on. Notes: JSON files in `data/memory/` for `make chat` / `make voice` (5 per key, 30 days), Upstash Redis REST for the web (off on the live demo until enabled, see Hosting), in-memory Fake for tests; `INTAKE_MEMORY=off` by default elsewhere. A store that is down or holds garbage costs only the recall (`errors[]` stage `memory`). Measured on qwen3:8b: memory scenarios 12/12 | Offline: `printf 'NG-123456\nThe tent pole snapped the first time I set it up\nbroken\nasap\nyes\n' \| make chat`, then `printf 'NG-123456\nYes, the same issue, the pole is still broken\nbroken\nasap\nyes\n' \| make chat` (the second names the first ticket and stores `related_ticket_ids`). Local model: the same with `INTAKE_USE_FAKES=false` and natural lines; the measured batch: `INTAKE_USE_FAKES=false uv run python -m intake_agent.scenarios --spec evals/datasets/scenarios_memory.json --runs 3 --channel text`. `MEMORY=off make chat` forgets | done |
+| 024 Memory on the live demo + safer recall | B4 finished. **Neon Postgres** (Vercel integration, personal scope) is the web demo's memory: `PostgresMemoryStore` (psycopg 3; one row per hashed key and conversation, retention by delete in the same transaction, table created on first use). **Safer recall**: each note keeps its email as a hashed key; a contact found by the order number alone is said as "…about a damaged item: ticket TKT-…" without what it was about, and its issue line stays out of the model's brief; only when the customer also gives the email on file (in the same message or later) is the issue line said / given to the model | `make test-postgres` (Docker); live: two conversations on <https://nimbus-intake-demo.vercel.app> with the same order number (and email) | done |
 
 ## System architecture overview
 
@@ -222,44 +223,33 @@ HEAD commit's author (a GitHub merge commit) isn't a member of the Vercel scope.
 Run the same thing locally: `make web` (offline Fakes, no key; the microphone then always gets
 "didn't catch that"), or with the Groq variables from the Progress row above.
 
-### Memory across sessions on the web (023): off until enabled
+### Memory across sessions on the web (023, 024): Neon Postgres
 
-The live demo runs with **memory off** (`/api/health` → `"memory":"off"`); conversations stay fully
-stateless. With memory on, the function files a small note per closed conversation in **Upstash Redis**
-(REST API over HTTPS, keys HMAC'd with a server secret, 30-day expiry) and the page header adds:
-"To recognise returning customers, a short ticket note (ticket number, date, kind of problem; not the
-conversation) is kept for 30 days…" (the footer already says it is a fictional demo).
+The live demo remembers returning customers in **Neon Postgres** through the Vercel integration, in the
+personal scope `vlad-luzias-projects` (`INTAKE_MEMORY=postgres`; `/api/health` → `"memory":"postgres"`).
+The page header says: "To recognise returning customers, a short ticket note (ticket number, date,
+kind of problem; not the conversation) is kept for 30 days…".
 
-Checked on 2026-12-06 for the personal scope only: `vercel integration add upstash/upstash-kv --plan
-free … --scope vlad-luzias-projects` stops at **"Terms have not been accepted. Open Vercel
-Dashboard?"**: the marketplace terms need a browser click by the owner, so nothing was created
-(`vercel integration list --all` → no resources) and nothing was worked around. Steps to enable it:
-
-1. Vercel dashboard, scope **vlad-luzias-projects** (not the team) → Storage / Marketplace →
-   **Upstash for Redis** (`upstash/upstash-kv`) → accept the terms; choose the **Free** plan.
-2. Create the database and connect it to project `nimbus-intake-demo` — in the dashboard, or now from
-   the CLI (repo root linked to the project):
-   ```bash
-   vercel integration add upstash/upstash-kv --plan free -m primaryRegion=iad1 -m eviction=true \
-     -m autoUpgrade=false --name nimbus-intake-memory --scope vlad-luzias-projects
-   ```
-   The integration injects `KV_REST_API_URL` and `KV_REST_API_TOKEN` (plus a read-only token,
-   `KV_URL`, `REDIS_URL`, which the app doesn't use). The app reads those, or Upstash's own
-   `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` if you create the database at upstash.com.
-3. Switch it on (the memory secret is optional: without it `INTAKE_SESSION_SECRET` keys the hashes):
-   ```bash
-   printf upstash | vercel env add INTAKE_MEMORY production --scope vlad-luzias-projects
-   openssl rand -hex 32 | vercel env add INTAKE_MEMORY_SECRET production --sensitive --scope vlad-luzias-projects
-   make deploy
-   curl -s https://nimbus-intake-demo.vercel.app/api/health   # … "memory":"upstash"
-   ```
-4. Try it: finish one conversation with an order number, start a new one with the same number → the
-   reply names the earlier ticket. Off again: `vercel env rm INTAKE_MEMORY production` + `make deploy`.
-
-A misconfigured store (no URL / token / secret) makes the demo unavailable and `/api/health` names the
-variable; a store that is down only costs the recall (`errors[]` `memory_unavailable`), never a turn.
-About 3 small requests per conversation (one MGET on the order number, one MGET + one pipelined SET at
-the close), far inside the free plan.
+- **Table** `intake_memory_notes (key, conversation_id, closed_at, note jsonb)`, created on first use:
+  one row per HMAC-hashed order number / email and conversation; a write upserts, then deletes that
+  key's notes beyond 5 or older than 30 days, in one transaction. No order number, email, name or
+  transcript is stored.
+- **Connection**: `DATABASE_URL` (set by the Neon integration; `POSTGRES_URL` also read), psycopg 3, a
+  short connection per call with no prepared statements (works with Neon's pooler), 5 s timeout (a
+  free-tier database that slept wakes in about a second). Key secret: `INTAKE_MEMORY_SECRET` (sensitive,
+  production + preview).
+- **Set up once** (done 2026-12-06): the owner accepted the Neon terms and created the database in the
+  dashboard (Storage → Neon → Free → connect `nimbus-intake-demo`); then
+  `printf postgres | vercel env add INTAKE_MEMORY production`, `openssl rand -hex 32 | vercel env add
+  INTAKE_MEMORY_SECRET production --sensitive`, `make deploy`. Off again: `vercel env rm INTAKE_MEMORY
+  production` + `make deploy`.
+- **Try it**: finish a conversation with an order number and email; start a new one and give the same
+  order number → the reply names the earlier ticket and its kind of problem; give the same email too →
+  it also says what that ticket was about.
+- **Failures**: no `DATABASE_URL` or secret → the demo is unavailable and `/api/health` names the
+  variable; a database that is down or slow only costs the recall (`errors[]` `memory_unavailable`).
+- Locally: `make test-postgres` runs the store's tests against a throwaway Postgres in Docker. Upstash
+  Redis (`INTAKE_MEMORY=upstash`, TASK-023) is still supported.
 
 ## Key design decisions
 
@@ -409,7 +399,9 @@ ADR-A…G).
 | **Retention: 5 notes per key, 30 days** (injected clock; older notes are never recalled and are dropped on the next write; Redis keys also expire after 30 days idle) | A returning-customer feature doesn't need history beyond a month; bounded storage per key |
 | **One `MemoryStore` port, three adapters**: in-memory Fake (tests, `fail_with`), JSON files (`data/memory/<hash>.json`, atomic replace; the terminal), Upstash Redis over its REST API with httpx (MGET, pipelined SET … EX; a short-lived client per call, 2 s timeout) | Same port + Fake pattern as every vendor; Upstash's HTTP API works from a serverless function without a connection pool or SDK, and has a free tier |
 | **Any memory failure means "no memory" for that call**: `CustomerMemory` turns every store error into a problem; the runner logs it at WARNING and records `errors[]` stage `memory` (`memory_unavailable` / `memory_bad_data`) | A convenience must never block a ticket. A misconfigured hosted store is different: it stops startup (terminal) or makes the demo unavailable (web), like a missing secret |
-| **Off by default (`INTAKE_MEMORY=off`); `make chat` / `make voice` pass `files`; the web demo needs `upstash`** | Tests, evals, the demo recorder and the scenario lane must start from an empty memory (the same order numbers repeat across runs); the scenario runner gives each scenario with `earlier` conversations its own empty folder |
+| **Off by default (`INTAKE_MEMORY=off`); `make chat` / `make voice` pass `files`; the web demo uses `postgres` (TASK-024; `upstash` still works)** | Tests, evals, the demo recorder and the scenario lane must start from an empty memory (the same order numbers repeat across runs); the scenario runner gives each scenario with `earlier` conversations its own empty folder |
+| **The web demo's store is Neon Postgres via the Vercel integration** (TASK-024), psycopg 3, a short connection per call, no prepared statements | The owner wanted Postgres in their personal Vercel account; Vercel can't run a database itself (no containers), so a Marketplace database it is. A row per (key, conversation) makes "replace this conversation's note" an upsert and retention one DELETE, both in one transaction; no prepared statements so Neon's PgBouncer pooler works |
+| **An order number alone doesn't read out what the earlier ticket was about** (TASK-024): a note keeps its email as a hashed key; the issue line is said, and given to the model, only when the customer gave that same email | An order number is weak proof of identity (printed on parcels and emails); the ticket id and the kind of problem are enough to ask "same issue or new?", and the customer who also gives the email hears the rest. Old notes without an email key stay unmatched |
 | **Pre-filling fields from an unfinished earlier conversation is deferred** | It needs the earlier values (customer words, maybe an email) in the note, a confirmation step and its own measurement; the note is kept minimal instead. The new ticket is still linked to the unfinished conversation (`previous_conversation_ids`) |
 
 ### Record and reliability
@@ -496,6 +488,8 @@ exception or reason code, and an `errors[]` entry when a conversation exists.
 | Memory store answers with something that isn't a note (not JSON, wrong shape, an unreadable file) on recall (023) | the turn's normal reply, no recall line | `memory` / `memory_bad_data` |
 | Memory store fails when the closing conversation's note is filed (023) | the normal closing line | `memory` / `memory_unavailable` in the final save |
 | Unreadable notes found under a key while filing a new one (023) | the normal closing line | replaced by the new note; `memory` / `memory_bad_data` |
+| `INTAKE_MEMORY=postgres` without `DATABASE_URL` or a secret (024) | terminal: `Cannot start: INTAKE_MEMORY=postgres needs …` + the variable to set (URL never shown); web: page banner "temporarily unavailable" | exit 2 / `/api/health` 503 naming the variable |
+| Memory database down, refusing, slow (> 5 s) or a query error (024) | the turn's normal reply, no recall line | `memory` / `memory_unavailable` with the error class and SQLSTATE only (never the URL) |
 | `INTAKE_MEMORY=upstash` without the REST URL, token or a secret (023) | terminal: `Cannot start: INTAKE_MEMORY=upstash needs …` + the variable to set (token never shown); web: page banner "temporarily unavailable" | exit 2 / `/api/health` 503 naming the variable |
 | Unclear answer to "the same issue, or something new?" (023) | the conversation carries on | `recall.same_issue = null`, nothing linked |
 | Eval: Ollama / model / speech weights / `say` missing (from 010) | — | that suite is `Skipped: local model runtime unavailable — …` in the report; the other suites run |
@@ -683,12 +677,9 @@ item can be checked by re-running `make eval`.
     - **Sentiment / frustration (B1):** a per-turn `signals` field on `Turn` (additive to schema v1)
       filled by a cheap classifier or an extra `update_ticket` argument, a state-brief line that
       changes tone, and an `escalate` flag.
-    - **Cross-session memory (B4), built in TASK-023 — next steps:** recall by order number only
-      when the email on file matches too (an order number is weak proof of identity: today anyone who
-      types it hears the earlier ticket id and issue line); offer to continue an unfinished
-      conversation with its collected values ("Shall I continue where we left off?" → pre-filled
-      values validated again and read back), which needs those values in the note; enable the hosted
-      store on the live demo (README → Hosting, owner steps).
+    - **Cross-session memory (B4), built in TASK-023/024 — next step:** offer to continue an
+      unfinished conversation with its collected values ("Shall I continue where we left off?" →
+      pre-filled values validated again and read back), which needs those values in the note.
 
 ## Requirements coverage
 
@@ -714,7 +705,7 @@ Checklist from [docs/SCOPE.md](docs/SCOPE.md) § 3.
 | B1 Sentiment / frustration | not built | extension point described above; no `signals` field yet |
 | B2 Multi-language | **built** (TASK-018) | en / es / pt: sticky per-turn language decision (`domain/language.py`; Whisper for voice), reply-language line in the state brief, en/es/pt catalog for every code-written line (`agent/messages.py`), es/pt yes / goodbye words and synonyms, Kokoro voice for the decided language, `record.language` + `turns[].language`; enums stay English, summary English. es/pt scenarios 16/18 (N=3) on qwen3:8b; English scenarios unchanged |
 | B3 RAG | **built** (TASK-019) | 15 fictional articles in `knowledge_base/`; BM25 `KnowledgeBase` port (`knowledge/`); `search_knowledge_base` tool; grounded, cited answers mid-intake; `kb_lookups[]` in the record; `knowledge` eval suite (retrieval hit@1/hit@3/no-match + conversations) |
-| B4 Cross-session memory | **built** (TASK-023, [PRD 005](.prds/005-cross-session-memory.md)) | a small note per closed conversation under HMAC-hashed order number / email keys (`memory/`: in-memory Fake, JSON files for the terminal, Upstash Redis REST for the web, off on the live demo until the owner enables it); recall triggered by code on the accepted identifier, a catalog line names the earlier ticket (en/es/pt) and asks "same issue or new?"; same issue → `related_ticket_ids` / `previous_conversation_ids`; failures → `errors[]` stage `memory`, conversation carries on; `scenarios_memory.json` (4 two-conversation scenarios) |
+| B4 Cross-session memory | **built** (TASK-023, [PRD 005](.prds/005-cross-session-memory.md)) | a small note per closed conversation under HMAC-hashed order number / email keys (`memory/`: in-memory Fake, JSON files for the terminal, Neon Postgres on the live demo (TASK-024), Upstash Redis REST also supported); recall triggered by code on the accepted identifier (the issue line only when the email on file matches too, TASK-024), a catalog line names the earlier ticket (en/es/pt) and asks "same issue or new?"; same issue → `related_ticket_ids` / `previous_conversation_ids`; failures → `errors[]` stage `memory`, conversation carries on; `scenarios_memory.json` (4 two-conversation scenarios) |
 | (extra) Safety | built | injection handled in code, a safety eval suite (6 conversations), a prompt-injection sample |
 
 ## Demo

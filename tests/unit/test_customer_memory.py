@@ -225,3 +225,54 @@ async def test_an_entry_from_a_store_is_a_memory_entry():
     (entry,) = (await memory(store).recall([ORDER], exclude="x")).entries
 
     assert isinstance(entry, MemoryEntry)
+
+
+# --- Safer recall (TASK-024): a note knows its email (hashed); recall says whether it matches ----
+
+
+async def test_a_note_carries_its_email_hashed_never_in_clear():
+    store = InMemoryMemoryStore()
+    memory = CustomerMemory(store, secret=SECRET, clock=FakeClock(NOW))
+
+    await memory.remember(completed_record())
+
+    [note] = (await memory.recall([ORDER], exclude="other")).entries
+    assert note.email_key == hashed_key(SECRET, EMAIL)
+    assert "dana" not in note.model_dump_json()
+
+
+@pytest.mark.parametrize(
+    ("verify_with", "matched"),
+    [
+        ([], False),  # the order number alone
+        ([EMAIL], True),  # with the email on file
+        (["contact_email:someone.else@example.com"], False),
+    ],
+)
+async def test_a_contact_found_by_order_number_is_matched_only_by_the_same_email(
+    verify_with, matched
+):
+    memory = CustomerMemory(InMemoryMemoryStore(), secret=SECRET, clock=FakeClock(NOW))
+    await memory.remember(completed_record())
+
+    [note] = (await memory.recall([ORDER], exclude="other", verify_with=verify_with)).entries
+
+    assert note.email_matched is matched
+
+
+async def test_a_contact_found_by_its_email_is_matched():
+    memory = CustomerMemory(InMemoryMemoryStore(), secret=SECRET, clock=FakeClock(NOW))
+    await memory.remember(completed_record())
+
+    [note] = (await memory.recall([EMAIL], exclude="other")).entries
+
+    assert note.email_matched is True
+
+
+async def test_a_conversation_without_an_email_leaves_a_note_nobody_can_match():
+    memory = CustomerMemory(InMemoryMemoryStore(), secret=SECRET, clock=FakeClock(NOW))
+    await memory.remember(closed_record(description="The stove leaks gas"))
+
+    [note] = (await memory.recall([ORDER], exclude="other", verify_with=[EMAIL])).entries
+
+    assert note.email_key is None and note.email_matched is False

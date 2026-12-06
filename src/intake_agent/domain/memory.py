@@ -16,6 +16,7 @@ from intake_agent.domain.ticket import TicketDraft
 
 # The identifiers a note is filed under, in the order they are looked up.
 KEY_FIELDS: tuple[FieldName, ...] = (FieldName.ORDER_NUMBER, FieldName.CONTACT_EMAIL)
+EMAIL_KEY_PREFIX = f"{FieldName.CONTACT_EMAIL.value}:"
 ISSUE_MAX_CHARS = 80
 SCRUBBED = "…"
 
@@ -40,6 +41,11 @@ class MemoryEntry(BaseModel):
     issue: str = ""  # one scrubbed line: what it was about
     language: str = "en"
     missing_fields: list[FieldName] = []  # what an unfinished conversation still lacked
+    # TASK-024: the conversation's email as its hashed memory key (never in clear), and, set when
+    # recalled, whether the customer now gave that same email. Only a matched contact's issue line
+    # is said: an order number alone is weak proof of who is asking.
+    email_key: str | None = None
+    email_matched: bool = False
 
 
 def memory_keys(draft: TicketDraft) -> list[str]:

@@ -88,14 +88,23 @@ class Settings(BaseSettings):
     web_requests_per_minute: int = Field(default=20, ge=1)
 
     # Memory across sessions (PRD 005): off (default: tests, evals, scenarios start blank), files
-    # (memory_dir; `make chat` / `make voice` pass it) or upstash (Upstash Redis REST, the web).
-    memory: Literal["off", "files", "upstash"] = "off"
+    # (memory_dir; `make chat` / `make voice` pass it), postgres (Neon via Vercel: the web demo,
+    # TASK-024) or upstash (Upstash Redis REST).
+    memory: Literal["off", "files", "postgres", "upstash"] = "off"
     memory_dir: Path = Path("data/memory")
     # HMAC key of the hashed memory keys; empty = session_secret (required for upstash).
     memory_secret: SecretStr | None = None
     memory_ttl_days: int = Field(default=30, ge=1)  # a note is never recalled after this
     memory_keep: int = Field(default=5, ge=1)  # notes kept per order number / email
-    memory_timeout_s: float = Field(default=2.0, gt=0)  # per hosted-store request
+    # Per hosted-store request; a Neon free-tier database that slept wakes in about a second.
+    memory_timeout_s: float = Field(default=5.0, gt=0)
+    # Postgres: the Neon integration's variable (DATABASE_URL, pooled) or Vercel's POSTGRES_URL.
+    memory_database_url: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "memory_database_url", "INTAKE_MEMORY_DATABASE_URL", "DATABASE_URL", "POSTGRES_URL"
+        ),
+    )
     # Upstash's own variable names, or the ones the Vercel Upstash integration injects.
     memory_rest_url: str | None = Field(
         default=None,
@@ -129,6 +138,7 @@ class Settings(BaseSettings):
         "memory_secret",
         "memory_rest_url",
         "memory_rest_token",
+        "memory_database_url",
         mode="before",
     )
     @classmethod

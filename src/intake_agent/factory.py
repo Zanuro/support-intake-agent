@@ -39,6 +39,7 @@ from intake_agent.llm.ollama_adapter import OllamaChatModel
 from intake_agent.llm.openai_compatible import OpenAICompatibleChatModel, provider_label
 from intake_agent.memory import CustomerMemory, MemorySettingsError, MemoryStore, Retention
 from intake_agent.memory.json_files import JsonFileMemoryStore
+from intake_agent.memory.postgres import PostgresMemoryStore
 from intake_agent.memory.upstash import UpstashMemoryStore
 from intake_agent.session import SessionRunner
 from intake_agent.speech import SpeechError, SpeechToText, TextToSpeech
@@ -185,10 +186,17 @@ NO_MEMORY_TOKEN = (
     "INTAKE_MEMORY=upstash needs the store's REST token. Fix: set UPSTASH_REDIS_REST_TOKEN (or "
     "KV_REST_API_TOKEN)."
 )
-NO_MEMORY_SECRET = (
-    "INTAKE_MEMORY=upstash needs a key to hash order numbers and emails. Fix: set "
-    "INTAKE_MEMORY_SECRET (or INTAKE_SESSION_SECRET) to `openssl rand -hex 32`."
+NO_MEMORY_DATABASE = (
+    "INTAKE_MEMORY=postgres needs the database URL. Fix: set DATABASE_URL (the Vercel Neon "
+    "integration sets it; or POSTGRES_URL / INTAKE_MEMORY_DATABASE_URL)."
 )
+
+
+def no_memory_secret(memory: str) -> str:
+    return (
+        f"INTAKE_MEMORY={memory} needs a key to hash order numbers and emails. Fix: set "
+        "INTAKE_MEMORY_SECRET (or INTAKE_SESSION_SECRET) to `openssl rand -hex 32`."
+    )
 
 
 def make_memory(
@@ -208,6 +216,8 @@ def make_memory(
     if settings.memory == "files":
         store = JsonFileMemoryStore(settings.memory_dir, retention)
         secret = secret or SecretStr(LOCAL_MEMORY_SECRET)
+    elif settings.memory == "postgres":
+        store, secret = _postgres_memory_store(settings, secret, retention)
     else:
         store, secret = _hosted_memory_store(settings, secret, retention, transport)
     return CustomerMemory(store, secret=secret, clock=clock or SystemClock(), retention=retention)
@@ -222,12 +232,29 @@ def _hosted_memory_store(
     """The Upstash store and its key secret; a missing URL, token or secret stops startup."""
     url, token = settings.memory_rest_url, settings.memory_rest_token
     if url is None or token is None or secret is None:
-        needed = ((NO_MEMORY_URL, url), (NO_MEMORY_TOKEN, token), (NO_MEMORY_SECRET, secret))
+        needed = (
+            (NO_MEMORY_URL, url),
+            (NO_MEMORY_TOKEN, token),
+            (no_memory_secret("upstash"), secret),
+        )
         missing = [problem for problem, value in needed if value is None]
         raise StartupError(MemorySettingsError(" ".join(missing)))
     store = UpstashMemoryStore(
         url, token, retention=retention, timeout_s=settings.memory_timeout_s, transport=transport
     )
+    return store, secret
+
+
+def _postgres_memory_store(
+    settings: Settings, secret: SecretStr | None, retention: Retention
+) -> tuple[PostgresMemoryStore, SecretStr]:
+    """The Postgres store and its key secret; a missing URL or secret stops startup."""
+    url = settings.memory_database_url
+    if url is None or secret is None:
+        needed = ((NO_MEMORY_DATABASE, url), (no_memory_secret("postgres"), secret))
+        missing = [problem for problem, value in needed if value is None]
+        raise StartupError(MemorySettingsError(" ".join(missing)))
+    store = PostgresMemoryStore(url, retention=retention, timeout_s=settings.memory_timeout_s)
     return store, secret
 
 

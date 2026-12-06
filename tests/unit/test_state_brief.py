@@ -208,7 +208,7 @@ def test_a_spanish_brief_asks_for_knowledge_searches_in_english():
     )
 
 
-def recalled(same_issue=None):
+def recalled(same_issue=None, email_matched=True):
     from datetime import UTC, datetime
 
     from intake_agent.domain.memory import MemoryEntry
@@ -223,6 +223,7 @@ def recalled(same_issue=None):
         category="damaged_item",
         urgency="high",
         issue="The tent pole snapped",
+        email_matched=email_matched,
     )
     return Recall(contacts=[contact], asked_turn=4, same_issue=same_issue)
 
@@ -251,3 +252,10 @@ def test_without_a_recall_the_brief_is_unchanged():
 
     assert with_none == render_state_brief(state, field_events=[])
     assert "Previous contact" not in with_none
+
+
+def test_an_unmatched_contacts_issue_stays_out_of_the_brief_so_the_model_cannot_repeat_it():
+    brief = render_state_brief(IntakeState(), field_events=[], recall=recalled(email_matched=False))
+
+    line = next(text for text in brief.splitlines() if text.startswith("- Previous contact"))
+    assert "TKT-2H5MV2" in line and "tent pole" not in line

@@ -66,7 +66,7 @@ Status after PRD 001 (TASK-011): all core items shipped; where each is satisfied
       TTS voice that speaks it. Field values stay canonical (enums in English).
 - [x] **B3 RAG** — *(built in [PRD 004](../.prds/004-knowledge-base-rag.md) / TASK-019: 15 fictional articles, BM25 `KnowledgeBase` port, `search_knowledge_base` tool, `kb_lookups[]` in the record, `knowledge` eval suite)* small markdown knowledge base (shipping times, return policy, warranty, common
       issues) in `knowledge_base/`; agent answers questions mid-interview and cites the article.
-- [x] **B4 Multi-turn memory across sessions** — *(built in [PRD 005](../.prds/005-cross-session-memory.md) / TASK-023: a small note per closed conversation under HMAC-hashed order number / email keys; recall triggered by code on the accepted identifier, a catalog line names the earlier ticket and asks "same issue or new?", same issue → `related_ticket_ids`; JSON files for the terminal, Upstash Redis for the web (off until the owner enables it))* returning customer (by email or order number)
+- [x] **B4 Multi-turn memory across sessions** — *(built in [PRD 005](../.prds/005-cross-session-memory.md) / TASK-023: a small note per closed conversation under HMAC-hashed order number / email keys; recall triggered by code on the accepted identifier, a catalog line names the earlier ticket and asks "same issue or new?", same issue → `related_ticket_ids`; JSON files for the terminal, Neon Postgres on the live demo (TASK-024); an order number alone doesn't read out what the earlier ticket was about)* returning customer (by email or order number)
       gets their previous ticket recalled. Lowest priority.
 
 ### Deliverables

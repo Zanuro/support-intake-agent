@@ -76,9 +76,9 @@ async def test_a_returning_customer_hears_about_the_earlier_ticket_and_is_linked
     second = await world.runner(day=DAY_TWO).run(channel)
 
     recall_reply = agent_lines(second)[1]  # after the greeting: the turn that gave the order number
-    assert recall_reply == (
-        "I see you contacted us on 5 December about a damaged item: ticket TKT-1, "
-        f'"{DESCRIPTION}". Is this about the same issue, or something new?'
+    assert recall_reply == (  # the order number alone: no issue line (TASK-024)
+        "I see you contacted us on 5 December about a damaged item: ticket TKT-1. "
+        "Is this about the same issue, or something new?"
     )
     assert second.recall is not None
     assert [c.conversation_id for c in second.recall.contacts] == [first.conversation_id]
@@ -229,6 +229,8 @@ async def test_the_same_contact_is_not_recalled_again_when_the_email_is_given_la
 
     assert agent_lines(second)[2] == "Thanks, what went wrong?"
     assert second.recall is not None and len(second.recall.contacts) == 1
+    # The first conversation gave no email, so this one can't match it.
+    assert second.recall.contacts[0].email_matched is False
 
 
 async def test_a_conversation_is_remembered_by_its_email_too():
@@ -329,3 +331,106 @@ async def test_without_memory_nothing_is_recalled_or_remembered():
     record = await runner.run(ScriptedChannel(FIRST_CONVERSATION))
 
     assert record.status == "complete" and record.recall is None
+
+
+# --- Safer recall (TASK-024) ---------------------------------------------------------------------
+
+
+def order_then_email_model(email):
+    return FakeChatModel(
+        [
+            ModelResponse(
+                tool_calls=[ToolCall(name="update_ticket", arguments={"order_number": "NG-123456"})]
+            ),
+            ModelResponse(text="Thanks."),
+            ModelResponse(
+                tool_calls=[ToolCall(name="update_ticket", arguments={"contact_email": email})]
+            ),
+            ModelResponse(text="Thanks, what went wrong?"),
+        ]
+    )
+
+
+async def first_with_email(world):
+    """A finished first conversation that gave dana@example.com."""
+    model = FakeChatModel(
+        [
+            ModelResponse(
+                tool_calls=[
+                    ToolCall(
+                        name="update_ticket",
+                        arguments={
+                            "order_number": "NG-123456",
+                            "contact_email": "dana@example.com",
+                            "description": DESCRIPTION,
+                        },
+                    )
+                ]
+            ),
+            ModelResponse(text="Thanks."),
+        ]
+    )
+    return await world.runner(model).run(
+        ScriptedChannel([f"NG-123456, dana@example.com. {DESCRIPTION}"])
+    )
+
+
+async def test_the_order_number_alone_never_reads_out_what_the_earlier_ticket_was_about():
+    world = World()
+    await first_with_email(world)
+
+    second = await world.runner(day=DAY_TWO).run(ScriptedChannel(["NG-123456"]))
+
+    said = agent_lines(second)[1]
+    assert "wasn't finished" in said  # the first conversation stopped before its ticket
+    assert DESCRIPTION not in said and "tent pole" not in said.lower()
+
+
+async def test_the_same_email_given_later_matches_the_contact_for_the_brief_without_saying_more():
+    world = World()
+    await first_with_email(world)
+
+    second = await world.runner(order_then_email_model("dana@example.com"), day=DAY_TWO).run(
+        ScriptedChannel(["NG-123456", "my email is dana@example.com"])
+    )
+
+    assert agent_lines(second)[2] == "Thanks, what went wrong?"  # nothing said twice
+    assert second.recall is not None and second.recall.contacts[0].email_matched is True
+
+
+async def test_another_email_does_not_match_the_contact():
+    world = World()
+    await first_with_email(world)
+
+    second = await world.runner(order_then_email_model("eve@example.com"), day=DAY_TWO).run(
+        ScriptedChannel(["NG-123456", "my email is eve@example.com"])
+    )
+
+    assert second.recall is not None and second.recall.contacts[0].email_matched is False
+
+
+async def test_order_number_and_the_same_email_together_hear_what_it_was_about():
+    world = World()
+    await first_with_email(world)
+    both = FakeChatModel(
+        [
+            ModelResponse(
+                tool_calls=[
+                    ToolCall(
+                        name="update_ticket",
+                        arguments={
+                            "order_number": "NG-123456",
+                            "contact_email": "dana@example.com",
+                        },
+                    )
+                ]
+            ),
+            ModelResponse(text="Thanks."),
+        ]
+    )
+
+    second = await world.runner(both, day=DAY_TWO).run(
+        ScriptedChannel(["NG-123456 and dana@example.com"])
+    )
+
+    assert "tent pole" in agent_lines(second)[1].lower()

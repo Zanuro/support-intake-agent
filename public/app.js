@@ -505,7 +505,10 @@ function setUnavailable() {
 async function checkHealth() {
   try {
     const health = await api("/api/health");
-    ui.modelName.textContent = health.chat_model;
+    // e.g. "qwen/qwen3.8-27b, falls back to openai/gpt-oss-20b" (TASK-022)
+    ui.modelName.textContent = health.chat_fallback_model
+      ? `${health.chat_model}, falls back to ${health.chat_fallback_model}`
+      : health.chat_model;
     return true;
   } catch (error) {
     ui.modelName.textContent = "(unknown)";

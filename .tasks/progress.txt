@@ -563,3 +563,27 @@
   alone got an invented urgency `low` → number + description + urgency in one turn.
 - The frustrated-customer / injection conversation passed (attempt 1) but made the video 5.4 min:
   left out (the model accepts the customer's own "critical", replaced by their later "medium").
+
+## 2026-12-06 — TASK-022 Model fallback on quota (done)
+- llm/fallback.py: FallbackChatModel (ordered chain; 429 → next model at once; other errors raised;
+  all limited → the last RateLimitedError; all known capped → no call, RateLimitedError with the
+  wait until the first cap ends) + DailyCaps (clock injected; TPD/RPD/"per day" or Retry-After
+  > 60 s marks a model until its Retry-After, default 10 min). Web: one DailyCaps per instance,
+  shared by every request's fresh models.
+- Port: ModelResponse.fallback (additive); StructuredChatModel.complete_json now returns a
+  ModelResponse (text = the JSON) so the summary can say which model wrote it. Record: INFO
+  errors[] kind `model_fallback` stage `llm` per turn (once per model) and for the summary;
+  metadata.models keeps naming the primary; schema v1 unchanged.
+- Settings INTAKE_LLM_FALLBACK_MODEL (empty = off), INTAKE_LLM_FALLBACK_REASONING_EFFORT (low).
+  Factory builds one adapter per distinct model on one client (chat == summary model → one
+  startup check now, not two); the summary shares the chat chain when it is the same model.
+  Adapter "not served" messages name the right setting (INTAKE_LLM_FALLBACK_MODEL /
+  INTAKE_SUMMARY_MODEL). /api/health `chat_fallback_model`; page header "…, falls back to …".
+- Groq checks (live): gpt-oss-20b returns `reasoning` next to tool_calls and JSON content (ignored);
+  strict json_schema works; limits 8k TPM, 1k RPD, 200k TPD per model; TPM 429 text says
+  "tokens per minute (TPM)".
+- gpt-oss-20b as primary, N=1 text: 5/6 (correction miss = TPM 429 on the key turn), 40.9k tokens;
+  piped chat with a KB question 18.3k tokens: KB answer lost to the call cap, description replaced
+  by a later answer. Measured through a loopback usage-counting proxy (scratch, not committed).
+- Vercel (personal scope): INTAKE_LLM_FALLBACK_MODEL / _REASONING_EFFORT set for production and
+  preview; not deployed (owner deploys with make deploy).

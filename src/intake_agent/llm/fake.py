@@ -86,7 +86,7 @@ class FakeChatModel:
     def __init__(
         self,
         script: Sequence[ModelResponse | ChatModelError] = (),
-        summaries: Sequence[str | ChatModelError] = (),
+        summaries: Sequence[str | ModelResponse | ChatModelError] = (),
     ) -> None:
         self._script = list(script)
         self._summaries = list(summaries)
@@ -108,16 +108,16 @@ class FakeChatModel:
 
     async def complete_json(
         self, messages: Sequence[ChatMessage], schema: dict[str, JsonValue]
-    ) -> str:
+    ) -> ModelResponse:
         """Returns the scripted summaries in order (a scripted `ChatModelError` is raised), then
         a summary made of the ticket-detail lines ("- ...") of the conversation it is sent."""
         self.json_requests.append((list(messages), schema))
         if not self._summaries:
-            return _offline_summary(messages[-1].content)
+            return ModelResponse(text=_offline_summary(messages[-1].content))
         scripted = self._summaries.pop(0)
         if isinstance(scripted, ChatModelError):
             raise scripted
-        return scripted
+        return scripted if isinstance(scripted, ModelResponse) else ModelResponse(text=scripted)
 
     def _default_response(self, messages: Sequence[ChatMessage]) -> ModelResponse:
         last = messages[-1]

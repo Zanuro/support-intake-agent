@@ -1,7 +1,7 @@
 import asyncio
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -26,6 +26,7 @@ from intake_agent.llm import (
     RateLimitedError,
     ToolCall,
 )
+from intake_agent.llm.fallback import DailyCaps, FallbackChatModel
 from intake_agent.session import GREETING, SessionRunner
 from intake_agent.storage import InMemoryConversationRepository, StorageError
 
@@ -845,3 +846,35 @@ async def test_speech_that_was_not_understood_is_logged_below_warning(caplog):
 
     [logged] = [r for r in caplog.records if "empty_transcript" in r.getMessage()]
     assert logged.levelno == logging.INFO
+
+
+class NamedFake(FakeChatModel):
+    def __init__(self, model_id, script=(), summaries=()):
+        super().__init__(script, summaries)
+        self.model_id = model_id
+
+
+async def test_turns_and_the_summary_a_fallback_model_answered_are_noted_in_the_record():
+    """TASK-022: the primary hits its daily cap on the first call; every later call (turns and
+    the summary) skips it. The record keeps naming the primary in `metadata.models` and says, per
+    turn and for the summary, which model answered and why (INFO entries, schema v1 unchanged)."""
+    repository = InMemoryConversationRepository()
+    daily_cap = RateLimitedError("HTTP 429: tokens per day (TPD): Limit 200000", retry_after_s=690)
+    chain = FallbackChatModel(
+        [NamedFake("groq:primary", [daily_cap]), NamedFake("groq:backup")],
+        DailyCaps(FakeClock(START, tick=timedelta(0))),
+    )
+    channel = ScriptedChannel(["NG-123456", *REST_OF_TICKET])
+    runner = make_runner(chain, repository, Summariser(chain, timeout_s=5))
+
+    record = await runner.run(channel)
+
+    stored = repository.get(record.conversation_id)
+    assert (stored.status, stored.metadata.models["chat"]) == ("complete", "groq:primary")
+    capped = "groq:primary skipped: daily cap until 10:11:30 UTC"
+    assert [(e.stage, e.kind, e.message) for e in stored.errors] == [
+        ("llm", "model_fallback", "answered by groq:backup (groq:primary rate limited: daily cap)"),
+        *[("llm", "model_fallback", f"answered by groq:backup ({capped})")] * 3,
+        ("llm", "model_fallback", f"summary answered by groq:backup ({capped})"),
+    ]
+    assert stored.summary is not None and stored.summary.generated_by == "llm"

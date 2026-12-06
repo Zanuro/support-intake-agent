@@ -205,3 +205,50 @@ def test_a_broken_knowledge_base_makes_the_demo_unavailable_naming_the_setting(t
 
     assert health.status_code == 503 and "INTAKE_KNOWLEDGE_DIR" in health.json()["problems"][0]
     assert start.status_code == 503
+
+
+class CappedPrimaryEndpoint(Endpoint):
+    """The primary model is over its daily cap (429 TPD); the fallback answers."""
+
+    def __init__(self):
+        super().__init__(
+            models=("qwen/qwen3.8-27b", "openai/gpt-oss-20b", "whisper-large-v3-turbo")
+        )
+        self.chat_models: list[str] = []
+
+    def handle(self, request):
+        if request.url.path.endswith("/chat/completions"):
+            model = json.loads(request.content)["model"]
+            self.chat_models.append(model)
+            if model == "qwen/qwen3.8-27b":
+                cap = {"error": {"message": "Rate limit reached on tokens per day (TPD)"}}
+                return httpx.Response(429, json=cap, headers={"retry-after": "690"})
+        return super().handle(request)
+
+
+def test_health_names_the_fallback_model_too():
+    client = hosted_client(CappedPrimaryEndpoint(), llm_fallback_model="openai/gpt-oss-20b")
+
+    body = client.get("/api/health").json()
+
+    assert body["ok"] is True
+    assert (body["chat_model"], body["chat_fallback_model"]) == (
+        "qwen/qwen3.8-27b",
+        "openai/gpt-oss-20b",
+    )
+
+
+def test_a_capped_primary_is_skipped_by_later_requests_of_the_same_instance():
+    """Each request opens fresh models, but the daily caps are the process's: once the primary's
+    cap is seen, the next turn goes straight to the fallback."""
+    endpoint = CappedPrimaryEndpoint()
+    client = hosted_client(endpoint, llm_fallback_model="openai/gpt-oss-20b")
+    token = client.post("/api/start").json()["token"]
+
+    first = client.post("/api/turn", json={"token": token, "text": "hello"}).json()
+    asked = len(endpoint.chat_models)
+    second = client.post("/api/turn", json={"token": first["token"], "text": "hello"}).json()
+
+    assert first["replies"] == ["Thanks!"] and second["replies"] == ["Thanks!"]
+    assert endpoint.chat_models[:2] == ["qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
+    assert set(endpoint.chat_models[asked:]) == {"openai/gpt-oss-20b"}  # the primary is skipped

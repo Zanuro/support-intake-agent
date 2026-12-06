@@ -97,8 +97,11 @@ class OpenAICompatibleChatModel:
         api_key: SecretStr | None = None,
         reasoning_effort: str | None = None,
         provider: str = GENERIC_PROVIDER,
+        model_setting: str = "INTAKE_LLM_MODEL",
     ) -> None:
+        """`model_setting`: the setting a "model not served" message tells the owner to fix."""
         self._client = client
+        self._model_setting = model_setting
         self._model = model
         self._provider = provider
         self._api_key = api_key
@@ -119,7 +122,7 @@ class OpenAICompatibleChatModel:
             shown = ", ".join(served[:MAX_LISTED_MODELS]) or "none"
             raise ModelNotFoundError(
                 f"Model {self._model} is not served by {self._base_url}. Fix: set "
-                f"INTAKE_LLM_MODEL to one of: {shown}"
+                f"{self._model_setting} to one of: {shown}"
             )
 
     async def complete(
@@ -136,7 +139,7 @@ class OpenAICompatibleChatModel:
 
     async def complete_json(
         self, messages: Sequence[ChatMessage], schema: dict[str, JsonValue]
-    ) -> str:
+    ) -> ModelResponse:
         """Structured output: `response_format` `json_schema` (strict) constrains the answer. A
         model without it (400 naming `response_format`) gets JSON mode with the schema in the
         prompt instead, from then on; the caller validates the answer either way."""
@@ -148,12 +151,17 @@ class OpenAICompatibleChatModel:
             }
             response = await self._send("POST", "chat/completions", body)
             if not _refused_response_format(response):
-                return self._parse(response, _Completion).choices[0].message.content or ""
+                return self._json_answer(response)
             self._json_schema_supported = False
         body = self._body([*messages, _schema_instruction(schema)])
         body["response_format"] = {"type": "json_object"}
-        response = await self._send("POST", "chat/completions", body)
-        return self._parse(response, _Completion).choices[0].message.content or ""
+        return self._json_answer(await self._send("POST", "chat/completions", body))
+
+    def _json_answer(self, response: httpx.Response) -> ModelResponse:
+        """The answer's content only (gpt-oss's `reasoning` next to it is never read)."""
+        return ModelResponse(
+            text=self._parse(response, _Completion).choices[0].message.content or ""
+        )
 
     def _body(self, messages: Sequence[ChatMessage]) -> dict[str, JsonValue]:
         body: dict[str, JsonValue] = {
@@ -210,7 +218,7 @@ class OpenAICompatibleChatModel:
         if status == HTTP_NOT_FOUND:
             return ModelNotFoundError(
                 f"Model {self._model} is not available at {self._base_url} ({detail}). Fix: set "
-                "INTAKE_LLM_MODEL to a model this endpoint serves."
+                f"{self._model_setting} to a model this endpoint serves."
             )
         if status >= HTTP_SERVER_ERROR:
             return ChatModelUnavailableError(

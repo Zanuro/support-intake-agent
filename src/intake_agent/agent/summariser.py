@@ -17,6 +17,8 @@ from intake_agent.llm import (
     ChatMessage,
     ChatModelError,
     ChatModelTimeoutError,
+    Fallback,
+    ModelResponse,
     Role,
     StructuredChatModel,
 )
@@ -60,6 +62,7 @@ class SummaryProblem(BaseModel):
 class SummaryOutcome(BaseModel):
     summary: Summary
     problem: SummaryProblem | None = None
+    fallback: Fallback | None = None  # a fallback model wrote the summary (TASK-022)
 
 
 class SummaryError(Exception):
@@ -116,28 +119,28 @@ class Summariser:
     async def summarise(self, record: ConversationRecord) -> SummaryOutcome:
         """The model's summary, or the fallback summary plus the problem. Never raises."""
         try:
-            summary = await self._from_model(record)
+            return await self._from_model(record)
         except SummaryError as exc:
             problem = SummaryProblem(kind=exc.kind, message=str(exc))
             return SummaryOutcome(summary=fallback_summary(record), problem=problem)
-        return SummaryOutcome(summary=summary)
 
-    async def _from_model(self, record: ConversationRecord) -> Summary:
+    async def _from_model(self, record: ConversationRecord) -> SummaryOutcome:
         if not any(turn.role is Speaker.CUSTOMER for turn in record.turns):
             raise EmptyTranscriptError("the customer said nothing; summary built from the record")
         conversation = render_conversation(record)
-        raw = await self._ask(conversation)
-        parsed = _parse(raw)
+        answer = await self._ask(conversation)
+        parsed = _parse(answer.text)
         _check_grounded(parsed, conversation)
-        return Summary(
+        summary = Summary(
             summary=_plain_words(parsed.summary),
             key_points=[_plain_words(point) for point in parsed.key_points],
             customer_goal=_plain_words(parsed.customer_goal),
             next_action=_plain_words(parsed.next_action),
             generated_by=SummarySource.LLM,
         )
+        return SummaryOutcome(summary=summary, fallback=answer.fallback)
 
-    async def _ask(self, conversation: str) -> str:
+    async def _ask(self, conversation: str) -> ModelResponse:
         """One schema-constrained model call within the summary timeout."""
         messages = [
             ChatMessage(role=Role.SYSTEM, content=SUMMARY_PROMPT),

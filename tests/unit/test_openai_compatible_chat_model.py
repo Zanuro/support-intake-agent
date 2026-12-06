@@ -344,7 +344,7 @@ async def test_structured_answer_is_constrained_to_the_json_schema_and_returned_
 
     raw = await stub.model(reasoning_effort="none").complete_json(SUMMARY_MESSAGES, SUMMARY_SCHEMA)
 
-    assert raw == '{"summary": "Tent pole snapped."}'  # parsed and validated by the caller
+    assert raw == ModelResponse(text='{"summary": "Tent pole snapped."}')  # the caller validates
     [sent] = stub.bodies()
     assert sent["response_format"] == {
         "type": "json_schema",
@@ -382,7 +382,7 @@ async def test_without_json_schema_support_the_schema_goes_into_the_prompt_in_js
     first = await model.complete_json(SUMMARY_MESSAGES, SUMMARY_SCHEMA)
     second = await model.complete_json(SUMMARY_MESSAGES, SUMMARY_SCHEMA)
 
-    assert (first, second) == ('{"summary": "first"}', '{"summary": "second"}')
+    assert (first.text, second.text) == ('{"summary": "first"}', '{"summary": "second"}')
     refused, fallback, remembered = stub.bodies()  # json_schema is not tried again
     assert refused["response_format"]["type"] == "json_schema"
     for sent in (fallback, remembered):
@@ -497,3 +497,38 @@ async def test_the_account_id_in_a_rate_limit_message_is_not_kept():
 
     assert "org_01fakefakefake" not in str(raised.value)
     assert "input tokens per minute (ITPM): Limit 7000" in str(raised.value)
+
+
+async def test_gpt_oss_reasoning_text_next_to_a_tool_call_is_never_part_of_the_reply():
+    """gpt-oss on Groq answers with a `reasoning` field (seen live, TASK-022); it is the model's
+    private thinking and must never reach the customer."""
+    reply = chat_reply(
+        tool_calls=[
+            {
+                "id": "fc_1",
+                "type": "function",
+                "function": {"name": "update_ticket", "arguments": '{"order_number":"NG-123456"}'},
+            }
+        ]
+    )
+    reply["choices"][0]["message"]["reasoning"] = "Need to call update_ticket with order_number."
+    stub = StubServer(reply)
+
+    response = await stub.model(reasoning_effort="low").complete(USER_HI, [TOOL])
+
+    assert response == ModelResponse(
+        tool_calls=[ToolCall(name="update_ticket", arguments={"order_number": "NG-123456"})]
+    )
+    assert stub.bodies()[0]["reasoning_effort"] == "low"
+
+
+async def test_gpt_oss_reasoning_text_is_not_part_of_the_summary_answer():
+    reply = chat_reply('{"summary": "Tent pole snapped."}')
+    reply["choices"][0]["message"]["reasoning"] = "We need to produce JSON with summary."
+    stub = StubServer(reply)
+
+    answer = await stub.model(reasoning_effort="low").complete_json(
+        SUMMARY_MESSAGES, SUMMARY_SCHEMA
+    )
+
+    assert answer == ModelResponse(text='{"summary": "Tent pole snapped."}')

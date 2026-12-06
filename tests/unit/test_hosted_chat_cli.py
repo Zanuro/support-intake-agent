@@ -140,7 +140,8 @@ def test_hosted_provider_holds_the_conversation_and_records_provider_and_model(t
     models = record["metadata"]["models"]
     assert models == {"chat": f"openai_compatible:{MODEL}", "summary": f"openai_compatible:{MODEL}"}
     paths = [p for p, _, _ in server.seen]
-    assert paths[:2] == ["/v1/models", "/v1/models"]  # chat and summary model checked at startup
+    # Checked once at startup: chat and summary are the same model (one adapter since TASK-022).
+    assert paths[:2] == ["/v1/models", "/v1/chat/completions"]
     assert all(auth == f"Bearer {KEY}" for _, auth, _ in server.seen)
     chat_bodies = [body for p, _, body in server.seen if p == "/v1/chat/completions"]
     assert all(body["reasoning_effort"] == "none" for body in chat_bodies)  # thinking off

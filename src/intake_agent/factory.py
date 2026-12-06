@@ -32,6 +32,7 @@ from intake_agent.llm import (
     FakeChatModel,
     StructuredChatModel,
 )
+from intake_agent.llm.fallback import DailyCaps, FallbackChatModel
 from intake_agent.llm.ollama_adapter import OllamaChatModel
 from intake_agent.llm.openai_compatible import OpenAICompatibleChatModel, provider_label
 from intake_agent.session import SessionRunner
@@ -63,15 +64,19 @@ async def open_models(
     *,
     check_ready: bool = True,
     transport: httpx.AsyncBaseTransport | None = None,
+    caps: DailyCaps | None = None,
 ) -> AsyncGenerator[Models]:
     """The configured models, checked to be ready unless `check_ready=False` (the web API checks
     once in /api/health, not on every turn); their HTTP client is closed on exit. `transport`
-    replaces the hosted endpoint's network (tests)."""
+    replaces the hosted endpoint's network (tests). `caps`: which hosted models are over their
+    daily quota, shared by the callers that pass the same one (the web demo: every request of a
+    process); a fresh one otherwise."""
     if settings.use_fakes:
         yield Models(chat=FakeChatModel(), summary=FakeChatModel())
         return
     if settings.llm_provider == "openai_compatible":
-        async with _open_hosted_models(settings, check_ready, transport) as models:
+        caps = caps if caps is not None else DailyCaps(SystemClock())
+        async with _open_hosted_models(settings, check_ready, transport, caps) as models:
             yield models
         return
     async with AsyncClient(host=settings.ollama_host, timeout=settings.llm_timeout_s) as client:
@@ -85,23 +90,65 @@ async def open_models(
 
 @asynccontextmanager
 async def _open_hosted_models(
-    settings: Settings, check_ready: bool, transport: httpx.AsyncBaseTransport | None
+    settings: Settings,
+    check_ready: bool,
+    transport: httpx.AsyncBaseTransport | None,
+    caps: DailyCaps,
 ) -> AsyncGenerator[Models]:
-    """Chat and summary through one OpenAI-compatible endpoint (PRD 002 ADR-H)."""
+    """Chat and summary through one OpenAI-compatible endpoint (PRD 002 ADR-H). With a fallback
+    model (TASK-022) each goes through a chain: its own model first, then the fallback; one
+    adapter per model, all on the same client and key."""
     async with httpx.AsyncClient(
         base_url=settings.llm_base_url, timeout=settings.llm_timeout_s, transport=transport
     ) as client:
-        hosted = partial(
-            OpenAICompatibleChatModel,
-            client,
-            api_key=settings.llm_api_key,
-            reasoning_effort=settings.llm_reasoning_effort,
-            provider=provider_label(settings.llm_base_url),
-        )
-        chat, summary = hosted(settings.llm_model), hosted(settings.summary_model)
+        adapters = {
+            model: _hosted_adapter(client, settings, model)
+            for model in (settings.llm_model, settings.summary_model, settings.llm_fallback_model)
+            if model is not None
+        }
         if check_ready:
-            await _check_ready(chat, summary)
+            await _check_ready(*adapters.values())
+        chat = _with_fallback(adapters[settings.llm_model], settings, adapters, caps)
+        summary = (
+            chat
+            if settings.summary_model == settings.llm_model
+            else _with_fallback(adapters[settings.summary_model], settings, adapters, caps)
+        )
         yield Models(chat=chat, summary=summary)
+
+
+def _hosted_adapter(
+    client: httpx.AsyncClient, settings: Settings, model: str
+) -> OpenAICompatibleChatModel:
+    """The adapter for one hosted model, with that model's reasoning effort (gpt-oss rejects the
+    primary's "none") and the setting that names it, for the startup message."""
+    if model == settings.llm_fallback_model:
+        effort, setting = settings.llm_fallback_reasoning_effort, "INTAKE_LLM_FALLBACK_MODEL"
+    elif model == settings.llm_model:
+        effort, setting = settings.llm_reasoning_effort, "INTAKE_LLM_MODEL"
+    else:
+        effort, setting = settings.llm_reasoning_effort, "INTAKE_SUMMARY_MODEL"
+    return OpenAICompatibleChatModel(
+        client,
+        model,
+        api_key=settings.llm_api_key,
+        reasoning_effort=effort,
+        provider=provider_label(settings.llm_base_url),
+        model_setting=setting,
+    )
+
+
+def _with_fallback(
+    model: OpenAICompatibleChatModel,
+    settings: Settings,
+    adapters: dict[str, OpenAICompatibleChatModel],
+    caps: DailyCaps,
+) -> OpenAICompatibleChatModel | FallbackChatModel:
+    """`model` alone when no (other) fallback model is set, else the chain model → fallback."""
+    backup = settings.llm_fallback_model
+    if backup is None or adapters[backup] is model:
+        return model
+    return FallbackChatModel([model, adapters[backup]], caps)
 
 
 async def _check_ready(*models: OllamaChatModel | OpenAICompatibleChatModel) -> None:

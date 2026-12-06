@@ -57,6 +57,8 @@ class Health(BaseModel):
     mode: str  # "hosted" (OpenAI-compatible endpoint) or "offline" (Fakes) or "local" (Ollama)
     chat_model: str
     stt_model: str
+    # The model that answers when the chat model is rate limited (TASK-022); null = none.
+    chat_fallback_model: str | None = None
     problems: list[str] = []  # what to fix, when not ok
 
 

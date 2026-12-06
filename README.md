@@ -114,6 +114,7 @@ Updated by every task (`.tasks/`, [PRD 001](.prds/001-intake-agent-foundation.md
 | 021 Busy answer to the read-back | When the customer answers the read-back (e.g. a correction) and the model is rate limited or down, they now get the "try again in a moment" / apology line instead of a repeat of the unchanged read-back (which looked like the correction was ignored). The read-back stays standing: resending the correction applies it, a plain yes confirms. Found while recording the web walkthrough when Groq's daily token cap hit | `uv run pytest tests/unit -k "read_back_standing or apology_not_another"` | done |
 | 019 Knowledge-base answers (RAG) | Mid-intake the customer can ask a general question ("how long do refunds take?"). The agent calls `search_knowledge_base`, which runs BM25 over the 15 provided articles in `knowledge_base/`, answers in one or two sentences only from the returned passages, names the article ("Our Refund policy article says…"), then asks for the next ticket detail. A search never changes the ticket, doesn't use up the asked field's attempts, and its answer is said before code's read-back. Every search is stored in the record as `kb_lookups[]` (turn, query, article ids, top score). A broken article or a missing folder stops startup with the file and the problem (exit 2). A failed search is a tool error with `errors[]` stage `knowledge`. The regression check found the extra tool shifted qwen3:8b on ordinary turns, and two fixes close README improvements 1 and 2: a description hint in the brief, and the tool nudge while confirming. **Measured on qwen3:8b (M3 Pro):** retrieval hit@1 21/22, hit@3 22/22, off-topic → nothing found 5/6. The knowledge conversations (N=3) completed 9/9, searched 9/9, cited the title 9/9 and invented no number 9/9. `kb_question_mid_intake` passed 3/3, and the six gate scenarios passed 18/18 (the commit before: 18/18). After rebasing onto TASK-015/018/020 the numbers are the same (gate 18/18, knowledge 9/9 on every rate, `kb_question_mid_intake` 3/3). On the web demo the knowledge base is indexed once per function instance, and the page shows "Sources: Refund policy" under the answer. A Spanish or Portuguese customer gets the answer in their language from the English articles | Offline (Fake model, real retrieval): `printf 'How long do refunds take?\nng 123456\nThe tent pole snapped\nbroken\nasap\nyes\n' \| make chat` gives 'From our "Refund policy" article: …' and then `complete`. Local model: `printf 'NG-604218\nBefore that, how long do refunds take?\nThe zipper of my sleeping bag broke on the first night, it is a damaged item\nmedium\nyes\n' \| INTAKE_USE_FAKES=false make chat` gives "Our Refund policy article says … 5 to 10 business days …", then `complete`, with `kb_lookups` in the JSON. Spanish: `printf 'Hola, mi pedido es NG-604218.\nAntes de seguir, ¿cuánto tarda un reembolso?\nEl cierre de mi saco de dormir se rompió la primera noche, es un artículo dañado.\nurgencia media\nsí, está bien\n' \| INTAKE_USE_FAKES=false make chat` gives a Spanish answer naming "Refund policy" (searched as "how long do refunds take"), then `complete`. Web: `make web`, ask "How long do refunds take?". `make eval SUITE=knowledge` ([report](docs/evals/2026-12-06-qwen3-8b-knowledge.md)) | done |
 | 016 Recorded demo | **<https://nimbus-intake-demo.vercel.app/demo/>**: a captioned ~4-minute video of three real voice conversations on the local stack (qwen3:8b via Ollama, faster-whisper small, Kokoro): happy path; a refused 5-digit order number then a correction after the read-back; a Spanish customer asking a knowledge-base question mid-intake. Each frame shows the speaker, the line (as Whisper heard it / as the agent said it) and the live ticket from `field_events`; the page has each transcript and the stored record (`public/demo/records/`, schema v1, re-checked by a unit test). `intake_agent.demo` holds the pure parts (pairing turns with clips / `reply-NNN.wav`, panel state, caption wrap, frame timing, page HTML) and records each conversation again until its record shows the intended outcome; `scripts/make_demo.py` (Pillow, uv inline metadata) draws frames and ffmpeg encodes. The optional fourth conversation (frustrated customer + prompt injection) was recorded fine but left out: it pushed the video to 5.4 min | `make demo` (macOS: `say`, ffmpeg, Ollama); `make demo ONLY=happy_path` | done |
+| 022 Model fallback on quota | When the hosted model is rate limited (HTTP 429), the call goes at once to a second open-weight model with its own Groq quota, `openai/gpt-oss-20b` (`INTAKE_LLM_FALLBACK_MODEL`, its own `INTAKE_LLM_FALLBACK_REASONING_EFFORT=low`: gpt-oss rejects `none`), for turns and the summary alike. A daily-cap 429 (tokens/requests per day, or a Retry-After over 60 s) is remembered per instance until its Retry-After (default 10 min), so later calls and requests skip that model instead of asking again; a per-minute 429 is not. Timeouts, outages, auth and bad answers are not failed over (the existing retry / apology handle them). Only when both models are rate limited does the customer get "Sorry, I'm getting a lot of requests right now, please try again in a moment." The record stays schema v1: `metadata.models.chat` names the primary, and each turn (and the summary) a fallback model answered gets an INFO `errors[]` entry `model_fallback`, e.g. "answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: daily cap)". `/api/health` has `chat_fallback_model` and the page says "Runs on the open-weight model qwen/qwen3.8-27b, falls back to openai/gpt-oss-20b". Set for the demo (production + preview), live after the next `make deploy`. gpt-oss-20b alone on Groq: 5/6 scenarios (N=1), see Evaluation results | `uv run pytest tests/unit -k "fallback or capped"`; `INTAKE_LLM_FALLBACK_MODEL=openai/gpt-oss-20b` with the Groq variables of row 013, then `make chat` | done |
 
 ## System architecture overview
 
@@ -164,6 +165,7 @@ browser (public/index.html + app.js)                 Vercel Python function api/
          └──────────────────────────────────────────           │
                                                               ▼
                                          Groq (OpenAI-compatible): qwen/qwen3.8-27b (chat + summary),
+                                         on a 429 → openai/gpt-oss-20b (own quota; TASK-022),
                                          whisper-large-v3-turbo (/audio/transcriptions)
 ```
 
@@ -186,6 +188,13 @@ browser (public/index.html + app.js)                 Vercel Python function api/
   says "Sorry, I'm getting a lot of requests right now…" (seen live on 2026-12-06 after a day of
   scenario runs: `tokens per day (TPD): Limit 200000, Used 199886`). Transcription has its own,
   separate quota and kept working.
+- **Fallback model (TASK-022):** each Groq model has its own quota, so a 429 on `qwen/qwen3.8-27b`
+  sends the call at once to `openai/gpt-oss-20b` (8 000 tokens/min, 200 000 tokens/day, 1 000
+  requests/day of its own). That is **about 2x the free tier's capacity**: ~20 conversations a day
+  and two at a time. A daily cap is remembered per function instance until its Retry-After, so a
+  capped model isn't asked again on every request. With both models capped the page still says
+  "Sorry, I'm getting a lot of requests right now, please try again in a moment." gpt-oss-20b is
+  the weaker interviewer (see Evaluation results), so it is the fallback, not the primary.
 - **Bundle:** `pyproject.toml` + `uv.lock` without the `local` extra (Vercel installs with uv);
   `.vercelignore` keeps tests, docs, evals and data out (the `knowledge_base/` articles go in, ~11 KB);
   the function is 8.5 MB.
@@ -201,6 +210,8 @@ make deploy        # deploys the committed HEAD from a git-free export → https
 curl -s https://nimbus-intake-demo.vercel.app/api/health                                  # {"ok":true,"mode":"hosted",...}
 # settings (once): INTAKE_USE_FAKES=false INTAKE_LLM_PROVIDER=openai_compatible
 #   INTAKE_LLM_MODEL=qwen/qwen3.8-27b INTAKE_SUMMARY_MODEL=qwen/qwen3.8-27b INTAKE_LLM_REASONING_EFFORT=none
+#   INTAKE_LLM_FALLBACK_MODEL=openai/gpt-oss-20b INTAKE_LLM_FALLBACK_REASONING_EFFORT=low   (TASK-022)
+#   plain values: printf 'openai/gpt-oss-20b' | vercel env add NAME production|preview --scope vlad-luzias-projects
 #   INTAKE_LLM_API_KEY / INTAKE_SESSION_SECRET via: <value> | vercel env add NAME production --sensitive
 ```
 
@@ -261,6 +272,11 @@ ADR-A…G).
 | **`metadata.models.chat` = `<provider>:<model>`** (`groq:qwen/qwen3.8-27b` for a groq.com base URL, else `openai_compatible:<model>`); Ollama stays the bare tag | A hosted model name alone doesn't say where it ran; Ollama records stay comparable with older ones |
 | **API key as `SecretStr`**, sent only in the Authorization header; every adapter error message is scrubbed of the key and of Groq's `org_…` account id; 401/403 messages never quote the server | Startup errors and `errors[]` are printed and stored, and PRD 002 publishes sample records |
 | **Startup check `GET /models`** for both chat and summary model: bad key / unknown model (with the served list) / unreachable / timeout → `Cannot start:` + the setting to fix, exit 2 | Same contract as Ollama's check: config problems never surface mid-conversation |
+| **Fall back to a second model only on a 429** (TASK-022, `FallbackChatModel` in `llm/`, built in `factory.py` only): the call moves to the next model at once, no waiting | A 429 is the one error another model fixes: each Groq model has its own quota. A timeout, 5xx, auth or bad answer would likely hit the fallback too (same endpoint, same key), and failing those over would hide outages from the existing retry / apology / `failed` close |
+| **A daily-cap 429 is remembered until its Retry-After** (TPD/RPD in the message or a Retry-After over 60 s; 10 min when none is given), in one `DailyCaps` per process (the web instance's requests share it); a per-minute 429 is not | Once the day's quota is gone every call to that model fails for minutes to hours; asking it first on every call adds a round trip and spends requests. A per-minute limit clears in seconds, so the primary should get the next call |
+| **The fallback is a second open-weight model, `openai/gpt-oss-20b`**, with its own reasoning effort (`low`: gpt-oss rejects `none`) | Owner decision (2026-12-06): the demo stays on open models and the free tier; Groq serves gpt-oss-20b with its own 200k tokens/day; it calls tools and accepts the strict `json_schema` summary (checked live). It is weaker than qwen3.8-27b in the intake (see Evaluation results), so it is only the fallback |
+| **Which model answered is in the record, schema v1 unchanged**: `ModelResponse.fallback` (additive, also returned by `complete_json` now) → an INFO `errors[]` entry `model_fallback` per turn and for the summary; `metadata.models.chat` names the primary | The least invasive honest record: no new record field, the entry says the model and why ("answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: daily cap)"); INFO because nothing failed for the customer |
+| **gpt-oss's `reasoning` text is never read** (the adapter takes `content` and `tool_calls` only) | Seen live next to tool calls and JSON answers: it is the model's private thinking, never a reply |
 
 ### Web demo on Vercel (PRD 002, TASK-015)
 
@@ -370,6 +386,10 @@ exception or reason code, and an `errors[]` entry when a conversation exists.
 | Hosted endpoint (`openai_compatible`) at startup: key rejected / model not served / unreachable / not answering | `Cannot start: …` naming `INTAKE_LLM_API_KEY` (key never shown), `INTAKE_LLM_MODEL` + the served models, `INTAKE_LLM_BASE_URL`, or `INTAKE_LLM_TIMEOUT_S` | nothing written, exit 2 |
 | Invalid setting | `Invalid configuration: INTAKE_<NAME>: …` | exit 2 |
 | Hosted model rate limit (HTTP 429) mid-turn | nothing if the retry after the server's Retry-After (≤ 10 s) works; otherwise "Sorry, I'm getting a lot of requests right now, please try again in a moment." | `errors[]` stage `llm`, kind `rate_limited` (`(not retried: the server asked to wait N s)` when over the bound); since 020 it does **not** count toward the 3-turns-down `model_failure` close or the re-ask cap (the 20-turn cap still applies) |
+| Hosted model rate limited, fallback model set (TASK-022) | nothing: the fallback model answers the turn (or writes the summary) | INFO `errors[]` stage `llm`, kind `model_fallback`, "answered by <fallback> (<primary> rate limited: per minute / daily cap)"; a daily cap also makes later calls skip the primary until its Retry-After ("<primary> skipped: daily cap until HH:MM:SS UTC") |
+| Both models rate limited / both over their daily cap | "Sorry, I'm getting a lot of requests right now, please try again in a moment." (unchanged final fallback; `model_busy`, not a model failure) | `rate_limited` with the last model's 429; when both are known capped no call is made: "every model is over its quota (…)" with the wait until the first cap ends |
+| Fallback model fails another way (timeout, 5xx, bad answer) after the primary's 429 | as any model failure: the one retry, then "Sorry, I had a technical problem…" | its own kind (`timeout`, `unavailable`, …); not failed over further |
+| Fallback model not served / not set right at startup | `Cannot start: Model … is not served by …. Fix: set INTAKE_LLM_FALLBACK_MODEL to one of: …`; web: `/api/health` 503 with the same problem | nothing written, exit 2 |
 | Hosted model rejects the key mid-conversation (401/403) | "Sorry, I had a technical problem…" | kind `auth_failed`, message names `INTAKE_LLM_API_KEY`, never the key |
 | Model call fails mid-turn | nothing if the one retry works; otherwise "Sorry, I had a technical problem…" | `errors[]` stage `llm`, kind `unavailable` / `timeout` / `model_not_found` / `bad_response` (retried call marked `(retried)`); hosted: 5xx → `unavailable`, 404 → `model_not_found`, non-JSON / no choices → `bad_response` |
 | Model down on 3 turns in a row | apology twice, then a goodbye line | `status: failed`, `close_reason: model_failure`, fallback summary |
@@ -453,6 +473,22 @@ correct." the hosted model often doesn't call `submit_ticket` (3/4 misses; see i
 Mean reply latency 16.4 s in the batch is the free tier's 7 000 input-tokens/min quota (91 429s,
 all retried); an unthrottled reply takes 0.3–0.5 s.
 
+**Fallback model (TASK-022).** `openai/gpt-oss-20b` as the only model (reasoning effort `low`),
+measured once and sparingly because its 200k tokens/day are the demo's only spare capacity today:
+the six scenarios, N=1, text: **5/6** (`correction_after_read_back` failed because the "Medium
+urgency." turn got a per-minute 429 past the retry, so the value to correct never landed: the
+quota, not the model). Cost: 40.9k tokens (39.2k prompt, 1.7k completion) over 26 answered calls,
+plus 20 per-minute 429s; two summaries fell back to the code-built one on a 429. One piped `make
+chat` conversation with a knowledge-base question (18.3k tokens) showed the differences: it searched
+the right article (`refund-policy`, score 8.7) but then re-sent the order number twice and hit the
+3-call cap, so the customer got "Sorry, I didn't quite get that" instead of the answer; it replaced
+a good description ("The tent pole snapped the first night.") with the next answer ("It arrived
+broken."), which the read-back shows; and it re-proposes fields that are already saved (harmless,
+validated again). It calls tools and returns strict `json_schema` summaries; its `reasoning` text
+is ignored. Good enough to keep the demo answering when qwen's quota is gone, not to replace it.
+Total spent on gpt-oss-20b in this task: ~64k tokens (measurement 59.2k, integration test and
+probes ~5k).
+
 **Multi-language (TASK-018).** Six es/pt scenarios (`evals/datasets/scenarios_multilingual.json`:
 happy path, every field at once, invalid → valid order number, correction after the read-back, no
 order number → incomplete) on local qwen3:8b, N=3, text: **16/18** (es 7/9, pt 9/9; mean reply 5.4–13.0 s with Ollama shared by
@@ -492,6 +528,11 @@ Found by the TASK-011 review walk and not fixed yet (its two blocking findings w
   for minutes at a time. For the web, not counting `rate_limited` toward that close (the customer can
   simply resend) would be kinder, and a separate key (or a paid tier) for the public demo would keep
   test runs from using up its day.
+- **The fallback model is a weaker interviewer** (TASK-022): on `openai/gpt-oss-20b` a
+  knowledge-base answer can be lost to the 3-call cap and a later answer can replace a good
+  description (the read-back shows it, so the customer can correct it). The daily-cap memory is per
+  function instance and starts empty after a cold start, so a new instance asks the capped primary
+  once (one extra 429 round trip) before it skips it.
 - **qwen3.8-27b on the confirmation step** (TASK-013): it often answers "yes" to the read-back
   without calling `submit_ticket`; code then reads back again (safe, but the customer has to say yes
   twice). See improvement 1.

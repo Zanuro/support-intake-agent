@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     # (gpt-oss models accept only low | medium | high).
     llm_reasoning_effort: str | None = "none"
     llm_model: str = "qwen3:8b"  # hosted: e.g. qwen/qwen3.8-27b
+    # openai_compatible only (TASK-022): a second model, with its own quota, that takes a call
+    # when the first is rate limited (e.g. openai/gpt-oss-20b); empty = no fallback. Its own
+    # reasoning effort: gpt-oss models reject "none".
+    llm_fallback_model: str | None = None
+    llm_fallback_reasoning_effort: str | None = "low"
     llm_timeout_s: float = Field(default=60.0, gt=0)  # per model request
     llm_retry_delay_s: float = Field(default=1.0, ge=0)  # pause before the one retry of a call
     # A rate-limited call (HTTP 429) is retried after the server's Retry-After only up to this.
@@ -89,7 +94,14 @@ class Settings(BaseSettings):
     # From this many unclear utterances in a row, the re-ask suggests typing instead.
     voice_misses_before_typing: int = Field(default=2, ge=1)
 
-    @field_validator("llm_reasoning_effort", "llm_api_key", "session_secret", mode="before")
+    @field_validator(
+        "llm_reasoning_effort",
+        "llm_fallback_model",
+        "llm_fallback_reasoning_effort",
+        "llm_api_key",
+        "session_secret",
+        mode="before",
+    )
     @classmethod
     def _empty_means_unset(cls, value: object) -> object:
         """`INTAKE_LLM_REASONING_EFFORT=` (empty) → None: the parameter is not sent at all."""

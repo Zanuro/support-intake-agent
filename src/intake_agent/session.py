@@ -385,6 +385,9 @@ class SessionRunner:
         except asyncio.CancelledError:
             outcome, interrupted = interrupted_summary(record), True
         record.summary = outcome.summary
+        if outcome.fallback is not None:  # not a failure: another model wrote it
+            note = f"summary {outcome.fallback.note}"
+            self._error(record, ErrorStage.LLM, ProblemKind.MODEL_FALLBACK, note, logging.INFO)
         if outcome.problem is not None:
             problem = outcome.problem
             record.summary_error = f"{problem.kind}: {problem.message}"

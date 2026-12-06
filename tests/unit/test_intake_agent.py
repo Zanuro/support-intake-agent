@@ -16,6 +16,7 @@ from intake_agent.llm import (
     ChatModelTimeoutError,
     ChatModelUnavailableError,
     FakeChatModel,
+    Fallback,
     ModelNotFoundError,
     ModelResponse,
     RateLimitedError,
@@ -715,3 +716,31 @@ async def test_an_imitated_read_back_in_portuguese_is_replaced_by_the_real_one_i
     outcome = await IntakeAgent(model).respond(said(draft, "tudo certo?"), language="pt")
 
     assert outcome.reply == read_back(draft, "pt")
+
+
+BACKUP_ANSWERED = Fallback(
+    model_id="groq:openai/gpt-oss-20b", reason="groq:qwen/qwen3.8-27b rate limited: daily cap"
+)
+
+
+async def test_an_answer_from_a_fallback_model_is_noted_once_per_turn():
+    """TASK-022: the record must say which model answered; a fallback answer is not a failure."""
+    model = FakeChatModel(
+        [
+            update_ticket(order_number="NG-123456").model_copy(
+                update={"fallback": BACKUP_ANSWERED}
+            ),
+            ModelResponse(text="Got it. What went wrong?", fallback=BACKUP_ANSWERED),
+        ]
+    )
+
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "NG-123456"))
+
+    assert outcome.reply == "Got it. What went wrong?"
+    assert not outcome.model_busy and not outcome.model_failed
+    assert [(p.kind, p.message) for p in outcome.problems] == [
+        (
+            "model_fallback",
+            "answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: daily cap)",
+        )
+    ]

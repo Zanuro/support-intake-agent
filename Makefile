@@ -15,8 +15,9 @@ voice: ## Push-to-talk voice conversation (real local models: Ollama, Whisper, K
 	INTAKE_USE_FAKES=false INTAKE_MEMORY=$(MEMORY) uv run python -m intake_agent --voice
 
 PORT ?= 8000
-web: ## Web demo on http://localhost:8000 (offline Fakes by default; hosted: see README Hosting)
-	uv run uvicorn --factory intake_agent.web.composition:local_app --port $(PORT) --reload --reload-dir src
+STARTS ?= 1000
+web: ## Web demo on http://localhost:8000 (offline Fakes by default; STARTS=1000 conversations/day; hosted: see README Hosting)
+	INTAKE_WEB_STARTS_PER_DAY=$(STARTS) uv run uvicorn --factory intake_agent.web.composition:local_app --port $(PORT) --reload --reload-dir src
 
 deploy: ## Deploy the committed HEAD to Vercel production (git-free export; see README Hosting)
 	./scripts/deploy.sh

@@ -285,7 +285,11 @@ class SessionRunner:
             level = logging.WARNING if failure else logging.INFO
             self._error(record, ErrorStage.LLM, problem.kind, problem.message, level)
         call_cap_hit = any(p.kind is ProblemKind.LLM_CALL_CAP_EXCEEDED for p in outcome.problems)
-        state = outcome.state.end_turn(call_cap_hit=call_cap_hit, model_failed=outcome.model_failed)
+        state = outcome.state.end_turn(
+            call_cap_hit=call_cap_hit,
+            model_failed=outcome.model_failed,
+            model_busy=outcome.model_busy,
+        )
         if state.closed:
             return await self._close(channel, record, state, reply_to=customer_turn)
         reply = outcome.reply

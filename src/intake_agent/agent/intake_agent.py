@@ -49,6 +49,7 @@ class TurnOutcome(BaseModel):
     field_results: list[FieldResult]
     problems: list[TurnProblem] = []
     model_failed: bool = False  # the model could not be reached, even after the retry
+    model_busy: bool = False  # a hosted model refused on its quota (rate limited), not an outage
 
     @property
     def draft(self) -> TicketDraft:
@@ -155,6 +156,7 @@ class _Turn:
         self.nudged = False
         self.answer_before_nudge = ""
         self.model_failed = False
+        self.model_busy = False
 
     def should_nudge(self, response: ModelResponse, calls_left: int) -> bool:
         """A first prose-only answer while required fields are missing may be a skipped call."""
@@ -228,11 +230,12 @@ class _Turn:
 
     def gave_up_on_model(self, error: ChatModelError) -> TurnOutcome:
         """Values accepted earlier this turn stay; with nothing processed, ask to repeat."""
-        self.model_failed = True
+        limited = isinstance(error, RateLimitedError)
+        self.model_busy = limited
+        self.model_failed = not limited
         if self.field_results:
             return self.fallback(error.kind, str(error))
         self.problem(error.kind, str(error))
-        limited = isinstance(error, RateLimitedError)
         return self.outcome(RATE_LIMITED_REPLY if limited else MODEL_FAILED_REPLY)
 
     def fallback(self, kind: ProblemKind | ChatModelErrorKind, message: str) -> TurnOutcome:
@@ -246,6 +249,7 @@ class _Turn:
             field_results=self.field_results,
             problems=self.problems,
             model_failed=self.model_failed,
+            model_busy=self.model_busy,
         )
 
 

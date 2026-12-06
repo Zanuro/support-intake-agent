@@ -324,6 +324,19 @@ async def test_rate_limited_turn_is_recorded_and_the_customer_is_asked_to_try_ag
     assert stored.status == "complete"
 
 
+async def test_rate_limited_turns_in_a_row_do_not_close_the_conversation_failed():
+    repository = InMemoryConversationRepository()
+    limited = RateLimitedError("Rate limit reached (TPM)", retry_after_s=None)
+    model = FakeChatModel([limited] * 8)  # four turns: each call and its one retry are refused
+    channel = ScriptedChannel([*["NG-123456"] * 5, *REST_OF_TICKET])
+
+    record = await make_runner(model, repository).run(channel)
+
+    stored = repository.get(record.conversation_id)
+    assert (stored.status, stored.close_reason) == ("complete", "confirmed")
+    assert [e.kind for e in stored.errors] == ["rate_limited"] * 8
+
+
 FULL_CALL = update_ticket(
     order_number="ng 123456",
     description="the tent pole snapped on first use",

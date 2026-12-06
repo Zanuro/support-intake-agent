@@ -361,6 +361,12 @@ def normalise_contact_email(raw: str) -> str:
     return email
 
 
+def emails_in(text: str) -> set[str]:
+    """Whole typed email addresses in a message, lowercased. Spoken ones are left to the model:
+    "reach me at ana dot silva at example dot com" can't be split reliably by code."""
+    return {m.group() for m in _EMAIL.finditer(text.lower())}
+
+
 EMAIL_NOT_HEARD = "I didn't hear that email address from you. What email can we reach you at?"
 
 

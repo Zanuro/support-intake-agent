@@ -8,6 +8,7 @@ from intake_agent.domain.utterances import (
     is_plain_yes,
     same_issue_answer,
     stated_category,
+    stated_email,
     stated_urgency,
     stated_values,
 )
@@ -245,3 +246,41 @@ def test_every_explicitly_stated_value_is_collected_by_field():
 
     assert stated_values(said) == {"category": "wrong_item", "urgency": "high"}
     assert stated_values("yes, that's right") == {}
+
+
+# --- An email given in the same message (TASK-031: "yes, and my email is …") ---------------
+
+
+@pytest.mark.parametrize(
+    ("said", "email"),
+    [
+        ("Yes, and my email is dana@example.com", "dana@example.com"),
+        (
+            "yes. You can reach me at Dana.Whitfield@Example.com, thanks",
+            "dana.whitfield@example.com",
+        ),
+        ("sí, y mi correo es ana.silva@example.com", "ana.silva@example.com"),
+    ],
+)
+def test_an_email_in_the_message_is_read(said, email):
+    assert stated_email(said) == email
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "yes, that's right",
+        "use a@example.com or b@example.com",  # two addresses: left to the model
+        "is it dana@example.com?",  # a question
+        "my email is dana at example",  # not a whole address
+        "reach me at ana dot silva at example dot com",  # spoken: left to the model
+    ],
+)
+def test_anything_else_gives_no_email(said):
+    assert stated_email(said) is None
+
+
+def test_a_stated_email_is_one_of_the_stated_values():
+    assert stated_values("Yes, and my email is dana@example.com") == {
+        "contact_email": "dana@example.com"
+    }

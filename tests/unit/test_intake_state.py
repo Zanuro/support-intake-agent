@@ -430,3 +430,67 @@ def test_a_turn_the_model_could_not_answer_keeps_the_read_back_standing(outage):
 
     assert not state.needs_read_back
     assert state.begin_turn("Yes, correct.").confirmed_by_reply
+
+
+# --- A longer clear yes at the read-back (TASK-031) ---------------------------------------
+
+LONG_YES = "Yes, that's all correct, thank you so much for the help"
+
+
+def answered_with(said, **values):
+    """The read-back answered with `said`; the model's turn proposed `values`."""
+    state = read_back_state().begin_turn(said)
+    if values:
+        state, _ = state.update(propose(**values))
+    return state
+
+
+def test_a_long_clear_yes_the_model_left_unsubmitted_is_confirmed_by_code():
+    state = answered_with(LONG_YES)
+
+    assert not state.confirmed_by_reply  # too long for code to submit before the model
+    assert state.confirmed_by_yes
+    assert state.submit().close_reason is CloseReason.CONFIRMED
+
+
+def test_a_yes_that_adds_only_an_optional_value_needs_no_new_read_back():
+    state = answered_with("Yes, and my email is dana@example.com", contact_email="dana@example.com")
+
+    assert state.changed_since_read_back == ["contact_email"]
+    assert state.confirmed_by_yes
+    closed = state.submit()
+    assert closed.close_reason is CloseReason.CONFIRMED
+    assert closed.draft.contact_email == "dana@example.com"
+
+
+def test_a_yes_that_changes_a_required_field_still_needs_a_fresh_read_back():
+    state = answered_with("Yes, and the urgency is medium", urgency="medium")
+
+    assert state.changed_since_read_back == ["urgency"]
+    assert not state.confirmed_by_yes
+    assert state.needs_read_back
+    with pytest.raises(SubmitRefusedError) as refused:
+        state.submit()
+    assert refused.value.reason_code is Refusal.CHANGED_SINCE_READ_BACK
+
+
+def test_a_yes_with_a_refused_value_is_not_confirmed():
+    state = answered_with("Yes, and my email is dana at example", contact_email="dana at example")
+
+    assert not state.confirmed_by_yes
+
+
+@pytest.mark.parametrize("said", ["Yes but the urgency is high", "hmm, not sure", "what next?"])
+def test_an_answer_with_doubt_is_never_confirmed_by_code(said):
+    assert not answered_with(said).confirmed_by_yes
+
+
+def test_a_yes_that_does_not_answer_a_read_back_is_never_confirmed_by_code():
+    stale = read_back_state().begin_turn("what happens next?").end_turn(call_cap_hit=False)
+    assert not stale.begin_turn(LONG_YES).confirmed_by_yes
+
+
+def test_a_short_yes_that_names_a_value_goes_to_the_model_first():
+    # "Yes, the urgency is high" is 5 words: code alone would submit the old urgency.
+    assert not read_back_state().begin_turn("Yes, the urgency is high").confirmed_by_reply
+    assert not read_back_state().begin_turn("yes, dana@example.com").confirmed_by_reply

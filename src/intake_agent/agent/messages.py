@@ -33,6 +33,8 @@ class Line(StrEnum):
     READ_BACK_EMAIL = "read_back_email"
     CONFIRM_QUESTION = "confirm_question"
     CLOSING_CONFIRMED = "closing_confirmed"
+    CLOSING_ADDED_EMAIL = "closing_added_email"  # TASK-031: added with the yes, no read-back
+    CLOSING_ADDED_NAME = "closing_added_name"
     MODEL_FAILURE_GOODBYE = "model_failure_goodbye"
     STOP_REASK_CAP = "stop_reask_cap"
     STOP_TURN_CAP = "stop_turn_cap"
@@ -106,6 +108,16 @@ CATALOG: Mapping[Line, Mapping[Language, str]] = {
         "{spelled}. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
         PT: "Obrigado, seu ticket foi enviado. O número do seu ticket é {ticket_id}, ou seja, "
         "{spelled}. Nossa equipe de suporte vai entrar em contato. Tchau!",
+    },
+    Line.CLOSING_ADDED_EMAIL: {
+        EN: "We'll reach you at {email}.",
+        ES: "Le escribiremos a {email}.",
+        PT: "Falaremos com você pelo e-mail {email}.",
+    },
+    Line.CLOSING_ADDED_NAME: {
+        EN: "I've put the ticket under the name {name}.",
+        ES: "He puesto el ticket a nombre de {name}.",
+        PT: "Coloquei o ticket no nome de {name}.",
     },
     Line.MODEL_FAILURE_GOODBYE: {
         EN: "I'm sorry, I'm having technical problems and can't continue right now, so I'll stop "

@@ -10,6 +10,7 @@ from intake_agent.domain.fields import (
     ARTICLES,
     FieldName,
     category_mentions,
+    emails_in,
     phrase_key,
 )
 
@@ -178,10 +179,20 @@ def stated_category(utterance: str) -> str | None:
     return categories.pop() if len(categories) == 1 else None
 
 
+def stated_email(utterance: str) -> str | None:
+    """'Yes, and my email is dana@example.com' → 'dana@example.com'; None for a question, or not
+    exactly one whole typed address (TASK-031)."""
+    if "?" in utterance:
+        return None
+    found = emails_in(utterance)
+    return found.pop() if len(found) == 1 else None
+
+
 # Values a customer can state explicitly enough for code to save them when the model doesn't.
 _STATED_READERS: tuple[tuple[FieldName, Callable[[str], str | None]], ...] = (
     (FieldName.CATEGORY, stated_category),
     (FieldName.URGENCY, stated_urgency),
+    (FieldName.CONTACT_EMAIL, stated_email),
 )
 
 

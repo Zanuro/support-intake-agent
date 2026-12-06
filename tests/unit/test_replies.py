@@ -207,3 +207,31 @@ def test_single_word_enum_values_copied_into_a_spanish_reply_are_translated_too(
         "cuenta, otro tipo de problema. ¿Urgencia urgencia alta?"
     )
     assert humanise("billing, account, other", "en") == "billing, account, other"
+
+
+# --- Optional values added with the yes are confirmed in the closing line (TASK-031) -------
+
+
+def test_the_closing_line_confirms_an_email_added_with_the_yes():
+    added = {FieldName.CONTACT_EMAIL: "dana@example.com"}
+    text = closing_line(CloseReason.CONFIRMED, missing=[], ticket_id="TKT-7K4Q2M", added=added)
+
+    assert text.startswith("We'll reach you at dana@example.com.")
+    assert "TKT-7K4Q2M" in text
+
+
+def test_the_closing_line_confirms_a_name_added_with_the_yes():
+    added = {FieldName.CUSTOMER_NAME: "Dana Whitfield"}
+    text = closing_line(CloseReason.CONFIRMED, missing=[], ticket_id="TKT-7K4Q2M", added=added)
+
+    assert "Dana Whitfield" in text.split("Thank you")[0]
+
+
+@pytest.mark.parametrize(("language", "word"), [("es", "escribiremos"), ("pt", "Falaremos")])
+def test_the_added_email_is_confirmed_in_the_conversation_language(language, word):
+    added = {FieldName.CONTACT_EMAIL: "dana@example.com"}
+    text = closing_line(
+        CloseReason.CONFIRMED, missing=[], ticket_id="TKT-7K4Q2M", language=language, added=added
+    )
+
+    assert word in text and "dana@example.com" in text

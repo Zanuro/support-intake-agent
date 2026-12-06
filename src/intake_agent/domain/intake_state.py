@@ -8,9 +8,9 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
-from intake_agent.domain.fields import FieldName
+from intake_agent.domain.fields import SPECS_BY_NAME, FieldName
 from intake_agent.domain.ticket import FieldResult, ProposedValues, TicketDraft, apply, missing
-from intake_agent.domain.utterances import is_clear_yes, is_plain_yes
+from intake_agent.domain.utterances import is_clear_yes, is_plain_yes, stated_values
 
 
 class Phase(StrEnum):
@@ -154,13 +154,45 @@ class IntakeState(BaseModel):
     @property
     def confirmed_by_reply(self) -> bool:
         """This turn is a plain yes to a read-back of the current ticket: code submits it without
-        asking the model (which sometimes forgets `submit_ticket` on a bare "yes")."""
+        asking the model (which sometimes forgets `submit_ticket` on a bare "yes"). A short yes
+        that names a value ("yes, the urgency is high") goes to the model first (TASK-031)."""
         return (
             self.phase is Phase.CONFIRMING
             and self.answers_read_back
             and self.read_back == self.draft
             and is_plain_yes(self.utterance)
+            and not stated_values(self.utterance)
         )
+
+    @property
+    def changed_since_read_back(self) -> list[FieldName]:
+        """Fields whose value differs from the read-back being answered (none before one)."""
+        if self.read_back is None:
+            return []
+        return [
+            name
+            for name in FieldName
+            if getattr(self.read_back, name.value) != getattr(self.draft, name.value)
+        ]
+
+    @property
+    def confirmed_by_yes(self) -> bool:
+        """This turn's clear yes, of any length, answers a read-back that still stands for every
+        required field: code submits it when the model's turn didn't (TASK-031; the hosted model
+        often answers a longer yes in prose). Optional values added in the same message ("yes,
+        and my email is …") are confirmed with it; a changed required field, or a refused value,
+        needs a fresh read-back."""
+        return (
+            self.phase is Phase.CONFIRMING
+            and self.answers_read_back
+            and self.read_back is not None
+            and not self._required_changed
+            and is_clear_yes(self.utterance)
+        )
+
+    @property
+    def _required_changed(self) -> bool:
+        return any(SPECS_BY_NAME[name].required for name in self.changed_since_read_back)
 
     def read_back_given(self) -> "IntakeState":
         """The customer was just read this draft; a later clear yes confirms exactly it."""
@@ -200,7 +232,9 @@ class IntakeState(BaseModel):
         return state, results
 
     def submit(self) -> "IntakeState":
-        """Close `complete`; refused unless every required field is valid and confirmed."""
+        """Close `complete`; refused unless every required field is valid and confirmed: read back
+        unchanged (optional values may be added in the confirming message) and answered with a
+        clear yes."""
         self._require_open()
         if self.missing:
             raise SubmitRefusedError(
@@ -212,7 +246,7 @@ class IntakeState(BaseModel):
                 Refusal.NOT_READ_BACK,
                 "the ticket has not been read back to the customer yet",
             )
-        if self.read_back != self.draft:
+        if self._required_changed:  # an optional value added with the yes needs no read-back
             raise SubmitRefusedError(
                 Refusal.CHANGED_SINCE_READ_BACK,
                 "the ticket changed after the read-back: read it back again first",

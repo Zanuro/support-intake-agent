@@ -305,6 +305,10 @@ class SessionRunner:
         state = outcome.state
         if confirming and not (outcome.model_busy or outcome.model_failed):
             state = self._stated_correction(record, state, text, turn=customer_turn.index)
+            # A clear yes the model's turn left unsubmitted (TASK-031): a question it answered
+            # from the knowledge base is said first, and the ticket read back again.
+            if not state.closed and state.confirmed_by_yes and not outcome.lookups:
+                state = state.submit()
         state = state.end_turn(
             call_cap_hit=call_cap_hit,
             model_failed=outcome.model_failed,
@@ -458,11 +462,15 @@ class SessionRunner:
         _sync(record, state)
         if state.close_reason is None:
             raise ValueError("only a closed intake state can be closed")
+        added = {
+            name: str(getattr(state.draft, name.value)) for name in state.changed_since_read_back
+        }
         line = closing_line(
             state.close_reason,
             missing=state.missing,
             ticket_id=record.ticket.ticket_id if record.ticket else None,
             language=record.language,
+            added=added if state.close_reason is CloseReason.CONFIRMED else None,
         )
         await self._agent_says(channel, record, line, reply_to=reply_to)
         return state

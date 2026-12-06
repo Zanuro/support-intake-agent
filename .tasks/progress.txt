@@ -540,3 +540,7 @@
   - Page: "Sources: <title>" from `SessionView.sources` (`kb_lookups[].titles`).
   - es/pt brief tells the model to search in English (a Spanish query matched nothing).
   - After the rebase, qwen3:8b: gate 18/18, kb scenario 3/3, knowledge 9/9 ×4, es/pt 14/18, integration 7/8 (voice correction: inferred urgency + a prose-only correction).
+
+## 2026-12-06 — TASK-021 Busy answer to the read-back (done)
+- end_turn keeps awaiting_confirmation when the turn answering the read-back was busy/failed, so
+  the apology is shown (not a repeated read-back). Found live: Groq TPD cap hit on a correction.

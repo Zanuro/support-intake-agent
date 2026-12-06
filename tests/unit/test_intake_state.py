@@ -405,3 +405,14 @@ def test_a_question_turn_that_also_had_a_value_refused_still_counts_as_a_re_ask(
     state = state.end_turn(call_cap_hit=False, answered_question=True)
 
     assert state.attempts_left(FieldName.ORDER_NUMBER) == 2
+
+
+@pytest.mark.parametrize("outage", [{"model_busy": True}, {"model_failed": True}])
+def test_a_turn_the_model_could_not_answer_keeps_the_read_back_standing(outage):
+    # The customer answered the read-back, but the model was rate limited / down: they get the
+    # apology (not a repeat of the read-back) and may resend the correction or confirm.
+    answered = read_back_state().begin_turn("No, the urgency should be medium.")
+    state = answered.end_turn(call_cap_hit=False, **outage)
+
+    assert not state.needs_read_back
+    assert state.begin_turn("Yes, correct.").confirmed_by_reply

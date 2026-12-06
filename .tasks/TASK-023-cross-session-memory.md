@@ -1,0 +1,41 @@
+# Memory across sessions (returning customers, bonus B4)
+
+## Parent PRD
+../.prds/005-cross-session-memory.md
+
+## Status
+- [x] Todo
+- [ ] In Progress
+- [ ] Done
+
+## What to build
+When a conversation closes, code remembers a small `MemoryEntry` (ticket id, date, status, category, urgency, a scrubbed one-line issue, language, missing fields) under HMAC-hashed keys for the accepted order number and contact email. When a later conversation accepts the same order number or email, code recalls it (no model call, no new tool), says a catalog line in the conversation language ("I see you contacted us on 5 December about a damaged item: ticket TKT-2H5MV2 … Is this about the same issue, or something new?"), tells the model in the state brief, and links the new record to the old ticket when the customer says it is the same issue. `MemoryStore` port with an in-memory Fake, JSON files (`data/memory/`, terminal) and Upstash Redis REST (web, off until the owner enables it). Memory failures never break a conversation.
+
+## Acceptance criteria
+- [ ] Entry: built from a closed record only when an order number or email was accepted; issue line from the description (else the summary's first sentence), with order numbers, emails and the customer's name scrubbed, ≤ 80 chars; no name / email / order number anywhere in the entry
+- [ ] Keys: `field:normalised value` → HMAC-SHA256 hex with the memory secret; the same value always gives the same key, another secret another key
+- [ ] `CustomerMemory`: recall dedupes across keys, newest first, drops entries older than 30 days (injected clock) and this conversation's own; remember keeps at most 5 per key; store failures come back as problems, never raised
+- [ ] Adapters (each failing-first): `InMemoryMemoryStore` (Fake, `fail_with`), `JsonFileMemoryStore` (atomic write, unreadable file → bad data, OS error → unavailable), `UpstashMemoryStore` (httpx `MockTransport`: MGET / SET EX, bearer token, timeout / 5xx / 401 / error body → unavailable, bad JSON / shape → bad data, token never in a message)
+- [ ] Session: recall on the turn an order number / email is first accepted; on a hit the reply is the recall line + same-issue question (read-back turn: recall line before the read-back); no hit → reply unchanged; recall only with values the customer gave in this conversation
+- [ ] Session: the customer's answer is read by code (en / es / pt words) → same issue links `related_ticket_ids` + `previous_conversation_ids`; new / unclear → not linked; the answer turn isn't a re-ask
+- [ ] Session: remember at close (after the summary, before the final save); the second conversation recalls the first (step-wise path too)
+- [ ] Brief: a "Previous contact" line only when something was recalled (English brief otherwise byte-identical)
+- [ ] Catalog: recall lines, question and date words in en / es / pt
+- [ ] Record: additive `recall`, `related_ticket_ids`, `previous_conversation_ids` (schema v1)
+- [ ] Settings / factory: `INTAKE_MEMORY=off|files|upstash` (default off), `make chat` / `make voice` use files; upstash URL/token from `UPSTASH_REDIS_REST_*` or `KV_REST_API_*`; missing URL / token / secret → labelled startup error (terminal) / health problem (web); `/api/health` shows `memory`
+- [ ] Web page: when memory is on, the header says a short ticket note (not the conversation) is kept for 30 days to recognise returning customers
+- [ ] Scenarios: `earlier` conversations sharing one memory store per run; `recalled` / `linked` expectations; `returning_customer_same_order`, `returning_customer_new_issue`, `unknown_order_no_recall`; measured on the local model only (qwen3:8b, N=3, text)
+- [ ] Hosted provisioning checked for the personal Vercel scope only (free plan, no browser consent worked around); README → Hosting has the owner's enable steps
+- [ ] Error handling for this slice is complete: every failure path it introduces (bad input, vendor/runtime error, I/O error, malformed data) is caught with a specific exception type, turned into a sensible customer-facing line or a labelled startup message, recorded in `errors[]` where a conversation exists, and covered by a failing-first test — no bare `except`, no swallowed errors, no stack traces shown to the customer
+- [ ] README updated: the task's row in **Progress** is filled (what now works + how to try it), and any decision made or refined in this task is added to **Key design decisions** with a one-line rationale; Error handling rows, Hosting, Requirements coverage, `docs/SCOPE.md` B4, `docs/architecture.md` component diagram + record fields
+- [ ] Touched files pass the conformance checklist (`.agents/skills/python-design-patterns/SKILL.md` § Conformance checklist), or deferrals are logged to `.agents/refactor-backlog.md`
+- [ ] `make check && make test` green locally **and** `make docker-test` green
+- [ ] Diff conforms to `.agents/docs/review.md`
+
+## Testing approach
+- Write tests before implementation (red-green-refactor), one acceptance criterion at a time.
+- Unit lane stays hermetic: session tests use `InMemoryMemoryStore` + `FakeClock`; the Upstash adapter is tested with `httpx.MockTransport`; files in `tmp_path`.
+- Follow the `tdd` skill (`.agents/skills/tdd/SKILL.md`).
+
+## Blocked by
+- [x] TASK-019

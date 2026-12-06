@@ -317,3 +317,15 @@ def test_fallback_for_a_customer_who_left_before_confirming_asks_to_confirm_the_
     assert "not submitted" in summary.summary and "said goodbye" in summary.summary
     assert not any(point.startswith("Still missing") for point in summary.key_points)
     assert "confirm" in summary.next_action and "needed: )" not in summary.next_action
+
+
+async def test_summary_model_is_told_the_customer_language_and_writes_in_english():
+    model = FakeChatModel(summaries=[json.dumps(MODEL_SUMMARY)])
+    record = closed_record()
+    record.language = "es"
+
+    await Summariser(model, timeout_s=5).summarise(record)
+
+    [(messages, _)] = model.json_requests
+    assert "Customer language: Spanish" in messages[-1].content
+    assert "Write in English" in messages[0].content

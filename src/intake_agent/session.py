@@ -15,7 +15,7 @@ from typing import Protocol
 from pydantic import BaseModel
 
 from intake_agent import __version__
-from intake_agent.agent import PROMPT_VERSION, IntakeAgent, Summariser, TurnOutcome
+from intake_agent.agent import PROMPT_VERSION, IntakeAgent, Line, Summariser, TurnOutcome, line
 from intake_agent.agent.problems import ProblemKind
 from intake_agent.agent.replies import closing_line, read_back
 from intake_agent.agent.summariser import interrupted_summary
@@ -28,6 +28,7 @@ from intake_agent.channels import (
 )
 from intake_agent.clock import Clock, IdGenerator
 from intake_agent.domain.intake_state import Caps, CloseReason, EndReason, IntakeState
+from intake_agent.domain.language import DEFAULT_LANGUAGE, turn_language
 from intake_agent.domain.record import (
     ChannelKind,
     ConversationRecord,
@@ -44,19 +45,11 @@ from intake_agent.error_log import record_error
 from intake_agent.llm import ChatModelErrorKind
 from intake_agent.storage import ConversationRepository, RecordKeeper, SavingState
 
-GREETING = (
-    "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how "
-    "urgent it is. Let's start with your order number: it looks like NG-123456."
-)
-SAVE_FAILED = (
-    "Sorry, I couldn't save our conversation because of a technical problem. "
-    "Please contact Nimbus Gear support directly so nothing gets lost."
-)
+# English first: the conversation switches once the customer clearly writes another language.
+GREETING = line(Line.GREETING, DEFAULT_LANGUAGE)
+SAVE_FAILED = line(Line.SAVE_FAILED, DEFAULT_LANGUAGE)
 OUTPUT_CLOSED = "output_closed"
-SAVED_TO_FALLBACK = (
-    "Note: I couldn't save our conversation in the usual place, so it is saved here instead: "
-    "{location}"
-)
+SAVED_TO_FALLBACK = line(Line.SAVED_TO_FALLBACK, DEFAULT_LANGUAGE)
 
 
 class SessionClosedError(Exception):
@@ -82,7 +75,7 @@ class SessionStep(BaseModel):
 class _ReplySink(Protocol):
     """Where replies go: a live channel (`run`) or a list returned to the caller (steps)."""
 
-    async def send(self, text: str) -> None: ...
+    async def send(self, text: str, language: str | None = None) -> None: ...
 
     def take_problems(self) -> list[ChannelProblem]: ...
 
@@ -93,7 +86,7 @@ class _CollectedReplies:
     def __init__(self) -> None:
         self.sent: list[str] = []
 
-    async def send(self, text: str) -> None:
+    async def send(self, text: str, language: str | None = None) -> None:
         self.sent.append(text)
 
     def take_problems(self) -> list[ChannelProblem]:
@@ -238,10 +231,14 @@ class SessionRunner:
         saved_to = self._keeper.saved_to
         if saved_to is not None and not self._keeper.on_fallback:
             return
-        note = SAVE_FAILED if saved_to is None else SAVED_TO_FALLBACK.format(location=saved_to)
+        language = record.language
+        if saved_to is None:
+            note = line(Line.SAVE_FAILED, language)
+        else:
+            note = line(Line.SAVED_TO_FALLBACK, language, location=saved_to)
         errors_before = len(record.errors)
         try:
-            await channel.send(note)
+            await channel.send(note, language)
             self._channel_problems(channel, record)
         except ChannelClosedError as exc:
             self._error(record, ErrorStage.CHANNEL, OUTPUT_CLOSED, str(exc))
@@ -268,16 +265,22 @@ class SessionRunner:
         self, channel: _ReplySink, record: ConversationRecord, state: IntakeState, said: Utterance
     ) -> IntakeState:
         text = said.text
-        customer_turn = await self._append(record, Speaker.CUSTOMER, text, stt=said.stt)
-        if said.stt is not None and said.stt.language:  # voice: the language it was heard in
-            record.language = said.stt.language
+        heard_as = said.stt.language if said.stt is not None else None
+        shown = turn_language(text, heard_as=heard_as)  # None when the turn isn't clear
+        record.language = shown or record.language  # sticky: an unclear turn keeps it
+        customer_turn = await self._append(
+            record, Speaker.CUSTOMER, text, stt=said.stt, language=shown
+        )
         state = state.begin_turn(text)
         if is_farewell(text):  # no model call needed to hear a plain goodbye
             return await self._close(channel, record, state.end(EndReason.CUSTOMER_LEFT))
         if state.confirmed_by_reply:  # a plain yes to the read-back: no model call needed
             return await self._close(channel, record, state.submit(), reply_to=customer_turn)
         outcome = await self._agent.respond(
-            state, history=record.turns[:-1], field_events=record.field_events
+            state,
+            history=record.turns[:-1],
+            field_events=record.field_events,
+            language=record.language,
         )
         _apply_outcome(record, outcome, turn_index=customer_turn.index)
         for problem in outcome.problems:
@@ -294,7 +297,7 @@ class SessionRunner:
             return await self._close(channel, record, state, reply_to=customer_turn)
         reply = outcome.reply
         if state.needs_read_back:  # code reads the ticket back: the confirmation applies to it
-            reply, state = read_back(state.draft), state.read_back_given()
+            reply, state = read_back(state.draft, record.language), state.read_back_given()
         _sync(record, state)
         await self._agent_says(channel, record, reply, reply_to=customer_turn)
         return state
@@ -316,6 +319,7 @@ class SessionRunner:
             state.close_reason,
             missing=state.missing,
             ticket_id=record.ticket.ticket_id if record.ticket else None,
+            language=record.language,
         )
         await self._agent_says(channel, record, line, reply_to=reply_to)
         return state
@@ -328,9 +332,10 @@ class SessionRunner:
         reply_to: Turn | None = None,
     ) -> None:
         at = self._clock.now()  # reply ready: speaking it (voice playback) is not latency
-        await channel.send(text)  # first: a reply that never reached the customer isn't stored
-        self._channel_problems(channel, record)
-        await self._append(record, Speaker.AGENT, text, reply_to, at=at)
+        language = record.language  # the voice speaks it with this language's voice
+        await channel.send(text, language)  # first: a reply that never reached the customer
+        self._channel_problems(channel, record)  # isn't stored
+        await self._append(record, Speaker.AGENT, text, reply_to, at=at, language=language)
 
     async def _append(
         self,
@@ -340,13 +345,20 @@ class SessionRunner:
         reply_to: Turn | None = None,
         stt: SttInfo | None = None,
         at: datetime | None = None,
+        language: str | None = None,
     ) -> Turn:
         """Add a turn (at `at`, default now) and save; a reply records its latency since the turn
         it answers."""
         at = at if at is not None else self._clock.now()
         latency_ms = None if reply_to is None else _milliseconds_between(reply_to.at, at)
         turn = Turn(
-            index=len(record.turns), role=role, text=text, at=at, latency_ms=latency_ms, stt=stt
+            index=len(record.turns),
+            role=role,
+            text=text,
+            at=at,
+            latency_ms=latency_ms,
+            stt=stt,
+            language=language,
         )
         record.turns.append(turn)
         await self._keeper.save(record)

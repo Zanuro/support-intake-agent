@@ -621,3 +621,67 @@ async def test_an_imitated_read_back_while_fields_are_missing_asks_for_the_next_
     assert "read your ticket back" not in outcome.reply
     assert "order number" in outcome.reply
     assert [p.kind for p in outcome.problems][-1] == "imitated_read_back"
+
+
+# --- replies in the conversation language (PRD 003) ----------------------------------------------
+
+
+async def test_model_is_told_the_reply_language_in_the_state_brief():
+    model = FakeChatModel([ModelResponse(text="¿Cuál es su número de pedido?")])
+
+    await IntakeAgent(model).respond(said(TicketDraft(), "Hola, tengo un problema"), language="es")
+
+    brief = model.requests[0][-2].content
+    assert "Reply language: Spanish" in brief
+
+
+async def test_fallback_reply_is_in_the_conversation_language():
+    model = FakeChatModel([ModelResponse(text="")])
+
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "hola"), language="pt")
+
+    assert outcome.reply == "Desculpe, não entendi bem. Pode me dizer o número do seu pedido?"
+
+
+async def test_fallback_reply_repeats_the_rejection_hint_in_the_conversation_language():
+    model = FakeChatModel([update_ticket(order_number="NG-12"), ModelResponse(text="")])
+
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "NG-12"), language="es")
+
+    assert outcome.reply.startswith("Perdone, no lo entendí bien. ¿Me puede decir su número")
+    assert outcome.reply.endswith("NG- seguido de 6 dígitos, por ejemplo NG-123456.")
+
+
+@pytest.mark.parametrize(
+    ("failure", "reply"),
+    [
+        (ChatModelTimeoutError("slow"), "Lo siento, tuve un problema técnico"),
+        (RateLimitedError("busy", retry_after_s=0.0), "Lo siento, estoy recibiendo muchas"),
+    ],
+)
+async def test_model_down_apologies_are_in_the_conversation_language(failure, reply):
+    model = FakeChatModel([failure, failure])
+
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "hola"), language="es")
+
+    assert outcome.reply.startswith(reply)
+
+
+async def test_raw_enum_values_in_a_spanish_reply_become_spanish_words():
+    model = FakeChatModel([ModelResponse(text="¿Es un damaged_item?")])
+
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "se rompió"), language="es")
+
+    assert outcome.reply == "¿Es un un artículo dañado?"
+
+
+async def test_an_imitated_read_back_in_portuguese_is_replaced_by_the_real_one_in_portuguese():
+    draft = TicketDraft(
+        order_number="NG-123456", description="Barraca rasgada", category="damaged_item",
+        urgency="high",
+    )  # fmt: skip
+    model = FakeChatModel([ModelResponse(text="Vou ler o seu ticket: urgência média.")])
+
+    outcome = await IntakeAgent(model).respond(said(draft, "tudo certo?"), language="pt")
+
+    assert outcome.reply == read_back(draft, "pt")

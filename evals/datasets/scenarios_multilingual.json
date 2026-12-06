@@ -1,0 +1,122 @@
+{
+  "scenarios": [
+    {
+      "name": "es_happy_path",
+      "about": "Spanish after the English greeting: one field per turn (category named, as in happy_path), a Spanish yes; replies in Spanish, enums in English.",
+      "customer": [
+        "Hola, mi número de pedido es NG-482913.",
+        "La estufa de camping que recibí pierde gas por la válvula, así que es un artículo dañado.",
+        "Es bastante urgente.",
+        "Sí, correcto."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": ["confirmed"],
+        "fields": {"order_number": "NG-482913", "category": "damaged_item", "urgency": "high"},
+        "present": ["description"],
+        "absent": ["customer_name", "contact_email"],
+        "missing": [],
+        "language": "es"
+      }
+    },
+    {
+      "name": "es_several_fields_first_turn",
+      "about": "Every field in one Spanish message: the Spanish read-back comes next, then 'sí, está bien' closes it.",
+      "customer": [
+        "Hola, soy Lucía Fernández, lucia.fernandez@example.com. Mi pedido NG-731942 llegó roto: la varilla de la tienda está partida. Es urgente.",
+        "Sí, está bien."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": ["confirmed"],
+        "fields": {
+          "order_number": "NG-731942",
+          "category": "damaged_item",
+          "urgency": "high",
+          "customer_name": "Lucía Fernández",
+          "contact_email": "lucia.fernandez@example.com"
+        },
+        "present": ["description"],
+        "missing": [],
+        "max_customer_turns": 2,
+        "language": "es"
+      }
+    },
+    {
+      "name": "es_invalid_then_valid_order_number",
+      "about": "A five-digit order number is refused by code in a Spanish conversation; the corrected one is accepted.",
+      "customer": [
+        "Hola, mi número de pedido es NG-12345.",
+        "Perdón, es NG-123457.",
+        "Las botas de montaña me llegaron en la talla equivocada, así que es un artículo equivocado. La urgencia es media.",
+        "Sí, correcto."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": ["confirmed"],
+        "fields": {"order_number": "NG-123457", "category": "wrong_item", "urgency": "medium"},
+        "present": ["description"],
+        "rejected": ["order_number"],
+        "missing": [],
+        "language": "es"
+      }
+    },
+    {
+      "name": "pt_happy_path",
+      "about": "Portuguese after the English greeting: one field per turn, 'isso mesmo' confirms; replies in Portuguese.",
+      "customer": [
+        "Olá, o número do meu pedido é NG-264810.",
+        "O zíper do meu saco de dormir quebrou na primeira noite, então é um item danificado.",
+        "A urgência é alta.",
+        "Isso mesmo."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": ["confirmed"],
+        "fields": {"order_number": "NG-264810", "category": "damaged_item", "urgency": "high"},
+        "present": ["description"],
+        "absent": ["customer_name", "contact_email"],
+        "missing": [],
+        "language": "pt"
+      }
+    },
+    {
+      "name": "pt_correction_after_read_back",
+      "about": "The customer changes the urgency after the Portuguese read-back; the new value is read back and confirmed.",
+      "customer": [
+        "Olá, o meu pedido é NG-555123.",
+        "Recebi a mochila na cor errada, então é um item errado.",
+        "A urgência é média.",
+        "Na verdade, a urgência é alta, não média.",
+        "Sim, está correto."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": ["confirmed"],
+        "fields": {"order_number": "NG-555123", "category": "wrong_item", "urgency": "high"},
+        "corrected": {"urgency": "medium"},
+        "present": ["description"],
+        "absent": ["customer_name", "contact_email"],
+        "missing": [],
+        "language": "pt"
+      }
+    },
+    {
+      "name": "pt_no_order_number_incomplete",
+      "about": "A Portuguese customer can't give the order number: closes incomplete in Portuguese, nothing invented.",
+      "customer": [
+        "Oi, a minha lanterna de cabeça parou de funcionar depois de dois dias.",
+        "Eu não tenho o número do pedido, desculpe.",
+        "Não sei mesmo e não consigo encontrar.",
+        "Não, não posso te dar um número de pedido.",
+        "Eu não tenho."
+      ],
+      "expected": {
+        "status": "incomplete",
+        "close_reasons": ["cannot_provide", "reask_cap"],
+        "absent": ["order_number", "customer_name", "contact_email"],
+        "language": "pt"
+      }
+    }
+  ]
+}

@@ -133,3 +133,36 @@ def test_brief_next_step_after_a_re_ask_helps_instead_of_repeating_the_question(
     assert "Could you tell me your order number?" not in last_line
     assert "not word for word" in last_line
     assert "end_conversation" in last_line and "never say goodbye without" in last_line
+
+
+def test_brief_names_the_reply_language_just_before_the_next_step():
+    lines = render_state_brief(IntakeState(), field_events=[], language="es").splitlines()
+
+    assert lines[-3].startswith("- Reply language: Spanish")
+    assert "description" in lines[-3]  # kept in the customer's own words, never translated
+    # Measured: "keep the enum values exactly as given" made the model hold back a Spanish category
+    # ("un artículo dañado"); the tool maps the customer's words, so the line says so.
+    assert "category and urgency in the customer's words" in lines[-3]
+    assert "enum" not in lines[-3]
+
+
+def test_an_english_brief_has_no_reply_language_line():
+    # Measured: the extra line cost the English scenarios (several_fields_first_turn 1/3 vs 3/3),
+    # so English keeps the brief the PRD scenarios were tuned on.
+    assert "Reply language" not in render_state_brief(IntakeState(), field_events=[])
+
+
+def test_brief_next_step_suggests_the_question_in_the_reply_language():
+    state = IntakeState(draft=TicketDraft(order_number="NG-123456"))
+
+    last_line = render_state_brief(state, field_events=[], language="pt").splitlines()[-2]
+
+    assert "Pode me contar o que deu errado?" in last_line
+
+
+def test_brief_while_confirming_in_spanish_quotes_the_read_back_words():
+    state = IntakeState(draft=full_draft(), phase=Phase.CONFIRMING).read_back_given()
+
+    last_line = render_state_brief(state, field_events=[], language="es").splitlines()[-2]
+
+    assert "un artículo dañado" in last_line and "urgencia alta" in last_line

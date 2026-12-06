@@ -151,22 +151,34 @@ def _synonym_table[E: StrEnum](enum: type[E], synonyms: Mapping[E, str]) -> dict
     return table
 
 
-# A few Spanish/Portuguese words are included (accents are stripped before lookup); the enum
-# values themselves stay English whatever the conversation language.
+# Spanish and Portuguese words are included (accents are stripped before lookup; PRD 003); the
+# enum values themselves stay English whatever the conversation language.
 _CATEGORY_SYNONYMS = _synonym_table(
     Category,
     {
         Category.SHIPPING_DELAY: "delay, delayed, late, late delivery, not arrived, "
         "hasn't arrived, never arrived, not delivered, lost package, missing package, "
-        "retraso, atraso",
+        "retraso, retrasado, no ha llegado, no llego, nunca llego, paquete perdido, "
+        "retraso en el envio, atraso, atrasado, nao chegou, nunca chegou, extraviado, "
+        "atraso na entrega",
         Category.DAMAGED_ITEM: "damaged, damage, broken, arrived damaged, arrived broken, "
-        "defective, faulty, cracked, torn, roto, rota, quebrado, danado, danificado",
+        "defective, faulty, cracked, torn, roto, rota, llego roto, llego rota, danado, danada, "
+        "defectuoso, rasgado, articulo danado, quebrado, quebrada, chegou quebrado, danificado, "
+        "danificada, defeituoso, estragado, rasgada, item danificado",
         Category.WRONG_ITEM: "wrong product, wrong size, wrong colour, wrong color, "
-        "incorrect item, not what i ordered, wrong order",
+        "incorrect item, not what i ordered, wrong order, equivocado, producto equivocado, "
+        "articulo equivocado, talla equivocada, producto incorrecto, errado, produto errado, "
+        "item errado, tamanho errado",
         Category.RETURN_REFUND: "return, refund, money back, exchange, return or refund, "
-        "reembolso, devolucion, devolucao",
-        Category.BILLING: "charge, charged twice, double charged, overcharged, payment, invoice",
-        Category.ACCOUNT: "login, log in, can't log in, password, sign in, cuenta, conta",
+        "reembolso, devolucion, devolver, devolucion o reembolso, devolucao, "
+        "devolucao ou reembolso",
+        Category.BILLING: "charge, charged twice, double charged, overcharged, payment, invoice, "
+        "cobro, cobro doble, me cobraron dos veces, factura, facturacion, pago, cobranca, "
+        "cobranca duplicada, cobrado duas vezes, fatura, pagamento, billing problem, "
+        "problema de facturacion, problema de cobranca",
+        Category.ACCOUNT: "login, log in, can't log in, password, sign in, cuenta, contrasena, "
+        "iniciar sesion, conta, senha, account problem, problema con la cuenta, problema na conta",
+        Category.OTHER: "another kind of problem, otro tipo de problema, outro tipo de problema",
     },
 )
 
@@ -175,11 +187,15 @@ _URGENCY_SYNONYMS = _synonym_table(
     Urgency,
     {
         Urgency.LOW: "not urgent, no rush, whenever, minor, not important, not very urgent, "
-        "not that urgent",
-        Urgency.MEDIUM: "normal, moderate, soon, this week, somewhat urgent, kind of urgent",
+        "not that urgent, baja, urgencia baja, no es urgente, sin prisa, poco urgente, baixa, "
+        "urgencia baixa, nao e urgente, sem pressa, pouco urgente",
+        Urgency.MEDIUM: "normal, moderate, soon, this week, somewhat urgent, kind of urgent, "
+        "media, urgencia media, moderada, algo urgente, mais ou menos urgente",
         Urgency.HIGH: "urgent, asap, as soon as possible, important, quickly, urgente, "
-        "fairly urgent, quite urgent, pretty urgent",
-        Urgency.CRITICAL: "emergency, immediately, right now, very urgent, emergencia",
+        "fairly urgent, quite urgent, pretty urgent, alta, urgencia alta, bastante urgente, "
+        "lo antes posible, cuanto antes, importante, o quanto antes, o mais rapido possivel",
+        Urgency.CRITICAL: "emergency, immediately, right now, very urgent, emergencia, critica, "
+        "urgencia critica, muy urgente, inmediatamente, muito urgente, imediatamente",
     },
 )
 
@@ -201,8 +217,18 @@ CATEGORY_HINT = f"The category is one of: {', '.join(Category)}."
 URGENCY_HINT = f"Urgency is one of: {', '.join(Urgency)}."
 
 
+# A leading article ("a damaged item", "un artículo dañado", "um item danificado") changes nothing.
+_ARTICLES = frozenset({"a", "an", "the", "un", "una", "el", "la", "um", "uma", "o"})
+
+
+def _without_article(key: str) -> str:
+    first, _, rest = key.partition(" ")
+    return rest if first in _ARTICLES and rest else key
+
+
 def _enum_value[E: StrEnum](raw: str, table: Mapping[str, E], hint: str) -> str:
-    member = table.get(phrase_key(raw))
+    key = phrase_key(raw)
+    member = table.get(key) or table.get(_without_article(key))
     if member is None:
         raise InvalidFieldValueError(ReasonCode.UNKNOWN_VALUE, hint)
     return member.value
@@ -227,7 +253,11 @@ _FILLER_TEXT = (
     "a an the i im me my mine it its is are was be been have has had do does did not no "
     "this that there here with and or but so to of for on in at please hi hello hey help "
     "problem problems issue issues something wrong order item working work works need want "
-    "got get thing stuff just really very"
+    "got get thing stuff just really very "
+    # Spanish and Portuguese (accents stripped): "tengo un problema", "nao funciona"
+    "el la los las un una mi mis es esta tengo tiene hay problema pedido algo mal funciona "
+    "ayuda hola por favor con de del que y o pero articulo producto "
+    "os as um uma meu minha e tenho tem errado ajuda ola com do da mas nao item produto"
 )
 _FILLER_WORDS = frozenset(_FILLER_TEXT.split())
 # Order-number pieces ("NG", "n g", digits, spoken digits) say nothing about the problem either.

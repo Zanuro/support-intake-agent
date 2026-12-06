@@ -23,7 +23,7 @@ es/pt words ("isso mesmo", "pode enviar" are not a yes).
    "NG-123456", "sí") keeps the current language. `record.language` is the conversation's current
    (reply) language; each turn stores the language it was detected / written in (additive field).
 2. **Model told the language late in the prompt.** The state brief gets a reply-language line just
-   before the next step; the system prompt says to reply in that language and keep the description in
+   before the next step (Spanish / Portuguese only: English keeps the brief as measured); the line itself says to reply in that language and keep the description in
    the customer's own words (never translated) and field values canonical.
 3. **Message catalog for code-written lines.** `agent/messages.py`: every customer-facing line code
    writes has en / es / pt text; a missing translation falls back to English and a test fails when any

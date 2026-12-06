@@ -140,3 +140,33 @@ def test_a_correction_scenario_needs_the_earlier_value_to_have_been_accepted_fir
         "urgency: 'medium' was never accepted before the correction"
     ]
     assert mismatches(record(field_events=medium_then_high), expected) == []
+
+
+SPANISH = Expected.model_validate({**COMPLETE.model_dump(mode="json"), "language": "es"})
+
+
+def spanish_turns(*agent_replies):
+    turns = [Turn(index=0, role=Speaker.AGENT, text="Hi, this is support.", at=AT, language="en")]
+    for reply in agent_replies:
+        said = "Hola, mi pedido llegó roto"
+        turns.append(Turn(index=len(turns), role=Speaker.CUSTOMER, text=said, at=AT))
+        turns.append(Turn(index=len(turns), role=Speaker.AGENT, text=reply, at=AT, language="es"))
+    return turns
+
+
+def test_a_conversation_held_in_the_expected_language_has_no_mismatches():
+    turns = spanish_turns("¿Cuál es su número de pedido?", "Gracias, ¿qué tan urgente es?")
+
+    assert mismatches(record(language="es", turns=turns), SPANISH) == []
+
+
+def test_the_wrong_conversation_language_is_a_mismatch():
+    assert mismatches(record(language="en"), SPANISH) == ["language: 'en', expected 'es'"]
+
+
+def test_a_reply_written_in_another_language_is_a_mismatch():
+    turns = spanish_turns("Gracias, ¿qué tan urgente es?", "Thanks, what is the order number?")
+
+    assert mismatches(record(language="es", turns=turns), SPANISH) == [
+        "agent turn 4 is written in en, expected es: 'Thanks, what is the order number?'"
+    ]

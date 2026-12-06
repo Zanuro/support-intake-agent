@@ -16,6 +16,7 @@ from intake_agent.domain.fields import (
     validate,
 )
 from intake_agent.domain.intake_state import CloseReason, ConversationStatus
+from intake_agent.domain.language import Language, detect_language
 from intake_agent.domain.record import ConversationRecord, Speaker
 from intake_agent.domain.ticket import TicketDraft
 
@@ -35,6 +36,9 @@ class Expected(BaseModel):
     # Values accepted before the final one: the correction really replaced an accepted value.
     corrected: dict[FieldName, str] = {}
     max_customer_turns: int | None = None
+    # The conversation language at the end (PRD 003); every reply written in it must not read
+    # as another language (judged by the same deterministic detector, not by wording).
+    language: Language | None = None
 
 
 class Scenario(BaseModel):
@@ -98,7 +102,26 @@ def mismatches(record: ConversationRecord, expected: Expected) -> list[str]:
         *_close_mismatches(record, expected),
         *_field_mismatches(record.draft, expected),
         *_flow_mismatches(record, expected),
+        *_language_mismatches(record, expected.language),
     ]
+
+
+def _language_mismatches(record: ConversationRecord, language: Language | None) -> list[str]:
+    if language is None:
+        return []
+    if record.language != language:
+        return [f"language: {record.language!r}, expected {language.value!r}"]
+    found = []
+    for turn in record.turns:
+        if turn.role is not Speaker.AGENT or turn.language != language:
+            continue
+        written_in = detect_language(turn.text)
+        if written_in is not None and written_in != language:
+            found.append(
+                f"agent turn {turn.index} is written in {written_in}, expected {language}: "
+                f"{turn.text!r}"
+            )
+    return found
 
 
 def _close_mismatches(record: ConversationRecord, expected: Expected) -> list[str]:

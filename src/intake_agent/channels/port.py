@@ -49,8 +49,9 @@ class Channel(Protocol):
 
     async def receive(self) -> Utterance | EndOfInput: ...
 
-    async def send(self, text: str) -> None:
-        """Raises ChannelClosedError when the customer can no longer be reached."""
+    async def send(self, text: str, language: str | None = None) -> None:
+        """Deliver a reply written in `language` (the conversation language; None: unchanged).
+        Raises ChannelClosedError when the customer can no longer be reached."""
         ...
 
     def take_problems(self) -> list[ChannelProblem]:

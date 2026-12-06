@@ -78,7 +78,7 @@ class SlowToSpeakChannel(ScriptedChannel):
         super().__init__(utterances)
         self._clock = clock
 
-    async def send(self, text):
+    async def send(self, text, language=None):
         await super().send(text)
         for _ in range(5):
             self._clock.now()

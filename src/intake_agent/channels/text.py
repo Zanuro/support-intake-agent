@@ -37,7 +37,7 @@ class TextChannel:
             if text := line.strip():
                 return Utterance(text=text)
 
-    async def send(self, text: str) -> None:
+    async def send(self, text: str, language: str | None = None) -> None:
         self._write(f"{AGENT_PREFIX}{text}\n")
 
     def take_problems(self) -> list[ChannelProblem]:

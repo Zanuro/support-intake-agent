@@ -300,7 +300,7 @@ classDiagram
 | Bonus | Where it plugs in | What changes |
 |---|---|---|
 | B1 Sentiment / frustration | a new `Turn.signals` field + record rollup (additive to schema v1, not added yet); agent state brief | New per-turn classifier (or extra tool output); tone rules in the prompt; `escalate` flag |
-| B2 Multi-language | STT language → session language; prompt "reply in the customer's language" | TTS voice per language; enum values stay English |
+| B2 Multi-language (**built**, TASK-018) | `domain/language.py` decides the language per customer turn (sticky); `record.language` + `Turn.language`; state brief "Reply language" line (es / pt only; English prompts unchanged); `agent/messages.py` catalog for code-written lines; `Channel.send(text, language)` | Kokoro voice per language follows the session's decision; enum values stay English; summary in English. See § 10 |
 | B3 RAG | `Retriever` port + `search_knowledge_base` tool | `knowledge_base/*.md` chunked by heading; lexical first, embeddings optional |
 | B4 Cross-session memory | `ConversationRepository.find_by(order_number / email)` | Small index file; previous ticket summary injected into the greeting |
 
@@ -374,3 +374,34 @@ Scripted conversations replayed against the real local models, judged on the sto
   already in the JSON.
 - **Quality:** the integration-lane scenario suite becomes an eval set tracked across prompt and model
   changes.
+
+## 10. Multi-language (PRD 003, TASK-018)
+
+```
+customer turn ─► detect_language(text) ──► Turn.language (null when not sure)
+     │           Whisper language (voice, ≥ 2 words) ┐
+     └──────────► next_language(current, text, heard_as) ─► record.language (sticky: unsure keeps it)
+                                                     │
+      ┌──────────────────────────────────────────────┼─────────────────────────────┐
+      ▼                                              ▼                             ▼
+state brief "- Reply language: Spanish…"   agent/messages.py line(key, lang)   channel.send(text, lang)
+(late, before the next step)               greeting · read-back · confirm ·    voice: Kokoro voice for
+model writes its reply in it               closings · fallbacks · apologies ·  lang + its own "didn't
+                                           saved-elsewhere · voice lines       catch that" lines in lang
+```
+
+- **Detection** (pure, no dependency): marker-word scores (function words and intake words only one
+  of en / es / pt uses) plus accent cues (ñ ¿ ¡ / ã õ ç). A turn is called only with ≥ 2 hits and a
+  margin of 2 over the runner-up; "ok", "NG-123456", "sí" are not sure and keep the language.
+  Voice trusts Whisper's language when it is en / es / pt and the turn has ≥ 2 words (the "NG"
+  of an order number not counted). An unsupported language (fr) keeps the current one.
+- **Canonical values**: enums stay English, `NG-` order numbers, the description in the customer's
+  words (prompt: never translate it). es / pt synonyms in `domain/fields.py` map everyday words
+  ("llegó roto", "muito urgente") to the enums; `is_clear_yes` / `is_farewell` know es / pt answers.
+- **Guards** read model replies in all three languages: premature "ticket creado / foi criado"
+  claims, imitated read-backs (code's own phrases in every language), and English enum ids copied
+  into an es / pt reply are translated.
+- **Summary** stays English for the support team; its input names the customer's language.
+- **Measured** on the local model with `evals/datasets/scenarios_multilingual.json` (kept out of the
+  integration gate per the flakiness policy); `expected.language` checks `record.language` and that
+  no reply in that language reads as another one.

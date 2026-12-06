@@ -62,7 +62,7 @@ Status after PRD 001 (TASK-011): all core items shipped; where each is satisfied
 
 - [ ] **B1 Sentiment / frustration** — *(not built; extension point in README → Potential improvements)* per-turn signal; changes tone (apologise, shorten) and can
       raise urgency or flag escalation. Cheap if it rides on the extraction call.
-- [ ] **B2 Multi-language** — *(partial: STT language detection, per-language Kokoro voices es/pt, es/pt synonyms; replies written by code are English only)* at least en / es / pt: detect, reply in the customer's language,
+- [x] **B2 Multi-language** — *(built in TASK-018, PRD 003: sticky per-turn language decision (word-list detector for text, Whisper for voice), reply language in the state brief, en/es/pt catalog for every code-written line, es/pt intent words + synonyms, voice in the decided language; summary stays English)* at least en / es / pt: detect, reply in the customer's language,
       TTS voice that speaks it. Field values stay canonical (enums in English).
 - [ ] **B3 RAG** — *(not built; `search_knowledge_base` tool slot in the tool registry)* small markdown knowledge base (shipping times, return policy, warranty, common
       issues) in `knowledge_base/`; agent answers questions mid-interview and cites the article.

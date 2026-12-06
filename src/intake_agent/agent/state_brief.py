@@ -8,8 +8,10 @@ intake state and the stored field events. Pure code.
 
 from collections.abc import Sequence
 
+from intake_agent.agent.messages import field_words, say_value
 from intake_agent.domain.fields import SPECS_BY_NAME, FieldName
 from intake_agent.domain.intake_state import IntakeState, Phase
+from intake_agent.domain.language import DEFAULT_LANGUAGE, LANGUAGE_NAMES, supported
 from intake_agent.domain.record import FieldEvent
 from intake_agent.domain.ticket import TicketDraft
 
@@ -18,7 +20,9 @@ FOOTER = "</ticket_state>"
 NOTE = "Written by the intake system for you only; never repeat or quote it to the customer."
 
 
-def render_state_brief(state: IntakeState, field_events: Sequence[FieldEvent]) -> str:
+def render_state_brief(
+    state: IntakeState, field_events: Sequence[FieldEvent], language: str = DEFAULT_LANGUAGE
+) -> str:
     draft = state.draft
     accepted = "; ".join(
         f"{field} = {value}" for field, value in draft.model_dump(exclude_none=True).items()
@@ -31,17 +35,36 @@ def render_state_brief(state: IntakeState, field_events: Sequence[FieldEvent]) -
         f"- Still missing (required): {', '.join(state.missing) or 'none'}",
         *_last_rejections(state, field_events),
         *_attempts(state),
-        _next_step(state),
+        *_reply_language(language),
+        _next_step(state, language),
         FOOTER,
     ]
     return "\n".join(lines)
 
 
-def _next_step(state: IntakeState) -> str:
+def _reply_language(language: str) -> list[str]:
+    """The language the conversation is in (decided by code each turn, PRD 003).
+
+    Only for Spanish and Portuguese: in English the brief stays as the PRD scenarios were measured
+    on (an always-present line lowered several_fields_first_turn from 3/3 to 1/3 on qwen3:8b).
+    """
+    chosen = supported(language) or DEFAULT_LANGUAGE
+    if chosen is DEFAULT_LANGUAGE:
+        return []
+    name = LANGUAGE_NAMES[chosen]
+    return [
+        f"- Reply language: {name}. The customer writes in {name}: write your reply in {name}. "
+        "Pass category and urgency in the customer's words (the tool maps them) and the "
+        "description in the customer's own words, never translated."
+    ]
+
+
+def _next_step(state: IntakeState, language: str) -> str:
     """The concrete next action, last: small models follow the end of the prompt best."""
     if state.phase is Phase.CONFIRMING:
         return (
-            f"- Next step: the ticket was read back to the customer ({_summary(state.draft)}). "
+            "- Next step: the ticket was read back to the customer "
+            f"({_summary(state.draft, language)}). "
             "If the message below is a clear yes, call submit_ticket. If it corrects a value, "
             "call update_ticket with the new value. Otherwise answer briefly and ask whether the "
             "ticket is correct. Never say the ticket is submitted: the system does that."
@@ -63,14 +86,14 @@ def _next_step(state: IntakeState) -> str:
     return (
         "- Next step: if the message below gives ticket values, call update_ticket with exactly "
         "those values before replying; never fill a field the customer did not give. Then ask "
-        f'for {ask.name}: "{ask.question}"'
+        f'for {ask.name}: "{field_words(ask.name, language).question}"'
     )
 
 
-def _summary(draft: TicketDraft) -> str:
+def _summary(draft: TicketDraft, language: str) -> str:
     """Category and urgency in the customer words the read-back used."""
     said = [
-        SPECS_BY_NAME[field].say(str(getattr(draft, field.value)))
+        say_value(field, str(getattr(draft, field.value)), language)
         for field in (FieldName.CATEGORY, FieldName.URGENCY)
     ]
     return f"order {draft.order_number}, {', '.join(said)}"

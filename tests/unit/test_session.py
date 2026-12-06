@@ -369,7 +369,7 @@ class StallsOnTheClosingLine(ScriptedChannel):
         super().__init__(utterances)
         self.stalled = asyncio.Event()
 
-    async def send(self, text):
+    async def send(self, text, language=None):
         if "T K T" in text:
             self.stalled.set()
             await asyncio.Event().wait()
@@ -688,7 +688,7 @@ async def test_ctrl_c_during_the_summary_still_saves_the_record_with_the_fallbac
 class OutputClosesAfterGreeting(ScriptedChannel):
     """The customer's reader went away after the greeting (stdout piped into `head -1`)."""
 
-    async def send(self, text):
+    async def send(self, text, language=None):
         if self.sent:
             raise ChannelClosedError("the output is closed (BrokenPipeError)")
         await super().send(text)
@@ -768,7 +768,7 @@ class VoiceFailsOnEverySendChannel(ScriptedChannel):
         super().__init__(utterances, kind=ChannelKind.VOICE)
         self._problems = []
 
-    async def send(self, text):
+    async def send(self, text, language=None):
         await super().send(text)
         self._problems.append(
             ChannelProblem(stage=ErrorStage.TTS, kind="synthesis_failed", message="no voice")

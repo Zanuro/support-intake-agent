@@ -1,6 +1,6 @@
 import pytest
 
-from intake_agent.domain.fields import FieldName
+from intake_agent.domain.fields import CATEGORY_LABELS, FieldName, normalise_category
 from intake_agent.domain.ticket import (
     IncompleteTicketError,
     ProposedValues,
@@ -343,3 +343,89 @@ def test_ticket_is_built_only_from_a_draft_with_every_required_field():
         "medium",
     )
     assert ticket.contact_email == "a@b.co"
+
+
+# --- Spanish and Portuguese words (PRD 003): values stay the English enums ------------------------
+
+
+@pytest.mark.parametrize(
+    ("said", "category"),
+    [
+        ("llegó roto", "damaged_item"),
+        ("dañado", "damaged_item"),
+        ("defectuoso", "damaged_item"),
+        ("chegou quebrado", "damaged_item"),
+        ("quebrado", "damaged_item"),
+        ("rasgado", "damaged_item"),
+        ("no ha llegado", "shipping_delay"),
+        ("retrasado", "shipping_delay"),
+        ("não chegou", "shipping_delay"),
+        ("atrasado", "shipping_delay"),
+        ("talla equivocada", "wrong_item"),
+        ("producto equivocado", "wrong_item"),
+        ("tamanho errado", "wrong_item"),
+        ("produto errado", "wrong_item"),
+        ("devolución", "return_refund"),
+        ("devolver", "return_refund"),
+        ("cobro doble", "billing"),
+        ("me cobraron dos veces", "billing"),
+        ("cobrança duplicada", "billing"),
+        ("factura", "billing"),
+        ("contraseña", "account"),
+        ("senha", "account"),
+        ("artículo dañado", "damaged_item"),
+        ("item danificado", "damaged_item"),
+    ],
+)
+def test_spanish_and_portuguese_category_words_map_to_the_english_value(said, category):
+    draft, [result] = apply(TicketDraft(), ProposedValues(category=said))
+
+    assert result.accepted
+    assert draft.category == category
+
+
+@pytest.mark.parametrize(
+    ("said", "urgency"),
+    [
+        ("baja", "low"),
+        ("no es urgente", "low"),
+        ("sin prisa", "low"),
+        ("baixa", "low"),
+        ("não é urgente", "low"),
+        ("sem pressa", "low"),
+        ("media", "medium"),
+        ("média", "medium"),
+        ("algo urgente", "medium"),
+        ("alta", "high"),
+        ("urgencia alta", "high"),
+        ("urgência alta", "high"),
+        ("bastante urgente", "high"),
+        ("lo antes posible", "high"),
+        ("o quanto antes", "high"),
+        ("crítica", "critical"),
+        ("muy urgente", "critical"),
+        ("muito urgente", "critical"),
+        ("emergência", "critical"),
+    ],
+)
+def test_spanish_and_portuguese_urgency_words_map_to_the_fixed_scale(said, urgency):
+    draft, [result] = apply(TicketDraft(), ProposedValues(urgency=said))
+
+    assert result.accepted
+    assert draft.urgency == urgency
+
+
+@pytest.mark.parametrize(
+    "vague",
+    ["tengo un problema", "no funciona", "ayuda por favor", "tenho um problema", "não funciona"],
+)
+def test_a_vague_spanish_or_portuguese_description_is_rejected(vague):
+    draft, [result] = apply(TicketDraft(), ProposedValues(description=vague))
+
+    assert draft.description is None
+    assert result.reason_code == "not_specific"
+
+
+@pytest.mark.parametrize(("value", "label"), list(CATEGORY_LABELS.items()))
+def test_the_english_read_back_wording_maps_back_to_its_category(value, label):
+    assert normalise_category(label) == value

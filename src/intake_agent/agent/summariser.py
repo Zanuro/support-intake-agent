@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 from intake_agent.agent.prompts import SUMMARY_PROMPT
 from intake_agent.domain.fields import FIELD_SPECS, SPECS_BY_NAME, FieldName
 from intake_agent.domain.intake_state import CloseReason
+from intake_agent.domain.language import LANGUAGE_NAMES, supported
 from intake_agent.domain.record import ConversationRecord, Speaker, Summary, SummarySource
 from intake_agent.llm import (
     ChatMessage,
@@ -199,12 +200,18 @@ def render_conversation(record: ConversationRecord) -> str:
     lines = [
         f"Outcome: {record.status} ({_closed_because(record)})",
         f"Ticket {ticket.ticket_id} submitted." if ticket else "No ticket was submitted.",
+        f"Customer language: {_language_name(record.language)}",
         "Ticket details accepted:",
         *(f"- {line}" for line in _fact_lines(record) or ["none"]),
         "Transcript:",
         *(f"{_SPEAKERS[turn.role]}: {turn.text}" for turn in record.turns),
     ]
     return "\n".join(lines)
+
+
+def _language_name(code: str) -> str:
+    known = supported(code)
+    return code if known is None else LANGUAGE_NAMES[known]
 
 
 # Why the conversation closed, for the support team (the customer hears replies.closing_line).

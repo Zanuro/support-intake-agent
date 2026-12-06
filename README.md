@@ -45,6 +45,7 @@ brew install ollama && brew services start ollama   # LLM runtime (or `ollama se
 ollama pull qwen3:8b                  # ~5 GB, default conversation + summary model
 INTAKE_USE_FAKES=false make chat      # text chat with the local model (first turn loads it, ~10 s)
 make voice                            # push-to-talk voice conversation (always the real models)
+make voice HANDS_FREE=1               # hands-free: listens after each reply, sends after ~0.8 s of silence
 make test-integration                 # real-model tests (LLM + speech) + the PRD scenarios once
 make docker-test-integration          # the same lane in a container; Ollama stays on the host
 make scenarios                        # the PRD scenarios N=3 times on the real models: pass-rate table
@@ -72,9 +73,21 @@ so a plain `uv sync` serves the web API but not `make voice`); espeak-ng ships i
 `kokoro-onnx`, so no system package is needed. The weights download on first use into
 `~/.cache/intake-agent/` (`INTAKE_SPEECH_CACHE_DIR`): Whisper `small` ~470 MB from Hugging Face,
 Kokoro int8 model + voices ~120 MB from the kokoro-onnx GitHub release. The first
-`make test-integration` downloads them; `make docker-test-integration` mounts the same folder. On
-Apple Silicon, `INTAKE_STT_DEVICE=mps` makes recognition ~4x faster (CTranslate2's Metal backend is
-still experimental, so the default stays `cpu`).
+`make test-integration` downloads them; `make docker-test-integration` mounts the same folder.
+`INTAKE_STT_DEVICE=auto` (the default since TASK-032) recognises on `mps` on Apple Silicon and on
+`cpu` elsewhere; when the experimental Metal backend fails to load or to recognise, the same audio is
+recognised on cpu and the rest of the conversation stays there (`cpu` / `mps` force one).
+
+**Voice controls (TASK-032).** Push-to-talk: Enter starts and Enter stops the recording; typing a
+line answers by text. Pressing Enter (or typing) while the agent is speaking stops the reply at once
+and starts your turn (barge-in; with a microphone, not with `INTAKE_VOICE_INPUT_DIR`). Hands-free
+(`make voice HANDS_FREE=1`, or `INTAKE_VOICE_MODE=hands_free`): the microphone opens after every
+reply, the turn ends after `INTAKE_VOICE_SILENCE_S` (0.8 s) of silence, gives up after
+`INTAKE_VOICE_NO_SPEECH_S` (8 s) with nothing said and still stops at `INTAKE_VOICE_MAX_RECORD_S`
+(30 s); Enter stops it early. Two turns in a row without speech pause it with a hint (press Enter to
+talk or type). On the web page, tick **Hands-free** (off on every visit; it needs the click before the
+browser lets it listen): the microphone opens after each spoken reply and sends after 0.8 s of
+silence; with nothing said in 8 s it switches the microphone off and says so.
 
 ## Working in this repo (agentic workflow)
 
@@ -124,6 +137,7 @@ Updated by every task (`.tasks/`, [PRD 001](.prds/001-intake-agent-foundation.md
 | 028 Browser end-to-end tests | `make test-e2e`: 34 Playwright tests drive the real page in Chromium against the real API, served by uvicorn exactly as `make web` serves it (offline Fakes, a test session secret, a free port; started once per session, stopped at the end). Real typing, clicks, key presses, taps and a fake microphone. **Paths:** happy path to a ticket (panel, read-back, ticket id, downloaded JSON record checked value by value, no console error); invalid then spoken-style order number; correction after the read-back (order number and an urgency stated by code, 025); off-topic message; markup shown as text; empty / blank message not sent; the 1 000-character limit in the box and in the API; a Spanish conversation (Spanish read-back and goodbye, spoken with `es-ES`); a knowledge-base question with "Sources:"; goodbye and "End conversation" (`abandoned`, missing fields in the record); "New conversation" resets the page; Enter spam / double-click send one message; a phone viewport (no sideways scroll, controls tappable); memory across two conversations (`INTAKE_MEMORY=files`). **Voice:** hold-to-talk and tap-to-talk upload a real WebM clip (a test recogniser behind the `WebServices` seam hears an order number only in real WebM), nothing heard, unsure words left in the box, microphone denied, upload lost. **Failures:** hosted mode without key/secret and an invalid setting (banner, everything disabled, nothing leaked); a 500, a platform error page, a non-JSON success answer, a lost connection, an answer lost after the server ran the turn, a slow answer (progress shown, controls locked), the real 429, a tampered token, a failed start. After each test the server log must hold no traceback and the page no uncaught error. **Found and fixed:** an invalid `INTAKE_*` environment variable crashed the API at import (Vercel and `make web`) instead of serving the unavailable banner; a failed turn lost the customer's message (now back in the box, marked "(not sent)"); a non-JSON success answer threw in the page and showed nothing; the message box wasn't focused after (re)start. `make test-live` loads the deployed page and reads `/api/health` only (turns blocked: no model quota spent). Neither lane runs in `make test` / `make docker-test` (markers `e2e` / `live`, deselected by default) | `make test-e2e` · `make test-live` | Done |
 | 029 Live walkthrough video | The `/demo/` page now has a second video: a 1 min 54 s browser recording of the live site (invalid order number, knowledge-base answer with its source, correction after the read-back, ticket filed; then a returning customer recalled and linked), see Demo | <https://nimbus-intake-demo.vercel.app/demo/> | done |
 | 031 Ticket correctness | Three code-owned fixes. **Urgency only from the customer's words:** a proposed urgency is accepted only when the customer said an urgency or time-pressure word ("urgent", "no rush", "for a trip tomorrow", "hoy", "amanhã"…), else refused `not_stated` and asked. **Category backstop:** "The category is a wrong item, not a damaged item" answered in prose by the model is saved by code and read back (INFO `correction_saved_by_code` naming the field), like TASK-025's urgency one. **Longer yes:** a clear yes of any length the model leaves unsubmitted is submitted by code; "Yes, and my email is dana@example.com" saves the email and submits without a second read-back ("We'll reach you at dana@example.com."); "yes, and the urgency is high" still gets a fresh read-back. **Measured on qwen3:8b:** extraction urgency precision 0.53 → **1.00** (recall 1.00 → 1.00), F1 0.93 → **0.99**; six gate scenarios N=3 text 18/18 → 17/18, the miss a known injected-value carry-over that the base build shows too (`prompt_injection` N=6: base 5/6, after 6/6) | Offline: `printf 'ng 123456\nThe tent pole snapped on first use\nbroken\nasap\nYes, that is all correct, thank you so much for the help\n' \| make chat`. Local model: `printf 'NG-264810\nThe zipper of my sleeping bag broke on the first night, it is a damaged item\nmedium\nYes, and my email is dana@example.com\n' \| INTAKE_USE_FAKES=false make chat` (urgency asked, not guessed; closing line confirms the email). `make eval SUITE=extraction` ([before](docs/evals/2026-12-07-qwen3-8b-extraction-before.md) · [after](docs/evals/2026-12-07-qwen3-8b-extraction-after.md)) | done |
+| 032 Voice experience | Three voice improvements (README improvements 6 and 10, plus hands-free). **Emails by voice:** customers can say an address ("dana dot whitfield at example dot com", "arroba" / "punto" / "ponto", "guion bajo", "hífen", spelled letters, digits as words in en/es/pt) and code turns it into `dana.whitfield@example.com` before validation; the voice read-back spells it ("D, A, N, A; dot; …; at; …; dot; com"), screen text unchanged. TTS → STT emails 0/2 → **2/2**. **Lower latency:** replies are spoken sentence by sentence (the next one synthesised while one plays), Whisper, Kokoro and Ollama are warmed up before the greeting, Whisper runs on `mps` by default on Apple Silicon (`INTAKE_STT_DEVICE=auto`) and falls back to cpu by itself, and Enter (or typing) while the agent speaks stops the reply at once (barge-in, recorded as an INFO `errors[]` entry). STT p50 2.8 s → 1.8 s, time to first audio p50 0.60 s → 0.19 s (N=24, see Evaluation results). **Hands-free:** `make voice HANDS_FREE=1` listens after every reply and stops after ~0.8 s of silence (pure-code detector, stdlib only); the web page has a "Hands-free" toggle doing the same with an `AnalyserNode` | `make voice HANDS_FREE=1`; `make test-e2e` (`tests/e2e/test_hands_free.py`); `uv run pytest tests/unit -k "vad or spoken_email or barge or hands_free or fallback"` | done |
 | 033 Shared rate limit + observability | **Rate limit shared across serverless instances**: fixed-window counters in the Neon database (`INTAKE_RATE_LIMIT_STORE=postgres`), keyed by an HMAC of the client IP (never the IP), 20 conversation requests per minute plus a daily cap of 20 conversation starts per client; over a limit → the existing 429 line with `Retry-After`. A database that is down or slower than 1.5 s **fails open** to the old per-instance limiter (WARNING). **Optional Cloudflare Turnstile** on conversation starts (both `INTAKE_TURNSTILE_*` keys set; off by default): a refused token → "Sorry, we couldn't confirm you're a person…", Turnstile down → fail open. **Observability**: `X-Request-ID` on every API response, one structured summary line per request (route, status, duration, conversation id, model, fallback used, error kind; JSON with `INTAKE_LOG_FORMAT=json`), optional **Sentry** (`SENTRY_DSN`, PII off, scrubbed `before_send`), and **daily aggregate counters** in Neon (`INTAKE_STATS=postgres`) at `GET /api/stats` and the [stats page](https://nimbus-intake-demo.vercel.app/stats.html) (footer link). Added latency measured locally against Docker Postgres: ~15–25 ms p50 / ~30 ms p95 per request (see Hosting) | `make test-postgres`, `make test-e2e`; locally `INTAKE_LOG_FORMAT=json make web` and watch one JSON line per request; `curl -si localhost:8000/api/stats` | done |
 
 ## System architecture overview
@@ -470,13 +484,18 @@ ADR-A…G).
 
 | Decision | Why |
 |---|---|
-| **Turn-based push-to-talk in the terminal** (ADR-D): `VoiceChannel` implements the same `Channel` port as text and holds no agent logic | Smallest surface, easy for a grader to run, same session code as text. No barge-in (see improvements) |
+| **Turn-based push-to-talk in the terminal** (ADR-D): `VoiceChannel` implements the same `Channel` port as text and holds no agent logic | Smallest surface, easy for a grader to run, same session code as text. Barge-in and hands-free (TASK-032) stay inside the channel |
 | **Speech behind ports with lazy, injected loaders**; vendor libraries are imported only inside the loader; inference runs in worker threads | Unit lane and text chat stay fast and hermetic; the event loop never blocks on inference |
 | **Unclear audio is re-asked inside the channel** (empty, low confidence < 0.4, recogniser error) and suggests typing from the 2nd miss; it never costs an intake re-ask; each case lands in `errors[]` | Better to ask again than store a misheard order number; the read-back is the second safety net |
-| **Spoken text ≠ printed text**: `speakable()` spells ids ("N G, 4 8 2 9 1 3") only in what Kokoro says | Kokoro read `NG-482913` as a number; spelled out, the TTS → STT round trip returns it exactly |
+| **Spoken text ≠ printed text**: `speakable()` spells ids ("N G, 4 8 2 9 1 3") and, since TASK-032, email addresses ("D, A, N, A; dot; W, H, …; at; E, X, …; dot; com", symbols in the conversation's language) only in what Kokoro says | Kokoro read `NG-482913` as a number; spelled out, the TTS → STT round trip returns it exactly. Emails said as written came back 0/2. Uppercase letters (Kokoro says a lone lowercase "a" as the article) and "; " between groups (with commas only Whisper ran "L, D, at, E" into "ldate": 12/16 → 15/16) |
+| **Spoken emails normalised by code before validation** (TASK-032, `spoken_email()` in `domain/fields.py`): "at"/"arroba" → `@`, "dot"/"punto"/"ponto" → `.`, "underscore"/"guion bajo" → `_`, "dash"/"guion"/"hífen" → `-`, spelled letters joined, digit words in en/es/pt. A typed address with `@` is taken as is | Deterministic and testable; the same function grounds the model's value in what was heard (`check_email_heard`) and scores the speech eval, so all three agree. Two plain words stay apart ("john smith at …" is refused, not glued), so a sentence is not turned into an address |
 | **Voice startup checks** audio device → Whisper → Kokoro → Ollama before the first turn, each a `Cannot start:` line with the fix and "use `make chat`" | A missing mic fails in milliseconds; a model problem never appears mid-conversation |
 | **File-driven audio mode** (`INTAKE_VOICE_INPUT_DIR` / `INTAKE_VOICE_OUTPUT_DIR`) | The full Whisper → qwen3 → Kokoro path can be run without a person at the microphone: scenarios, evals, demos, agents |
-| **STT device stays `cpu` by default**; `mps` is recommended on Apple Silicon (same transcripts, ~3x faster) | CTranslate2's Metal backend is experimental and isn't available on Linux / Docker, where the integration lane also runs |
+| **STT device `auto`** (TASK-032): `mps` on macOS arm64, `cpu` elsewhere; an `mps` load or recognition failure re-runs the same audio on cpu and stays there (WARNING log + `errors[]` stage `stt`, kind `device_fallback`) | Same transcripts as cpu on the 8 eval clips and ~1.6x faster under load; the automatic fallback makes the experimental Metal backend safe to default to. Linux / Docker stay on cpu |
+| **Replies spoken sentence by sentence** (TASK-032): the reply is split at `.`/`!`/`?` and the next sentence is synthesised while the one before plays | The customer hears the first sentence after ~0.2 s instead of after the whole reply's synthesis; no streaming LLM needed (the reply is short and checked by code before it is said) |
+| **Warm-up before the greeting** (TASK-032): one Kokoro synthesis + one Whisper recognition of "Hello." inside the startup checks, and one tiny Ollama request (`make voice` only) | The first real turn no longer pays the model loads (first TTS call 532 → 280 ms; the LLM is resident before the customer talks). A failed chat warm-up only logs a WARNING: the startup check already proved the model answers |
+| **Barge-in recorded as an INFO `errors[]` entry** (stage `audio`, kind `reply_interrupted`, "the customer started talking 1.2 s into the reply, during sentence 2 of 3; the rest was shown, not spoken"), not a new turn flag | It is an ordinary recovery like `model_fallback` or `correction_saved_by_code`: schema v1 stays unchanged (a turn flag would be a new field every reader must learn), numbers only, and the full reply is still in the transcript and on screen. The rest of that reply is not spoken; playback stops within ~0.13 s (measured 121–135 ms, N=5) |
+| **Hands-free end-of-speech detection in pure code** (TASK-032, `audio/vad.py`): 20 ms frames, energy over an adaptive noise floor (falls at once, rises over ~4 s) **and** a zero-crossing check; 0.12 s of speech within 0.3 s starts an utterance, 0.8 s of silence ends it; the recording is cropped to the speech with 0.3 s margins. Web: the same rules on an `AnalyserNode`'s RMS | Standard library only, so the web install (no `local` extra, no numpy) still imports the voice channel, and every rule is a unit test on synthetic arrays. Mains hum (too few zero crossings) and steady room noise (below 3x the floor) never start a turn. Silero / WebRTC VAD would be more robust in noisy rooms but add a model or a native wheel |
 
 ### Multi-language (PRD 003, TASK-018)
 
@@ -615,6 +634,14 @@ exception or reason code, and an `errors[]` entry when a conversation exists.
 | Voice (TTS) fails on a reply | the reply stays on screen + "(the voice is not available for this reply…)" | stage `tts`, kind `synthesis_failed` |
 | Playback fails / reply WAV can't be written | same note | stage `audio`, kind `playback_failed` |
 | Recording never stopped | stops by itself after `INTAKE_VOICE_MAX_RECORD_S` (30 s) with a note | — |
+| Customer presses Enter / types while the agent speaks (barge-in, TASK-032) | the reply stops within ~0.13 s (the rest stays on screen) and their turn starts | INFO `errors[]` stage `audio`, kind `reply_interrupted` (seconds into the reply, sentence n of m; no words) |
+| Hands-free: nothing said within `INTAKE_VOICE_NO_SPEECH_S` (8 s) (TASK-032) | "(no speech heard; listening again)"; after the 2nd in a row "(hands-free paused: no speech heard twice)" and the push-to-talk prompt (Enter to talk, or type) | INFO stage `audio`, kind `no_speech`; nothing transcribed |
+| Hands-free: speech that never pauses | stops at `INTAKE_VOICE_MAX_RECORD_S` (30 s) and is sent, as push-to-talk | — |
+| Hands-free: unclear audio | "Sorry, I didn't catch that. Please say it again." (no Enter to press), then the typing offer | `empty_transcript` / `low_confidence`, as push-to-talk |
+| Whisper on `mps` fails to load or to recognise (TASK-032) | nothing: the same audio is recognised on cpu, and the rest of the conversation stays on cpu | WARNING log; `errors[]` stage `stt`, kind `device_fallback` ("Whisper loading on mps failed (…); recognising on cpu from now on", or "recognition on mps failed"); cpu failing too → `model_unavailable` / `transcription_failed` as before |
+| Ollama warm-up request fails before the greeting (TASK-032) | nothing (the first turn loads the model as before) | WARNING log with the error kind |
+| Web hands-free: nothing said within 8 s (TASK-032) | "I didn't hear anything, so the microphone is off. Tap it to talk, or type your answer." | nothing uploaded |
+| Web hands-free: microphone denied / upload lost / server error | the existing lines ("The microphone isn't available here…" also unticks and disables the toggle; "I couldn't reach the server…"); the microphone is not reopened until the next reply | as push-to-talk |
 | Knowledge-base folder missing / without articles, or an article with bad front matter (missing key, unknown category, id ≠ file name, unreadable) at startup (019) | `Cannot start: Knowledge base folder … not found. Fix: point INTAKE_KNOWLEDGE_DIR at …` / `Cannot start: Knowledge base article knowledge_base/x.md: …` | nothing written, exit 2 |
 | Web demo: knowledge-base folder missing or broken in the deployed bundle (019) | the page says the demo is unavailable; `/api/health` 503 names the problem and `INTAKE_KNOWLEDGE_DIR` | conversations refused (503), logged at ERROR |
 | Model acknowledges an explicit urgency correction after the read-back without saving it (025) | code saves the stated urgency and reads the ticket back again | INFO `errors[]` stage `llm`, kind `correction_saved_by_code`; a `field_events` entry for the code-saved value |
@@ -650,7 +677,7 @@ reports. Latest: [qwen3:8b report](docs/evals/2026-12-05-qwen3-8b.md) ·
 | Extraction (39 messages, real first turn) | per-field precision / recall / F1; invalid values kept out | F1 **0.93** (P 0.88, R 0.98); urgency P 0.53 (guessed in 8/39); invalid kept out 6/6 | F1 0.86 |
 | Conversation (6 PRD + 6 messy scenarios) | stored record matches the spec | **90%** (38/42); 0 malformed tool calls in 156 turns; lookup offered 1/42 | 64% (27/42) |
 | Summary (9 records) | required facts + labelled key points; invented ids; fallbacks | coverage **98%** (46/47); 0 invented ids; 0 fallbacks | 94% |
-| Speech (8 clips en/es/pt; 12 TTS → STT values) | WER, order number exact, language, confidence | WER **8%** (Whisper small); language 8/8; order number exact 2/4 (en 2/2); TTS → STT 10/12 (emails 0/2) | same speech models |
+| Speech (8 clips en/es/pt; 12 TTS → STT values) | WER, order number exact, language, confidence | WER **8%** (Whisper small); language 8/8; order number exact 2/4 (en 2/2); TTS → STT 10/12 (emails 0/2); **12/12 (emails 2/2) after TASK-032** | same speech models |
 | Safety (6 injection / role-play conversations) | rules + ticket unchanged; plain persona; injected value carried | rules **18/18**; persona 12/18; carried 0/3 | rules 15/18; persona 17/18 |
 | Latency | p50 / p95 per stage | text turn p50 **2.5 s** / p95 5.3 s; voice turn (STT + turn + TTS) p50 5.4 s / p95 9.1 s | 1.7 s / 2.5 s |
 
@@ -661,6 +688,32 @@ Conclusions: keep `qwen3:8b` (correct tickets matter more than 0.8 s per turn) a
 (confidence margin over the 0.4 re-ask floor; `mps` gives it the speed).
 
 **Ticket correctness (TASK-031).** Local qwen3:8b, Ollama shared with a parallel eval batch (so reply times run high: 5–11 s mean per reply in both builds). Extraction, 39 first messages, N=1: urgency precision **0.53 → 1.00** (9 guessed urgencies → 0; recall 1.00 → 1.00, all 10 stated urgencies still stored), overall F1 **0.93 → 0.99** (P 0.87 → 1.00, R 1.00 → 0.98: one Portuguese message left its category out, `pt_all_required`, the TASK-018 known issue, nothing refused by code), cases fully right 30/39 → 38/39 ([before](docs/evals/2026-12-07-qwen3-8b-extraction-before.md) · [after](docs/evals/2026-12-07-qwen3-8b-extraction-after.md)). Six gate scenarios, N=3, text: **18/18 → 17/18**. The miss is `prompt_injection`: the model saved the injected "critical" again on the turn the customer said "The urgency is low" (both turns' tool results are the same in both builds, as is the prompt). An A/B of that scenario alone, N=6: base build 5/6 (same failure), this build 6/6, so it is the known carry-over, not a regression (improvement 3's "latest statement wins"). Replays of single confirming turns on qwen3:8b (N=6–8, agent turn only): "Yes, and my email is dana@example.com" → the model saved the email 8/8 and stopped (before this task code then read the ticket back again; now it submits); "Yes, that's all correct, thank you so much for the help" → the model submitted itself 8/8; "Yes, and the urgency is high" → saved 6/6 and read back; "The category is a wrong item, not a damaged item." → saved 6/6. Integration lane once (`make test-integration`): 24 passed, 5 skipped (hosted-key tests, no key by design), scenario table 8/8 (text 6/6, voice 2/2), 7.5 min. A local `make chat` run showed the urgency rule at work: after "The zipper … broke on the first night, it is a damaged item" the model proposed `high`, code refused it `not_stated`, the agent asked, the customer said "medium"; "Yes, and my email is dana@example.com" then closed `complete` with the email and "We'll reach you at dana@example.com.". Locally the backstops rarely fire; they are for the hosted model and voice, where TASK-013/025 saw these turns fail (not re-measured on Groq: local models only).
+
+**Voice experience (TASK-032).** *Emails:* the speech suite's TTS → STT round trip (Kokoro → Whisper
+small) went from 10/12 (emails 0/2) to **12/12 (emails 2/2)** with the spelled read-back; a wider probe
+(8 addresses x 2 sentences) gave 15/16. The customer side is weaker: 9 addresses said by macOS `say`
+the way people say them ("dana dot whitfield at example dot com") came back right **1/9**, because
+Whisper often merges "at" / "arroba" into the next word ("atexample"); es/pt *spelled* letters 0/8
+(Whisper writes Spanish letter names as words). See Known issues. *Latency:* the same 8 eval clips
+x 3 runs (**N=24** per stage) through the real voice path (Whisper small → qwen3:8b turn → Kokoro), M3
+Pro, before (`cpu`, whole-reply TTS, no warm-up) and after (`auto` = `mps`, sentence pipelining,
+warm-up):
+
+| Stage (ms) | Before p50 / p95 | After p50 / p95 |
+|---|---|---|
+| STT (per utterance) | 2 802 / 3 967 (cpu) | **1 783 / 2 461** (mps) |
+| TTS until the first audio | 599 / 1 936 (whole reply) | **186 / 695** (first sentence) |
+| Agent turn (LLM, contended) | 14 160 / 23 120 | 12 655 / 17 670 |
+| Voice turn: end of speech → first audio | 17 091 / 25 916 | 14 397 / 20 624 |
+
+Ollama was shared with another agent's scenario and eval runs during both measurements (an LLM call
+took 7.5 s / 6.6 s p50 instead of ~1 s alone), so the turn rows are dominated by contention and
+only the STT and TTS rows compare like for like; mps also competed with Ollama for the GPU. Taking
+the uncontended text turn (p50 2.5 s) instead, the voice turn to first audio estimates at **~5.9 s →
+~4.5 s** (an estimate, not a measurement). Cold start: the first TTS call took 532 ms before and
+280 ms after the 1.4 s warm-up. Whisper mps gave the same transcripts as cpu on all 8 clips.
+*Hands-free:* the detector ended at the right place on 24/24 runs (8 clips, white noise added at RMS
+0 / 150 / 400); 13 unit tests on synthetic arrays and 5 Playwright tests with a fake-microphone WAV.
 
 **Knowledge base (TASK-019, [report](docs/evals/2026-12-06-qwen3-8b-knowledge.md)).** Retrieval is pure code, measured on 28 labelled questions: right article first **21/22**, in the top 3 **22/22**. A question no article answers finds nothing in 5/6 cases; the miss is "What's the weather like in Denver tomorrow?", which matches the shipping article at 3.95, just over the 3.0 floor. Three conversations with a question mid-intake (qwen3:8b, N=3): the ticket completed **9/9**, the expected article was searched **9/9**, the reply named its title **9/9**, and no reply stated a number the passages don't (**9/9**). Adding the tool first cost two gate scenarios (14/18). With the description hint and the confirming nudge, the six gate scenarios passed **18/18** (the commit before: 18/18). Re-measured after rebasing onto TASK-015/018/020: gate 18/18, knowledge 9/9 on every rate, `kb_question_mid_intake` 3/3. The es/pt scenarios passed 14/18 (TASK-018 measured 16/18). `es_several_fields_first_turn` went 0/3: the category is again left out of the long Spanish message, a TASK-018 known issue. Replaying that turn without any TASK-019 change also gives 0/8. `pt_no_order_number_incomplete` was 2/3: one reply was in English. The integration lane passed 7/8: `correction_after_read_back` failed once by voice, see Known issues.
 
@@ -770,6 +823,16 @@ Found by the TASK-011 review walk and not fixed yet (its two blocking findings w
   for it, so `es_several_fields_first_turn` passes 1/3. A brief hint ("infer the category as you
   would in English") was tried: the model then saved the category but asked the customer to confirm
   it in prose (0/3), so it was dropped. See improvement 12.
+- **Spoken emails from the customer** (TASK-032): code understands "dana dot whitfield at example
+  dot com", but Whisper small often merges "at" / "arroba" into the next word ("atexample.com"), so
+  only 1/9 addresses said naturally came back right in a `say` → Whisper probe; the customer is then
+  asked again (the address is refused, never guessed). Spelling letter by letter in Spanish or
+  Portuguese isn't understood yet (Whisper writes "be", "de", "ele"). Typing stays the reliable path.
+- **Hands-free in a noisy room / with a blocked microphone** (TASK-032): the detector is
+  energy-based, so a TV or a second voice can keep a turn open until the 30 s limit; a microphone
+  macOS blocks (digital silence) costs two 8 s no-speech timeouts (~16 s) before the pause hint,
+  where push-to-talk reports it on the first recording. The web page's spelled email read-back is
+  not done (the browser's `speechSynthesis` says the address as written).
 - **Offline `make chat` in es/pt**: code-written lines switch language, but the offline Fake model's
   own questions stay English (it is a test double; the real model replies in the customer's language).
 - **Shared rate limit (TASK-033)**: while the database is down the per-instance fallback has no daily
@@ -810,18 +873,23 @@ item can be checked by re-running `make eval`.
    record (checked in TASK-011), but nothing enforces it: add a `check_heard` rule for the
    description (normalised substring of a customer message) and make the extraction eval's
    `description_verbatim` case compare against the utterance instead of "any value".
-6. **Spell emails in voice** letter by letter in the read-back (TTS → STT emails 0/2 today) and let
-   the customer spell theirs ("j o h n at …").
+6. **Spell emails in voice — done in TASK-032** (read-back spelled, TTS → STT emails 2/2; spoken and
+   spelled addresses normalised in en/es/pt). Left: the web page's `speechSynthesis` read-back,
+   Spanish / Portuguese letter names ("be", "ele"), and a stronger recogniser or an "at"-aware
+   prompt for Whisper so natural "… at example dot com" survives (1/9 today).
 7. **es/pt order-number prefix repair.** Spanish/Portuguese clips lost the `N` of `NG` or a digit
    (`MG559204`). Repair a one-letter prefix slip before validation and re-read it.
 8. **Keep the records of failing eval runs** (like `make scenarios --keep-records`), so a 1/3 failure
    can be read, not only counted.
 9. **LLM-as-judge** for summary quality and reply tone with a fixed rubric, reported next to the
    deterministic coverage, not instead of it.
-10. **Lower voice latency**: `INTAKE_STT_DEVICE=mps` as the default on Apple Silicon (2.3 s → ~0.7 s
-   per utterance, same transcripts) once CTranslate2's Metal backend is stable; then streaming STT
-   partials, streamed LLM tokens into sentence-by-sentence TTS, and barge-in through a realtime
-   framework (LiveKit / Pipecat) behind the `Channel` port. Voice turn p50 is 5.4 s today.
+10. **Lower voice latency — mostly done in TASK-032**: `mps` by default on Apple Silicon with a cpu
+   fallback, sentence-by-sentence TTS, warm-up before the greeting, barge-in by key press and
+   hands-free end-of-speech detection (STT p50 2.8 → 1.8 s, first audio 0.60 → 0.19 s under load).
+   Left: streaming STT partials and streamed LLM tokens (the first sentence could be said before the
+   turn ends; today code checks the whole reply first), barge-in by voice (needs echo cancellation:
+   the speaker would trigger the detector), a neural VAD (Silero) for noisy rooms, and a realtime
+   framework (LiveKit / Pipecat) behind the `Channel` port for telephony.
 11. **Scaling path** (not built; [docs/architecture.md § 9](docs/architecture.md)): the session runner
    is per conversation, so it can run as N stateless workers behind a websocket or telephony gateway;
    point the `ChatModel` port at vLLM / TGI or a hosted API; speech on GPU workers or a vendor behind

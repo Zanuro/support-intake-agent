@@ -131,6 +131,10 @@ flowchart LR
   Other errors are not failed over. Both models rate limited → the usual "a lot of requests" line.
   A fallback answer adds an INFO `errors[]` entry `model_fallback` ("answered by … (…)").
 - The web path installs and imports no local speech package (the `local` extra is for `make voice`).
+- `make web` (`local_app`) builds the API exactly like `api/index.py` (`app_from_environment`: an
+  invalid setting serves the unavailable demo) and mounts `public/` the way Vercel's CDN serves it.
+  The browser tests (TASK-028, `tests/e2e/`, `make test-e2e`) run that app in uvicorn and drive the
+  page in Chromium; one test app swaps only the recogniser through the `WebServices` seam.
 
 ## 3. One turn (voice; text skips STT/TTS)
 

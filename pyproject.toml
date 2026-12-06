@@ -28,6 +28,7 @@ local = [
 dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
+    "pytest-playwright>=0.10.0",
     "ruff>=0.8",
     "ty>=0.0.1a30",
     "uvicorn>=0.32",
@@ -59,4 +60,8 @@ testpaths = ["tests"]
 filterwarnings = ["error"]  # e.g. a pydantic serializer warning means a model holds a wrong type
 markers = [
     "integration: uses a real model runtime (Ollama LLM, Whisper STT, Kokoro TTS); needs them installed",
+    "e2e: drives the web page in Chromium against a local server (Playwright; `make test-e2e`)",
+    "live: loads the deployed demo over the internet (page and health only; `make test-live`)",
 ]
+# Browser and live tests run only in their own lanes (`make test-e2e`, `make test-live`).
+addopts = ["-m", "not e2e and not live"]

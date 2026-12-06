@@ -324,3 +324,15 @@ def test_the_page_says_what_memory_keeps_only_when_health_says_it_is_on():
 
     assert '<span id="memory-note" hidden>' in page and "kept for 30 days" in page
     assert 'ui.memoryNote.hidden = !health.memory || health.memory === "off"' in script
+
+
+def test_postgres_memory_without_its_database_url_makes_the_demo_unavailable_naming_it():
+    from intake_agent.web.composition import app_from_settings
+
+    settings = offline_settings(memory="postgres", session_secret=SecretStr(SECRET))
+    client = TestClient(app_from_settings(settings))
+
+    health = client.get("/api/health")
+
+    assert health.status_code == 503
+    assert any("DATABASE_URL" in p for p in health.json()["problems"])

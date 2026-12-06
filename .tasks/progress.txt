@@ -599,3 +599,11 @@
   conversation carries on. Hosted store needs Vercel terms acceptance → web memory off, owner steps in README.
 - qwen3:8b memory scenarios N=3 text: 12/12. Lesson: the unscripted Fake proposes a whole message as a
   field, so a "No, something new" answer counted as a re-ask → `end_turn(answered_recall=)`.
+
+## TASK-024 — Neon Postgres memory on the live demo + safer recall (2026-12-06)
+- Owner wanted Postgres in the personal Vercel scope; Vercel runs no containers, so Neon via the integration
+  (terms need one browser click by the owner; Upstash and Neon both stop at "Terms have not been accepted").
+- `PostgresMemoryStore`: psycopg 3, row per (key, conversation), upsert + prune in one transaction,
+  `prepare_threshold=None` for the Neon pooler, errors show class + SQLSTATE only.
+- `vercel env pull` returns integration secrets empty (sensitive) → verified the store live through the site.
+- Safer recall: note keeps the hashed email key; order number alone → ticket + kind of problem only.

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup chat voice web deploy demo scenarios eval check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
+.PHONY: help setup chat voice web deploy demo scenarios eval check format lint typecheck test test-unit test-integration test-postgres docker-test docker-test-integration next-task run-tasks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -60,6 +60,15 @@ test-unit: ## Hermetic tests: Fake adapters, no network, no keys
 
 test-integration: ## Real local models (Ollama LLM, Whisper STT, Kokoro TTS); needs them installed
 	uv run pytest tests/integration -q -m integration
+
+test-postgres: ## Postgres memory store against a throwaway Postgres in Docker (TASK-024)
+	docker rm -f intake-memory-pg >/dev/null 2>&1 || true
+	docker run -d --rm --name intake-memory-pg -e POSTGRES_USER=intake -e POSTGRES_PASSWORD=intake \
+		-e POSTGRES_DB=memory -p 55432:5432 postgres:17-alpine >/dev/null
+	until docker exec intake-memory-pg pg_isready -U intake -q; do sleep 1; done
+	INTAKE_TEST_DATABASE_URL=postgresql://intake:intake@127.0.0.1:55432/memory \
+		uv run pytest tests/unit/test_memory_postgres.py -q; status=$$?; \
+		docker rm -f intake-memory-pg >/dev/null; exit $$status
 
 docker-test: ## Green gate (check + unit tests) inside a clean container
 	docker compose run --rm --build test

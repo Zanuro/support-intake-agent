@@ -107,3 +107,46 @@ def test_the_session_secret_is_the_hosted_stores_key_when_no_memory_secret_is_se
     )
 
     assert make_memory(settings) is not None
+
+
+# --- Postgres (TASK-024): Neon via the Vercel integration -----------------------------------------
+
+
+def test_the_postgres_store_takes_the_neon_integration_variable_names():
+    neon = Settings.model_validate({"DATABASE_URL": "postgresql://u:p@neon.test/db"})
+    vercel = Settings.model_validate({"POSTGRES_URL": "postgresql://u:p@vercel.test/db"})
+    own = Settings.model_validate({"INTAKE_MEMORY_DATABASE_URL": "postgresql://u:p@own.test/db"})
+
+    assert neon.memory_database_url == SecretStr("postgresql://u:p@neon.test/db")
+    assert vercel.memory_database_url == SecretStr("postgresql://u:p@vercel.test/db")
+    assert own.memory_database_url == SecretStr("postgresql://u:p@own.test/db")
+
+
+def test_the_postgres_store_is_built_from_its_settings(tmp_path):
+    from intake_agent.memory.postgres import PostgresMemoryStore
+
+    settings = offline(
+        tmp_path,
+        memory="postgres",
+        memory_database_url="postgresql://u:p@neon.test/db",
+        memory_secret="s" * 32,
+    )
+
+    memory = make_memory(settings)
+
+    assert memory is not None and isinstance(memory.store, PostgresMemoryStore)
+
+
+@pytest.mark.parametrize(
+    ("missing", "named"),
+    [("memory_database_url", "DATABASE_URL"), ("memory_secret", "INTAKE_MEMORY_SECRET")],
+)
+def test_postgres_memory_without_its_url_or_secret_stops_startup(tmp_path, missing, named):
+    complete = {"memory_database_url": "postgresql://u:pw-0000@neon.test/db", "memory_secret": "s"}
+    settings = offline(tmp_path, memory="postgres", **{**complete, missing: None})
+
+    with pytest.raises(StartupError, match=named) as raised:
+        make_memory(settings)
+
+    assert isinstance(raised.value.cause, MemorySettingsError)
+    assert "pw-0000" not in str(raised.value)

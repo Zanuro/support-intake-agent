@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from pydantic import BaseModel, ConfigDict, SecretStr
 
 from intake_agent.clock import Clock
-from intake_agent.domain.memory import MemoryEntry, issue_line, memory_keys
+from intake_agent.domain.memory import EMAIL_KEY_PREFIX, MemoryEntry, issue_line, memory_keys
 from intake_agent.domain.record import ConversationRecord
 from intake_agent.memory.entries import Retention
 from intake_agent.memory.port import MemoryProblemKind, MemoryStore, MemoryStoreError
@@ -79,10 +79,19 @@ class CustomerMemory:
     def store(self) -> MemoryStore:
         return self._store
 
-    async def recall(self, identifiers: Sequence[str], *, exclude: str) -> Recalled:
+    async def recall(
+        self, identifiers: Sequence[str], *, exclude: str, verify_with: Sequence[str] = ()
+    ) -> Recalled:
         """Earlier conversations filed under any of `identifiers` (from `memory_keys`), newest
-        first, within the retention; never the conversation `exclude` (the current one)."""
+        first, within the retention; never the conversation `exclude` (the current one). Each is
+        `email_matched` when an email among `identifiers` or `verify_with` (the conversation's
+        other accepted identifiers) is the one that conversation gave."""
         keys = [hashed_key(self._secret, identifier) for identifier in identifiers]
+        emails = {
+            hashed_key(self._secret, identifier)
+            for identifier in [*identifiers, *verify_with]
+            if identifier.startswith(EMAIL_KEY_PREFIX)
+        }
         try:
             notes = await self._store.recall(keys)
         except MemoryStoreError as exc:
@@ -91,7 +100,10 @@ class CustomerMemory:
         found: dict[str, MemoryEntry] = {}
         for note in notes:
             if note.conversation_id != exclude and note.closed_at >= oldest:
-                found.setdefault(note.conversation_id, note)
+                matched = note.email_key is not None and note.email_key in emails
+                found.setdefault(
+                    note.conversation_id, note.model_copy(update={"email_matched": matched})
+                )
         return Recalled(entries=sorted(found.values(), key=lambda n: n.closed_at, reverse=True))
 
     async def remember(self, record: ConversationRecord) -> MemoryProblem | None:
@@ -99,7 +111,17 @@ class CustomerMemory:
         entry = entry_for(record)
         if entry is None:
             return None
-        keys = [hashed_key(self._secret, identifier) for identifier in memory_keys(record.draft)]
+        identifiers = memory_keys(record.draft)
+        keys = [hashed_key(self._secret, identifier) for identifier in identifiers]
+        email = next(
+            (
+                key
+                for key, i in zip(keys, identifiers, strict=True)
+                if i.startswith(EMAIL_KEY_PREFIX)
+            ),
+            None,
+        )
+        entry = entry.model_copy(update={"email_key": email})
         try:
             await self._store.remember(entry, keys)
         except MemoryStoreError as exc:

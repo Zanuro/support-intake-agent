@@ -56,6 +56,7 @@ class Line(StrEnum):
     ORDER_NUMBER_NOT_HEARD = "order_number_not_heard"
     EMAIL_NOT_HEARD = "email_not_heard"
     RECALL_TICKET = "recall_ticket"  # PRD 005: an earlier contact, recalled by code
+    RECALL_TICKET_SHORT = "recall_ticket_short"  # TASK-024: no issue line without the email
     RECALL_UNFINISHED = "recall_unfinished"
     RECALL_UNFINISHED_BLANK = "recall_unfinished_blank"
     RECALL_QUESTION = "recall_question"
@@ -233,6 +234,11 @@ CATALOG: Mapping[Line, Mapping[Language, str]] = {
         ES: 'Veo que nos contactó {when} por {category}: ticket {ticket_id}, "{issue}".',
         PT: "Vejo que você falou com a gente {when} sobre {category}: ticket {ticket_id}, "
         '"{issue}".',
+    },
+    Line.RECALL_TICKET_SHORT: {
+        EN: "I see you contacted us {when} about {category}: ticket {ticket_id}.",
+        ES: "Veo que nos contactó {when} por {category}: ticket {ticket_id}.",
+        PT: "Vejo que você falou com a gente {when} sobre {category}: ticket {ticket_id}.",
     },
     Line.RECALL_UNFINISHED: {
         EN: 'I see you contacted us {when} about "{issue}", but that request wasn\'t finished.',

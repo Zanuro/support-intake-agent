@@ -175,9 +175,20 @@ def claims_submitted(text: str) -> bool:
 
 def recall_line(contact: MemoryEntry, *, today: date, language: str, ask: bool) -> str:
     """An earlier contact memory recalled (PRD 005): when, the ticket and what it was about (never
-    a name or email), then, with `ask`, whether this conversation is about the same issue."""
+    a name or email), then, with `ask`, whether this conversation is about the same issue. What it
+    was about is said only when the customer gave that contact's email too (TASK-024)."""
     when = _when(contact.closed_at.date(), today, language)
-    if contact.ticket_id is not None and contact.category is not None:
+    issue = contact.issue if contact.email_matched else ""
+    if contact.ticket_id is not None and contact.category is not None and not issue:
+        category = say_value(FieldName.CATEGORY, contact.category, language)
+        said = line(
+            Line.RECALL_TICKET_SHORT,
+            language,
+            when=when,
+            category=category,
+            ticket_id=contact.ticket_id,
+        )
+    elif contact.ticket_id is not None and contact.category is not None:
         category = say_value(FieldName.CATEGORY, contact.category, language)
         said = line(
             Line.RECALL_TICKET,
@@ -187,8 +198,8 @@ def recall_line(contact: MemoryEntry, *, today: date, language: str, ask: bool) 
             ticket_id=contact.ticket_id,
             issue=contact.issue,
         )
-    elif contact.issue:
-        said = line(Line.RECALL_UNFINISHED, language, when=when, issue=contact.issue)
+    elif issue:
+        said = line(Line.RECALL_UNFINISHED, language, when=when, issue=issue)
     else:
         said = line(Line.RECALL_UNFINISHED_BLANK, language, when=when)
     return f"{said} {line(Line.RECALL_QUESTION, language)}" if ask else said

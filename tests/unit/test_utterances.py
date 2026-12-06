@@ -7,7 +7,9 @@ from intake_agent.domain.utterances import (
     is_farewell,
     is_plain_yes,
     same_issue_answer,
+    stated_category,
     stated_urgency,
+    stated_values,
 )
 
 
@@ -198,3 +200,48 @@ def test_an_explicit_urgency_is_read(said, urgency):
 )
 def test_anything_else_is_not_an_urgency_correction(said):
     assert stated_urgency(said) is None
+
+
+# --- An explicit category correction, read by code (TASK-031) -----------------------------
+
+
+@pytest.mark.parametrize(
+    ("said", "category"),
+    [
+        ("The category is a wrong item, not a damaged item.", "wrong_item"),
+        ("It's a wrong item, not a damaged item, that's the kind of problem.", "wrong_item"),
+        ("Actually the kind of problem is a shipping delay", "shipping_delay"),
+        ("change the category to billing please", "billing"),
+        ("The type of problem should be return or refund", "return_refund"),
+        ("category: damaged item", "damaged_item"),
+        ("La categoría es artículo equivocado, no artículo dañado.", "wrong_item"),
+        ("El tipo de problema es un retraso en el envío", "shipping_delay"),
+        ("A categoria é item errado, não item danificado.", "wrong_item"),
+        ("o tipo de problema é cobrança", "billing"),
+    ],
+)
+def test_an_explicit_category_is_read(said, category):
+    assert stated_category(said) == category
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "It's a wrong item.",  # no field named: left to the model
+        "Is the category a wrong item?",  # a question
+        "the category is billing or a refund, not sure",  # two categories
+        "the category is not a damaged item",  # only a negated category
+        "The kind of problem? I don't know",  # a question, no category
+        "the category is fine",  # no category phrase
+        "yes",
+    ],
+)
+def test_anything_else_is_not_a_category_correction(said):
+    assert stated_category(said) is None
+
+
+def test_every_explicitly_stated_value_is_collected_by_field():
+    said = "The category is a wrong item and the urgency is high."
+
+    assert stated_values(said) == {"category": "wrong_item", "urgency": "high"}
+    assert stated_values("yes, that's right") == {}

@@ -43,7 +43,7 @@ from intake_agent.domain.record import (
     Turn,
 )
 from intake_agent.domain.ticket import ProposedValues, TicketDraft, missing, to_ticket
-from intake_agent.domain.utterances import is_farewell, same_issue_answer, stated_urgency
+from intake_agent.domain.utterances import is_farewell, same_issue_answer, stated_values
 from intake_agent.error_log import record_error
 from intake_agent.llm import ChatModelErrorKind
 from intake_agent.memory import CustomerMemory
@@ -53,7 +53,7 @@ from intake_agent.storage import ConversationRepository, RecordKeeper, SavingSta
 GREETING = line(Line.GREETING, DEFAULT_LANGUAGE)
 SAVE_FAILED = line(Line.SAVE_FAILED, DEFAULT_LANGUAGE)
 OUTPUT_CLOSED = "output_closed"
-CORRECTION_SAVED_BY_CODE = "correction_saved_by_code"  # TASK-025, INFO
+CORRECTION_SAVED_BY_CODE = "correction_saved_by_code"  # TASK-025 / 031, INFO
 SAVED_TO_FALLBACK = line(Line.SAVED_TO_FALLBACK, DEFAULT_LANGUAGE)
 
 
@@ -323,14 +323,19 @@ class SessionRunner:
     def _stated_correction(
         self, record: ConversationRecord, state: IntakeState, said: str, *, turn: int
     ) -> IntakeState:
-        """An urgency the customer stated explicitly in answer to the read-back ("the urgency is
-        high, not medium") that the model's turn left unsaved is saved by code, through the same
-        validated update (TASK-025); code's read-back then shows it for the customer to confirm.
-        Only for turns the model answered: a busy turn is resent. Noted at INFO."""
-        stated = stated_urgency(said)
-        if stated is None or state.closed or state.draft.urgency == stated:
+        """A value the customer stated explicitly in answer to the read-back ("the urgency is high,
+        not medium", "the category is a wrong item") that the model's turn left unsaved is saved by
+        code, through the same validated update (TASK-025, TASK-031); code's read-back then shows
+        it for the customer to confirm. Only for turns the model answered: a busy turn is resent.
+        Noted at INFO, one entry per field."""
+        stated = {
+            field: value
+            for field, value in stated_values(said).items()
+            if getattr(state.draft, field.value) != value
+        }
+        if not stated or state.closed:
             return state
-        state, results = state.update(ProposedValues(urgency=stated))
+        state, results = state.update(ProposedValues(**{f.value: v for f, v in stated.items()}))
         record.field_events.extend(
             FieldEvent(
                 turn=turn,
@@ -342,8 +347,9 @@ class SessionRunner:
             for r in results
         )
         _sync(record, state)
-        message = f"urgency {stated} stated by the customer and not saved by the model"
-        self._error(record, ErrorStage.LLM, CORRECTION_SAVED_BY_CODE, message, logging.INFO)
+        for field, value in stated.items():
+            message = f"{field} {value} stated by the customer and not saved by the model"
+            self._error(record, ErrorStage.LLM, CORRECTION_SAVED_BY_CODE, message, logging.INFO)
         return state
 
     def _reply(

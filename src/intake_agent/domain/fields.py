@@ -219,12 +219,12 @@ URGENCY_HINT = f"Urgency is one of: {', '.join(Urgency)}."
 
 
 # A leading article ("a damaged item", "un artículo dañado", "um item danificado") changes nothing.
-_ARTICLES = frozenset({"a", "an", "the", "un", "una", "el", "la", "um", "uma", "o"})
+ARTICLES = frozenset({"a", "an", "the", "un", "una", "el", "la", "um", "uma", "o"})
 
 
 def _without_article(key: str) -> str:
     first, _, rest = key.partition(" ")
-    return rest if first in _ARTICLES and rest else key
+    return rest if first in ARTICLES and rest else key
 
 
 def _enum_value[E: StrEnum](raw: str, table: Mapping[str, E], hint: str) -> str:
@@ -258,6 +258,11 @@ def find_phrases[E: StrEnum](key: str, table: Mapping[str, E]) -> list[tuple[int
             if " ".join(words[i : i + size]) == phrase
         ]
     return sorted(found, key=lambda hit: hit[:2])
+
+
+def category_mentions(key: str) -> list[tuple[int, int, Category]]:
+    """Category phrases (the synonym table) in a phrase key, with their word spans."""
+    return find_phrases(key, _CATEGORY_SYNONYMS)
 
 
 # Deadline and time-pressure words: with them the customer implies an urgency the agent may

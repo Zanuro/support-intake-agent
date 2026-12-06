@@ -4,7 +4,14 @@ A clear yes gates `submit_ticket`; a plain goodbye closes the conversation witho
 Word lists include a few Spanish/Portuguese words (accents are stripped first). Pure code.
 """
 
-from intake_agent.domain.fields import phrase_key
+from collections.abc import Callable
+
+from intake_agent.domain.fields import (
+    ARTICLES,
+    FieldName,
+    category_mentions,
+    phrase_key,
+)
 
 
 def _words(text: str) -> frozenset[str]:
@@ -129,3 +136,56 @@ def stated_urgency(utterance: str) -> str | None:
         if word in _URGENCY_LEVELS and (i == 0 or words[i - 1] not in _LEVEL_NEGATIONS)
     }
     return levels.pop() if len(levels) == 1 else None
+
+
+# An explicit category correction ("the category is a wrong item, not a damaged item"), read by code
+# (TASK-031) like the urgency one: the field named and exactly one category phrase from the synonym
+# table that isn't negated.
+_CATEGORY_FIELD_PHRASES = (
+    "category",
+    "kind of problem",
+    "type of problem",
+    "categoria",
+    "tipo de problema",
+)
+
+
+def _negated(words: list[str], start: int) -> bool:
+    """The word before `start`, skipping articles ("not a damaged item"), is a negation."""
+    i = start - 1
+    while i >= 0 and words[i] in ARTICLES:
+        i -= 1
+    return i >= 0 and words[i] in _LEVEL_NEGATIONS
+
+
+def stated_category(utterance: str) -> str | None:
+    """'The category is a wrong item, not a damaged item' → 'wrong_item'; 'la categoría es
+    artículo equivocado' → 'wrong_item'; None for a question, no field named, or not exactly one
+    category."""
+    if "?" in utterance:
+        return None
+    key = phrase_key(utterance)
+    if not any(f" {phrase} " in f" {key} " for phrase in _CATEGORY_FIELD_PHRASES):
+        return None
+    words = key.split()
+    hits = category_mentions(key)
+    negated = [(start, end) for start, end, _ in hits if _negated(words, start)]
+    categories = {
+        category.value
+        for start, end, category in hits
+        if not any(n_start <= start and end <= n_end for n_start, n_end in negated)
+    }
+    return categories.pop() if len(categories) == 1 else None
+
+
+# Values a customer can state explicitly enough for code to save them when the model doesn't.
+_STATED_READERS: tuple[tuple[FieldName, Callable[[str], str | None]], ...] = (
+    (FieldName.CATEGORY, stated_category),
+    (FieldName.URGENCY, stated_urgency),
+)
+
+
+def stated_values(utterance: str) -> dict[FieldName, str]:
+    """Every value the message states explicitly (field named, one value), by field."""
+    stated = {field: read(utterance) for field, read in _STATED_READERS}
+    return {field: value for field, value in stated.items() if value is not None}

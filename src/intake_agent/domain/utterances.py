@@ -27,6 +27,15 @@ def is_clear_yes(utterance: str) -> bool:
     return bool(words & _YES_WORDS) and not words & _DOUBT_WORDS
 
 
+# Longer answers may carry a value ("yes, and my email is…"): they go to the model.
+_PLAIN_YES_MAX_WORDS = 6
+
+
+def is_plain_yes(utterance: str) -> bool:
+    """A short clear yes with nothing else in it: code can submit on it without the model."""
+    return is_clear_yes(utterance) and len(phrase_key(utterance).split()) <= _PLAIN_YES_MAX_WORDS
+
+
 _FAREWELL_WORDS = _words("bye,goodbye,byebye,ciao,adios,tchau,cya")
 # Small words allowed around a goodbye ("ok, thanks, bye for now").
 _FAREWELL_FILLER = _words(

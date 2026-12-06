@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict
 
 from intake_agent.domain.fields import FieldName
 from intake_agent.domain.ticket import FieldResult, ProposedValues, TicketDraft, apply, missing
-from intake_agent.domain.utterances import is_clear_yes
+from intake_agent.domain.utterances import is_clear_yes, is_plain_yes
 
 
 class Phase(StrEnum):
@@ -150,6 +150,17 @@ class IntakeState(BaseModel):
         to a read-back of this exact ticket: it changed, or something else was said since."""
         fresh = self.awaiting_confirmation or self.answers_read_back
         return self.phase is Phase.CONFIRMING and not (fresh and self.read_back == self.draft)
+
+    @property
+    def confirmed_by_reply(self) -> bool:
+        """This turn is a plain yes to a read-back of the current ticket: code submits it without
+        asking the model (which sometimes forgets `submit_ticket` on a bare "yes")."""
+        return (
+            self.phase is Phase.CONFIRMING
+            and self.answers_read_back
+            and self.read_back == self.draft
+            and is_plain_yes(self.utterance)
+        )
 
     def read_back_given(self) -> "IntakeState":
         """The customer was just read this draft; a later clear yes confirms exactly it."""

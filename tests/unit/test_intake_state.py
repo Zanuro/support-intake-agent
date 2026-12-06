@@ -347,3 +347,20 @@ def test_after_a_fresh_read_back_a_clear_yes_submits_again():
 
     assert not state.needs_read_back
     assert state.begin_turn("yes, that's right").submit().close_reason is CloseReason.CONFIRMED
+
+
+def test_a_plain_yes_right_after_the_read_back_lets_code_submit_without_the_model():
+    assert read_back_state().begin_turn("Yes, correct.").confirmed_by_reply
+
+
+@pytest.mark.parametrize(
+    "said", ["Yes, and my email is ana at mail dot com, please add it", "hmm, not sure"]
+)
+def test_an_answer_that_is_not_a_plain_yes_is_left_to_the_model(said):
+    assert not read_back_state().begin_turn(said).confirmed_by_reply
+
+
+def test_a_plain_yes_that_does_not_answer_a_read_back_confirms_nothing():
+    stale = read_back_state().begin_turn("what happens next?").end_turn(call_cap_hit=False)
+    assert not stale.begin_turn("yes").confirmed_by_reply
+    assert not complete_state(utterance="yes").confirmed_by_reply  # never read back

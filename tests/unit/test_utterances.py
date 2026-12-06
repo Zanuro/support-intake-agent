@@ -2,7 +2,7 @@
 
 import pytest
 
-from intake_agent.domain.utterances import is_clear_yes, is_farewell
+from intake_agent.domain.utterances import is_clear_yes, is_farewell, is_plain_yes
 
 
 @pytest.mark.parametrize(
@@ -57,3 +57,22 @@ def test_plain_goodbye(said):
 )
 def test_not_a_plain_goodbye(said):
     assert not is_farewell(said)
+
+
+@pytest.mark.parametrize(
+    "said", ["Yes, correct.", "yes that's right", "great, thanks", "Sí, correcto"]
+)
+def test_a_short_clear_yes_is_a_plain_yes(said):
+    assert is_plain_yes(said)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Yes, and my email is ana at mail dot com, please add it",  # carries a value
+        "No, wait",
+        "Yes but the urgency is low",
+    ],
+)
+def test_a_long_or_doubtful_answer_is_not_a_plain_yes(said):
+    assert not is_plain_yes(said)

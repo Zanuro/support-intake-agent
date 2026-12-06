@@ -4,10 +4,14 @@ No vendor imports. Audio is the speech port's 16-bit mono PCM (`intake_agent.spe
 """
 
 import asyncio
+from collections.abc import Callable
 from enum import StrEnum
 from typing import Protocol
 
 from intake_agent.speech import Audio
+
+# Called with each recorded block of 16-bit mono PCM (TASK-032: hands-free listening).
+type BlockListener = Callable[[bytes], None]
 
 
 class AudioErrorKind(StrEnum):
@@ -54,9 +58,12 @@ class AudioIO(Protocol):
         """Startup check; raises `AudioDeviceUnavailableError` with the fix."""
         ...
 
-    async def record(self, stop: asyncio.Event) -> Audio | None:
+    async def record(
+        self, stop: asyncio.Event, on_block: BlockListener | None = None
+    ) -> Audio | None:
         """One utterance, recorded until `stop` is set; None when there is no more input (a
-        file-driven source ran out). Raises `AudioError`."""
+        file-driven source ran out). `on_block` gets each block of PCM as it is recorded, on the
+        event loop (hands-free end-of-speech detection). Raises `AudioError`."""
         ...
 
     async def play(self, audio: Audio, stop: asyncio.Event | None = None) -> bool:

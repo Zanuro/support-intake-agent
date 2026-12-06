@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import Sequence
 
-from intake_agent.audio.port import AudioDeviceUnavailableError, AudioError
+from intake_agent.audio.port import AudioDeviceUnavailableError, AudioError, BlockListener
 from intake_agent.speech import Audio
 
 
@@ -31,7 +31,13 @@ class FakeAudio:
         if self._unavailable is not None:
             raise self._unavailable
 
-    async def record(self, stop: asyncio.Event) -> Audio | None:
+    async def record(
+        self, stop: asyncio.Event, on_block: BlockListener | None = None
+    ) -> Audio | None:
+        """With `on_block`, the next recording is handed over in blocks first (all at once, as
+        fast as the listener takes them) until `stop` is set."""
+        if on_block is not None and self._recordings and isinstance(self._recordings[0], Audio):
+            await _hand_over(self._recordings[0], on_block, stop)
         await stop.wait()
         if not self._recordings:
             return None
@@ -53,3 +59,14 @@ class FakeAudio:
             return True
         self.stopped += 1
         return False
+
+
+FAKE_BLOCK_BYTES = 1024  # 32 ms at 16 kHz, like a microphone block
+
+
+async def _hand_over(recording: Audio, on_block: BlockListener, stop: asyncio.Event) -> None:
+    for start in range(0, len(recording.pcm), FAKE_BLOCK_BYTES):
+        if stop.is_set():
+            return
+        on_block(recording.pcm[start : start + FAKE_BLOCK_BYTES])
+        await asyncio.sleep(0)

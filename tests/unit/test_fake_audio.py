@@ -25,3 +25,22 @@ async def test_a_slow_playback_ends_early_when_stopped():
 
     assert await asyncio.wait_for(playing, timeout=1) is False
     assert audio.played == [REPLY] and audio.stopped == 1
+
+
+SPOKEN = Audio(pcm=b"\x10\x00" * 16_000, sample_rate=16_000)  # 1 s
+
+
+async def test_a_recording_is_handed_over_block_by_block_until_the_listener_stops_it():
+    audio = FakeAudio([SPOKEN])
+    stop = asyncio.Event()
+    blocks = []
+
+    def listen(block):
+        blocks.append(block)
+        if len(blocks) == 3:  # the end-of-speech detector decides
+            stop.set()
+
+    recorded = await asyncio.wait_for(audio.record(stop, listen), timeout=5)
+
+    assert len(blocks) == 3 and all(blocks)
+    assert recorded == SPOKEN

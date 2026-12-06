@@ -159,6 +159,11 @@ class Settings(BaseSettings):
     voice_max_record_s: float = Field(default=30.0, gt=0)  # a recording stops by itself then
     # From this many unclear utterances in a row, the re-ask suggests typing instead.
     voice_misses_before_typing: int = Field(default=2, ge=1)
+    # Hands-free (TASK-032): listen after each reply; an end-of-speech detector stops the
+    # recording after `voice_silence_s` of silence, or gives up after `voice_no_speech_s`.
+    voice_mode: Literal["push_to_talk", "hands_free"] = "push_to_talk"
+    voice_silence_s: float = Field(default=0.8, gt=0)
+    voice_no_speech_s: float = Field(default=8.0, gt=0)
 
     @field_validator(
         "llm_reasoning_effort",

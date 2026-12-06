@@ -12,6 +12,7 @@ from typing import Protocol, Self
 
 from intake_agent.audio.port import (
     AudioDeviceUnavailableError,
+    BlockListener,
     MicrophoneBlockedError,
     PlaybackFailedError,
     RecordingFailedError,
@@ -118,13 +119,20 @@ class SoundDeviceAudio:
         """Startup check: there is a default microphone (if needed) and speaker."""
         await asyncio.to_thread(self._check_devices)
 
-    async def record(self, stop: asyncio.Event) -> Audio | None:
-        """Record from the default microphone until `stop` is set."""
+    async def record(
+        self, stop: asyncio.Event, on_block: BlockListener | None = None
+    ) -> Audio | None:
+        """Record from the default microphone until `stop` is set; each block also goes to
+        `on_block`, on the event loop."""
         sd = self._lib()
         chunks: list[bytes] = []
+        loop = asyncio.get_running_loop()
 
         def collect(block: Buffer, frames: int, time: object, status: object) -> None:
-            chunks.append(bytes(block))
+            data = bytes(block)
+            chunks.append(data)
+            if on_block is not None:
+                loop.call_soon_threadsafe(on_block, data)
 
         try:  # opening can block (macOS asks for microphone permission the first time)
             stream = await asyncio.to_thread(_open_input, sd, collect)

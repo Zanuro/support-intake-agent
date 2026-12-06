@@ -17,6 +17,7 @@ from pydantic import SecretStr
 from intake_agent.agent import IntakeAgent, Summariser
 from intake_agent.audio import AudioError, AudioIO
 from intake_agent.audio.sounddevice_adapter import SoundDeviceAudio, load_sounddevice
+from intake_agent.audio.vad import VadSettings
 from intake_agent.audio.wav_files import WavFileAudio
 from intake_agent.channels import Channel, TextChannel
 from intake_agent.channels.text import read_line
@@ -409,4 +410,10 @@ def voice_options(settings: Settings) -> VoiceOptions:
         max_record_s=settings.voice_max_record_s,
         misses_before_typing=settings.voice_misses_before_typing,
         barge_in=settings.voice_input_dir is None,  # Enter while it speaks: the keyboard is there
+        hands_free=settings.voice_mode == "hands_free",
+        vad=VadSettings(
+            silence_s=settings.voice_silence_s,
+            no_speech_s=settings.voice_no_speech_s,
+            max_s=settings.voice_max_record_s,
+        ),
     )

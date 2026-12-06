@@ -11,6 +11,7 @@ from pathlib import Path
 from intake_agent.audio.port import (
     AudioDeviceUnavailableError,
     AudioIO,
+    BlockListener,
     PlaybackFailedError,
     RecordingFailedError,
 )
@@ -40,8 +41,11 @@ class WavFileAudio:
         if self._speaker is not None:
             await self._speaker.check_ready()
 
-    async def record(self, stop: asyncio.Event) -> Audio | None:
-        """The next utterance file, or None when all have been said."""
+    async def record(
+        self, stop: asyncio.Event, on_block: BlockListener | None = None
+    ) -> Audio | None:
+        """The next utterance file, or None when all have been said (whole files: no blocks
+        for a listener, the file is the utterance)."""
         if self._pending is None:
             self._pending = await asyncio.to_thread(_utterance_files, self._input_dir)
         if not self._pending:

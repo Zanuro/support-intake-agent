@@ -4,11 +4,14 @@ microphone/speaker (FakeAudio), the recogniser and the voice. No device, no mode
 import asyncio
 import io
 import logging
+import math
+import struct
 
 import pytest
 
 from intake_agent.audio import MicrophoneBlockedError, PlaybackFailedError
 from intake_agent.audio.fake import FakeAudio
+from intake_agent.audio.vad import VadSettings
 from intake_agent.channels import ChannelClosedError, EndOfInput, Utterance
 from intake_agent.channels.voice import VoiceChannel, VoiceOptions
 from intake_agent.domain.record import SttInfo
@@ -351,10 +354,10 @@ class RecordingAudio(FakeAudio):
         self.started = asyncio.Event()
         self.cancelled = False
 
-    async def record(self, stop):
+    async def record(self, stop, on_block=None):
         self.started.set()
         try:
-            return await super().record(stop)
+            return await super().record(stop, on_block)
         except asyncio.CancelledError:
             self.cancelled = True
             raise
@@ -564,3 +567,147 @@ async def test_without_barge_in_a_reply_is_always_played_to_the_end():
 
     assert audio.stopped == 0
     assert channel.take_problems() == []
+
+
+# --- hands-free: end of speech found by the detector (TASK-032) ---------------------------------
+
+
+def synthetic(*parts):
+    """16 kHz audio from (kind, seconds) parts: "speech" is a 220 Hz tone, "quiet" is silence."""
+    samples = []
+    for kind, seconds in parts:
+        count = round(seconds * 16_000)
+        if kind == "speech":
+            samples += [
+                round(6000 * math.sin(2 * math.pi * 220 * i / 16_000)) for i in range(count)
+            ]
+        else:
+            samples += [0] * count
+    return Audio(pcm=struct.pack(f"<{len(samples)}h", *samples), sample_rate=16_000)
+
+
+HANDS_FREE = VoiceOptions(hands_free=True, vad=VadSettings(no_speech_s=8.0))
+UTTERANCE = synthetic(("quiet", 0.5), ("speech", 1.0), ("quiet", 2.0))
+SILENT_LISTEN = synthetic(("quiet", 9.0))
+
+
+async def test_hands_free_listens_without_enter_and_stops_after_the_silence():
+    stt = FakeSpeechToText([heard("my order is NG-482913")])
+    channel, output = make_channel(
+        keys=Keys(None), stt=stt, audio=FakeAudio([UTTERANCE]), options=HANDS_FREE
+    )
+
+    said = await receive(channel)  # no key is ever pressed
+
+    assert said.text == "my order is NG-482913"
+    [clip] = stt.heard  # cropped to the speech, with a little margin either side
+    assert clip.duration_s == pytest.approx(0.3 + 1.0 + 0.3, abs=0.07)
+    shown = output.getvalue()
+    assert "Listening" in shown and "Press Enter to talk" not in shown
+    assert said.stt.audio_ms == round(clip.duration_s * 1000)
+
+
+async def test_hands_free_with_nothing_said_listens_again_and_records_the_timeout():
+    stt = FakeSpeechToText([heard("yes")])
+    audio = FakeAudio([SILENT_LISTEN, UTTERANCE])
+    channel, output = make_channel(keys=Keys(None), stt=stt, audio=audio, options=HANDS_FREE)
+
+    said = await receive(channel)
+
+    assert said.text == "yes"
+    assert len(stt.heard) == 1  # the silent listen never reached the recogniser
+    assert [(p.stage, p.kind, p.failure) for p in channel.take_problems()] == [
+        ("audio", "no_speech", False)
+    ]
+    assert output.getvalue().count("Listening") == 2
+
+
+async def test_hands_free_pauses_after_repeated_silence_and_waits_for_enter_or_typing():
+    keys = TerminalKeys()
+    audio = FakeAudio([SILENT_LISTEN, SILENT_LISTEN])
+    channel, output = make_channel(keys=keys, audio=audio, options=HANDS_FREE)
+
+    turn = asyncio.create_task(channel.receive())
+    for _ in range(100):  # until it has given up listening
+        await asyncio.sleep(0.01)
+        if "Press Enter to talk" in output.getvalue():
+            break
+    keys.type("NG-482913\n")
+    said = await asyncio.wait_for(turn, timeout=5)
+
+    assert said == Utterance(text="NG-482913")
+    assert "paused" in output.getvalue()
+    assert [p.kind for p in channel.take_problems()] == ["no_speech", "no_speech"]
+
+
+async def test_enter_while_listening_hands_free_stops_and_uses_what_was_recorded():
+    keys = TerminalKeys()
+    stt = FakeSpeechToText([heard("a long story")])
+    endless = synthetic(("speech", 20.0))  # the detector would wait for the 30 s limit
+    audio = SlowAudio([endless])
+    channel, _ = make_channel(keys=keys, stt=stt, audio=audio, options=HANDS_FREE)
+
+    turn = asyncio.create_task(channel.receive())
+    await asyncio.sleep(0.05)
+    keys.type(ENTER)
+    said = await asyncio.wait_for(turn, timeout=5)
+
+    assert said.text == "a long story"
+    assert len(stt.heard) == 1
+
+
+async def test_a_line_typed_while_listening_hands_free_is_the_answer():
+    keys = TerminalKeys()
+    channel, _ = make_channel(
+        keys=keys, audio=SlowAudio([synthetic(("quiet", 20.0))]), options=HANDS_FREE
+    )
+
+    turn = asyncio.create_task(channel.receive())
+    await asyncio.sleep(0.05)
+    keys.type("NG-482913\n")
+
+    assert await asyncio.wait_for(turn, timeout=5) == Utterance(text="NG-482913")
+
+
+async def test_hands_free_unclear_speech_asks_again_without_mentioning_enter():
+    stt = FakeSpeechToText([Transcript.empty(1.6), heard("yes")])
+    tts = FakeTextToSpeech()
+    audio = FakeAudio([UTTERANCE, UTTERANCE])
+    channel, _ = make_channel(keys=Keys(None), stt=stt, tts=tts, audio=audio, options=HANDS_FREE)
+
+    said = await receive(channel)
+
+    assert said.text == "yes"
+    assert all_said(tts) == "Sorry, I didn't catch that. Please say it again."
+
+
+async def test_after_a_barge_in_hands_free_listens_at_once():
+    keys = TerminalKeys()
+    stt = FakeSpeechToText([heard("yes")])
+    audio = FakeAudio([UTTERANCE], play_s=5)
+    options = VoiceOptions(hands_free=True, barge_in=True)
+    channel, _ = make_channel(keys=keys, stt=stt, audio=audio, options=options)
+
+    speaking = asyncio.create_task(channel.send("Is that all correct?"))
+    await asyncio.sleep(0.02)
+    keys.type(ENTER)
+    await asyncio.wait_for(speaking, timeout=1)
+    said = await receive(channel)
+
+    assert said.text == "yes"  # the Enter that cut the reply did not stop the listening too
+
+
+class SlowAudio(FakeAudio):
+    """Hands a recording over at the pace of a real microphone (one 32 ms block per 32 ms)."""
+
+    async def record(self, stop, on_block=None):
+        recording = self._recordings.pop(0)
+        assert isinstance(recording, Audio)
+        for start in range(0, len(recording.pcm), 1024):
+            if stop.is_set():
+                return Audio(pcm=recording.pcm[:start], sample_rate=16_000)
+            if on_block is not None:
+                on_block(recording.pcm[start : start + 1024])
+            await asyncio.sleep(0.032)
+        await stop.wait()
+        return recording

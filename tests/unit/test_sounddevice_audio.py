@@ -219,3 +219,21 @@ async def test_barge_in_stops_playback_at_once_and_drops_what_is_still_queued(mo
     [stream] = sd.played
     assert 0 < len(stream.written) < len(reply.pcm)
     assert stream.aborted and stream.closed
+
+
+async def test_each_microphone_block_reaches_the_listener_on_the_event_loop():
+    sd = StandInSoundDevice(mic_chunks=[VOICE_CHUNK, VOICE_CHUNK])
+    loop_thread = threading.current_thread()
+    heard = []
+    stop = asyncio.Event()
+
+    def listen(block):
+        heard.append((block, threading.current_thread()))
+        if len(heard) == 2:
+            stop.set()
+
+    recorded = await asyncio.wait_for(SoundDeviceAudio(lambda: sd).record(stop, listen), 5)
+
+    assert [block for block, _ in heard] == [VOICE_CHUNK, VOICE_CHUNK]
+    assert all(thread is loop_thread for _, thread in heard)
+    assert recorded == Audio(pcm=VOICE_CHUNK * 2, sample_rate=16_000)

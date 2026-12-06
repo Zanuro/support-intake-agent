@@ -50,6 +50,7 @@ class Line(StrEnum):
     RATE_LIMITED = "rate_limited"
     DIDNT_GET_THAT = "didnt_get_that"
     DIDNT_CATCH = "didnt_catch"
+    DIDNT_CATCH_HANDS_FREE = "didnt_catch_hands_free"  # TASK-032: no Enter to press
     OFFER_TYPING = "offer_typing"
     CANNOT_HEAR = "cannot_hear"
     VOICE_UNAVAILABLE = "voice_unavailable"
@@ -197,6 +198,11 @@ CATALOG: Mapping[Line, Mapping[Language, str]] = {
         EN: "Sorry, I didn't catch that. Please press Enter and say it again.",
         ES: "Perdone, no le entendí. Pulse Enter y dígalo otra vez.",
         PT: "Desculpe, não entendi. Aperte Enter e diga de novo.",
+    },
+    Line.DIDNT_CATCH_HANDS_FREE: {
+        EN: "Sorry, I didn't catch that. Please say it again.",
+        ES: "Perdone, no le entendí. Dígalo otra vez, por favor.",
+        PT: "Desculpe, não entendi. Diga de novo, por favor.",
     },
     Line.OFFER_TYPING: {
         EN: "Sorry, I still didn't catch that. You can also type your answer and press Enter.",

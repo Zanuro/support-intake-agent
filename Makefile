@@ -11,8 +11,9 @@ MEMORY ?= files
 chat: ## Text conversation in the terminal (remembers returning customers in data/memory; MEMORY=off to forget)
 	INTAKE_MEMORY=$(MEMORY) uv run python -m intake_agent
 
-voice: ## Push-to-talk voice conversation (real local models: Ollama, Whisper, Kokoro; MEMORY=off to forget)
-	INTAKE_USE_FAKES=false INTAKE_MEMORY=$(MEMORY) uv run python -m intake_agent --voice
+HANDS_FREE ?=
+voice: ## Voice conversation (real local models: Ollama, Whisper, Kokoro); push-to-talk, HANDS_FREE=1 to just talk; MEMORY=off to forget
+	INTAKE_USE_FAKES=false INTAKE_MEMORY=$(MEMORY) $(if $(HANDS_FREE),INTAKE_VOICE_MODE=hands_free) uv run python -m intake_agent --voice
 
 PORT ?= 8000
 STARTS ?= 1000

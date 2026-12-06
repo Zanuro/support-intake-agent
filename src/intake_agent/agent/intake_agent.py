@@ -113,6 +113,7 @@ class IntakeAgent:
                 response = await self._complete(turn, messages)
             except ChatModelError as exc:
                 return turn.gave_up_on_model(exc)
+            turn.note_fallback(response)
             if response.tool_calls:
                 messages.extend(turn.run_tools(response))
                 # Code writes the closing line / the read-back; after a search the model still
@@ -182,6 +183,7 @@ class _Turn:
         self.answer_before_nudge = ""
         self.model_failed = False
         self.model_busy = False
+        self.fallback_models: set[str] = set()  # fallback models that answered this turn
 
     def should_nudge(self, response: ModelResponse, calls_left: int) -> bool:
         """A first prose-only answer may be a skipped call: while required fields are missing (an
@@ -265,6 +267,14 @@ class _Turn:
                 self.lookups.append(tool.lookup)
             messages.append(ChatMessage(role=Role.TOOL, content=tool.content, tool_name=call.name))
         return messages
+
+    def note_fallback(self, response: ModelResponse) -> None:
+        """Which model answered, when it wasn't the primary: once per turn and model, with the
+        first call's reason (e.g. the daily cap hit, then the same model skipped)."""
+        fallback = response.fallback
+        if fallback is not None and fallback.model_id not in self.fallback_models:
+            self.fallback_models.add(fallback.model_id)
+            self.problem(ProblemKind.MODEL_FALLBACK, fallback.note)
 
     def problem(self, kind: ProblemKind | ChatModelErrorKind, message: str) -> None:
         self.problems.append(TurnProblem(kind=kind, message=message))

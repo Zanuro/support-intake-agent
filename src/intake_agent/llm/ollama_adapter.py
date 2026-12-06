@@ -60,7 +60,7 @@ class OllamaChatModel:
 
     async def complete_json(
         self, messages: Sequence[ChatMessage], schema: dict[str, JsonValue]
-    ) -> str:
+    ) -> ModelResponse:
         """Ollama's structured output: `format` constrains decoding to the JSON schema."""
         with self._translated_errors():
             response = await self._client.chat(
@@ -70,7 +70,7 @@ class OllamaChatModel:
                 think=False,
                 keep_alive=self._keep_alive,
             )
-        return response.message.content or ""
+        return ModelResponse(text=response.message.content or "")
 
     async def check_ready(self) -> None:
         """Startup check: Ollama answers and the configured model is pulled."""

@@ -100,6 +100,7 @@ flowchart LR
 
     subgraph groq["Groq (OpenAI-compatible)"]
         chat[("qwen/qwen3.8-27b<br/>/chat/completions")]
+        backup[("openai/gpt-oss-20b<br/>fallback, own quota")]
         whisper[("whisper-large-v3-turbo<br/>/audio/transcriptions")]
     end
 
@@ -109,7 +110,8 @@ flowchart LR
     api --> token
     api --> runner
     api --> stt
-    runner -- "OpenAICompatibleChatModel" --> chat
+    runner -- "FallbackChatModel → OpenAICompatibleChatModel" --> chat
+    runner -. "429 → at once (a daily cap: skipped until Retry-After)" .-> backup
     stt --> whisper
     compose -. builds .-> api
 ```
@@ -118,6 +120,12 @@ flowchart LR
   expired token is a 400 before anything runs. The final record (with the summary) is returned to
   the page; nothing is stored server-side.
 - `GET /api/health` checks the settings and `GET /models` once per page load; turns don't re-check.
+- Fallback on quota (TASK-022, `INTAKE_LLM_FALLBACK_MODEL`): `FallbackChatModel` sends each call
+  (turns and the summary) to the first model not known to be over its daily cap; a 429 moves the
+  call to `openai/gpt-oss-20b` at once. A daily-cap 429 (TPD/RPD, or Retry-After over 60 s) is kept
+  in the instance's `DailyCaps` (shared by its requests) until the Retry-After (default 10 min).
+  Other errors are not failed over. Both models rate limited → the usual "a lot of requests" line.
+  A fallback answer adds an INFO `errors[]` entry `model_fallback` ("answered by … (…)").
 - The web path installs and imports no local speech package (the `local` extra is for `make voice`).
 
 ## 3. One turn (voice; text skips STT/TTS)

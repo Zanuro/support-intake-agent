@@ -47,11 +47,27 @@ class ToolSpec(BaseModel):
     parameters: dict[str, JsonValue]
 
 
+class Fallback(BaseModel):
+    """A model later in a fallback chain answered (TASK-022): which one, and why the ones before
+    it didn't (e.g. "groq:qwen/qwen3.8-27b rate limited: daily cap")."""
+
+    model_config = ConfigDict(frozen=True)
+
+    model_id: str
+    reason: str
+
+    @property
+    def note(self) -> str:
+        """How the record says it: "answered by <model> (<reason>)"."""
+        return f"answered by {self.model_id} ({self.reason})"
+
+
 class ModelResponse(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     text: str = ""
     tool_calls: list[ToolCall] = []
+    fallback: Fallback | None = None  # set only when a fallback model gave this answer
 
 
 class ChatModel(Protocol):
@@ -73,8 +89,9 @@ class StructuredChatModel(Protocol):
 
     async def complete_json(
         self, messages: Sequence[ChatMessage], schema: dict[str, JsonValue]
-    ) -> str:
-        """The model's raw answer: JSON text meant to match `schema` (untrusted, unvalidated)."""
+    ) -> ModelResponse:
+        """The model's raw answer as `text`: JSON text meant to match `schema` (untrusted,
+        unvalidated); `fallback` says when a fallback model gave it."""
         ...
 
 

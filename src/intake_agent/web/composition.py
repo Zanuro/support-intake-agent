@@ -28,6 +28,7 @@ from intake_agent.factory import (
 )
 from intake_agent.knowledge import KnowledgeBase, NoKnowledge
 from intake_agent.llm import ChatModelError
+from intake_agent.llm.fallback import DailyCaps
 from intake_agent.llm.openai_compatible import provider_label
 from intake_agent.session import SessionRunner
 from intake_agent.speech import RecordedAudio, RecordingToText, SpeechError, Transcript
@@ -91,12 +92,17 @@ def services_from_settings(
     knowledge, knowledge_problems = _knowledge(settings)
     problems = _config_problems(settings) + knowledge_problems
     recogniser = _recogniser(settings, transport)
+    # The instance's memory of which models are over their daily quota: every request's models
+    # share it, so a capped model is skipped until its cap ends, not asked again per request.
+    caps = DailyCaps(SystemClock())
 
     @asynccontextmanager
     async def open_runner() -> AsyncGenerator[SessionRunner]:
         """A fresh runner per request: models checked once in /api/health, not per turn; the
         record lives in memory for the request and goes back to the browser."""
-        async with open_models(settings, check_ready=False, transport=transport) as models:
+        async with open_models(
+            settings, check_ready=False, transport=transport, caps=caps
+        ) as models:
             yield make_session_runner(
                 settings, models, InMemoryConversationRepository(), knowledge=knowledge
             )
@@ -110,6 +116,7 @@ def services_from_settings(
             mode=_mode(settings),
             chat_model=_chat_model(settings),
             stt_model=recogniser.model_id if recogniser is not None else NO_STT,
+            chat_fallback_model=_chat_fallback_model(settings),
             problems=found,
         )
 
@@ -236,3 +243,8 @@ def _mode(settings: Settings) -> str:
 
 def _chat_model(settings: Settings) -> str:
     return "fake-scripted" if settings.use_fakes else settings.llm_model
+
+
+def _chat_fallback_model(settings: Settings) -> str | None:
+    hosted = not settings.use_fakes and settings.llm_provider == "openai_compatible"
+    return settings.llm_fallback_model if hosted else None

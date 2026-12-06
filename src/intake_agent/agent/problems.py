@@ -19,6 +19,8 @@ class ProblemKind(StrEnum):
     PREMATURE_SUBMIT_CLAIM = "premature_submit_claim"
     IMITATED_READ_BACK = "imitated_read_back"  # the model wrote its own read-back
     KNOWLEDGE_SEARCH_FAILED = "knowledge_search_failed"  # the knowledge base couldn't be searched
+    # Not a failure: a fallback model answered because the primary was rate limited (TASK-022).
+    MODEL_FALLBACK = "model_fallback"
 
 
 class TurnProblem(BaseModel):

@@ -252,7 +252,7 @@ async def test_structured_answer_is_constrained_to_the_schema_and_returned_as_ra
         SUMMARY_SCHEMA,
     )
 
-    assert raw == '{"summary": "Tent pole snapped."}'  # parsed and validated by the caller
+    assert raw == ModelResponse(text='{"summary": "Tent pole snapped."}')  # the caller validates
     [sent] = stub.requests
     assert sent["format"] == SUMMARY_SCHEMA  # Ollama constrains decoding to this JSON schema
     assert sent["think"] is False

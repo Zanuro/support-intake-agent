@@ -102,7 +102,7 @@ class VoiceChannel:
 
     async def send(self, text: str, language: str | None = None) -> None:
         """Print the reply as written and speak it in `language` (None: the last one) with ids
-        spelled out (see `speakable`)."""
+        and email addresses spelled out (see `speakable`)."""
         if language is not None:
             self._language = language
         await self._say(text)
@@ -143,7 +143,7 @@ class VoiceChannel:
         self._write(f"{AGENT_PREFIX}{text}\n")
         try:
             with _timed("tts"):
-                spoken = await self._tts.synthesize(speakable(text), self._language)
+                spoken = await self._tts.synthesize(speakable(text, self._language), self._language)
         except SpeechError as exc:
             self._problem(ErrorStage.TTS, exc.kind, str(exc))
             self._write(f"{line(Line.VOICE_UNAVAILABLE, self._language)}\n")

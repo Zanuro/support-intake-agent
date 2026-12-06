@@ -6,6 +6,8 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, ConfigDict
 
+from intake_agent.domain.fields import spoken_email
+
 
 class FieldOutcome(BaseModel):
     """One field of one case: the labelled value and the value the system stored."""
@@ -167,11 +169,9 @@ _EMAIL = re.compile(r"[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}")
 
 
 def email_in(text: str) -> str | None:
-    """The first email address in a transcript, written or spoken ("ana dot silva at example
-    dot com"), lowercased."""
-    spoken = re.sub(r"\s+dot\s+", ".", f" {text.lower()} ")
-    spoken = re.sub(r"\s+at\s+", "@", spoken)
-    found = _EMAIL.search(spoken)
+    """The first email address in a transcript, written, spoken ("ana dot silva at example dot
+    com") or spelled ("D-A-N-A at …"), read the way the domain's email normaliser reads it."""
+    found = _EMAIL.search(spoken_email(text))
     return found.group().rstrip(".") if found else None
 
 

@@ -214,6 +214,16 @@ async def test_ids_are_spelled_out_in_a_spanish_reply_too():
     assert tts.spoken == [("Su número de ticket es T K T, 7 K 4 Q 2 M.", "es")]
 
 
+async def test_an_email_in_the_read_back_is_spelled_with_the_conversation_language_words():
+    tts = FakeTextToSpeech()
+    channel, output = make_channel(keys=Keys(), tts=tts)
+
+    await asyncio.wait_for(channel.send("Correo: ana@correo.es.", "es"), timeout=5)
+
+    assert "agent> Correo: ana@correo.es." in output.getvalue()  # the screen shows it as written
+    assert tts.spoken == [("Correo: A, N, A; arroba; C, O, R, R, E, O; punto; es.", "es")]
+
+
 async def test_when_the_voice_fails_the_reply_stays_on_screen_and_the_problem_is_recorded():
     tts = FakeTextToSpeech(failures=[SynthesisFailedError("phonemiser crashed")])
     audio = FakeAudio()

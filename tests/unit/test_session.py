@@ -436,11 +436,12 @@ async def test_a_correction_answered_only_in_prose_is_never_confirmed_by_a_later
 
     stored = repository.get(record.conversation_id)
     reply_to_correction = channel.sent[2]
-    assert "changed it to medium" not in reply_to_correction
-    assert "high urgency" in reply_to_correction  # code read back what the ticket really holds
+    assert "changed it to medium" not in reply_to_correction  # the model's claim is never said
+    # The stated urgency is saved by code (TASK-025) and read back for the customer to confirm.
+    assert "medium urgency" in reply_to_correction
     assert "Is that all correct" in reply_to_correction
     if stored.ticket is not None:  # confirmed only what was just read back
-        assert stored.ticket.urgency == "high"
+        assert stored.ticket.urgency == "medium"
 
 
 async def test_a_plain_yes_to_the_read_back_is_submitted_by_code_without_a_model_call():

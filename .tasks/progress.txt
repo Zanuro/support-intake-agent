@@ -607,3 +607,9 @@
   `prepare_threshold=None` for the Neon pooler, errors show class + SQLSTATE only.
 - `vercel env pull` returns integration secrets empty (sensitive) → verified the store live through the site.
 - Safer recall: note keeps the hashed email key; order number alone → ticket + kind of problem only.
+
+## TASK-025 — core requirements 1–3 re-check (2026-12-06)
+- Re-ran every core bullet end to end. Integration lane found voice `correction_after_read_back` saving the old
+  urgency: "Actually, the urgency is high, not medium" acknowledged in prose. Fixed with a narrow code backstop
+  (`stated_urgency`, confirming turns the model answered only). An earlier prose-only test pinned the old
+  defensive read-back; updated to expect the saved correction.

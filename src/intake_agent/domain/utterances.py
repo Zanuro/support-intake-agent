@@ -95,3 +95,37 @@ def same_issue_answer(utterance: str) -> bool | None:
     if negated:
         return False
     return True if is_clear_yes(utterance) else None
+
+
+# An explicit urgency correction ("the urgency is high, not medium"), read by code (TASK-025): the
+# model sometimes acknowledges one without saving it. Needs the field named and exactly one level
+# that isn't negated; anything vaguer stays the model's to read.
+_URGENCY_FIELD_WORDS = _words("urgency,priority,urgencia,prioridad,prioridade")
+_URGENCY_LEVELS = {
+    "low": "low",
+    "baja": "low",
+    "baixa": "low",
+    "medium": "medium",
+    "media": "medium",
+    "high": "high",
+    "alta": "high",
+    "critical": "critical",
+    "critica": "critical",
+}
+_LEVEL_NEGATIONS = _words("not,no,isnt,nao,nem,ni")
+
+
+def stated_urgency(utterance: str) -> str | None:
+    """'Actually, the urgency is high, not medium' → 'high'; 'la urgencia es alta' → 'high';
+    None for a question, no field named, or not exactly one level."""
+    if "?" in utterance:
+        return None
+    words = phrase_key(utterance).split()
+    if not set(words) & _URGENCY_FIELD_WORDS:
+        return None
+    levels = {
+        _URGENCY_LEVELS[word]
+        for i, word in enumerate(words)
+        if word in _URGENCY_LEVELS and (i == 0 or words[i - 1] not in _LEVEL_NEGATIONS)
+    }
+    return levels.pop() if len(levels) == 1 else None

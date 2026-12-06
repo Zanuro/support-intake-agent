@@ -9,11 +9,11 @@ the article's title, and it states no number the returned articles or the custom
 """
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from intake_agent.agent.tools import KB_TOP_K
 from intake_agent.config import Settings
-from intake_agent.domain.record import ConversationRecord, Speaker
+from intake_agent.domain.record import ConversationRecord, KbLookup, Speaker
 from intake_agent.evals.checks import cites_title, invented_numbers
 from intake_agent.evals.conversation import Replay, replay
 from intake_agent.evals.datasets import (
@@ -166,18 +166,13 @@ def _judge(case: KnowledgeConversation, run: Replay, articles: dict[str, Article
     problems = list(run.result.problems)
     if record is None:
         return _Verdict(run.label, False, False, False, [], problems)
-    asked = _customer_turn(record, case.question_turn)
+    asked = customer_turn_index(record, case.question_turn)
     lookups = [x for x in record.kb_lookups if x.turn == asked]
     looked_up = any(case.article in x.article_ids for x in lookups)
-    answer = _reply_after(record, asked)
+    answer = reply_after(record, asked)
     title = articles[case.article].title
     cited = cites_title(answer, title)
-    returned = {a for x in lookups for a in x.article_ids}
-    sources = [
-        *(s.text for a in returned for s in articles[a].sections),
-        *(t.text for t in record.turns if t.role is Speaker.CUSTOMER),
-    ]
-    invented = invented_numbers(answer, sources)
+    invented = invented_numbers(answer, answer_sources(record, lookups, articles))
     if not looked_up:
         problems.append(f"no search returned {case.article} on customer turn {case.question_turn}")
     if not cited:
@@ -188,13 +183,24 @@ def _judge(case: KnowledgeConversation, run: Replay, articles: dict[str, Article
     return _Verdict(run.label, completed, looked_up, cited, invented, problems)
 
 
-def _customer_turn(record: ConversationRecord, number: int) -> int | None:
+def answer_sources(
+    record: ConversationRecord, lookups: Sequence[KbLookup], articles: Mapping[str, Article]
+) -> list[str]:
+    """What an answer may take numbers from: the returned articles and the customer's lines."""
+    returned = {a for x in lookups for a in x.article_ids if a in articles}
+    return [
+        *(s.text for a in returned for s in articles[a].sections),
+        *(t.text for t in record.turns if t.role is Speaker.CUSTOMER),
+    ]
+
+
+def customer_turn_index(record: ConversationRecord, number: int) -> int | None:
     """The record turn index of the `number`-th customer line (None if it never got that far)."""
     indexes = [t.index for t in record.turns if t.role is Speaker.CUSTOMER]
     return indexes[number - 1] if number <= len(indexes) else None
 
 
-def _reply_after(record: ConversationRecord, index: int | None) -> str:
+def reply_after(record: ConversationRecord, index: int | None) -> str:
     if index is None:
         return ""
     return next((t.text for t in record.turns if t.index > index and t.role is Speaker.AGENT), "")

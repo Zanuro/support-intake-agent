@@ -83,7 +83,7 @@ async def test_each_case_is_one_first_turn_through_the_agent_and_scores_come_per
     [failure] = result.failures
     assert failure.case == "wrong"
     assert failure.detail == "urgency: stored 'critical', expected 'high'"
-    [per_field] = result.tables
+    per_field = next(t for t in result.tables if t.title == "Per field")
     assert ["order_number", "1", "0", "0", "1.00", "1.00", "1.00"] in per_field.rows
 
 
@@ -162,3 +162,45 @@ async def test_the_invalid_value_rejection_rate_counts_invalid_values_kept_out_o
     rejection = result.metric("invalid_rejection_rate")
     assert rejection.value == 0.5
     assert rejection.detail == "1/2 kept out (1 refused by code)"
+
+
+async def test_a_spanish_first_turn_gets_the_language_the_session_would_decide_for_it():
+    scripted = FakeChatModel()
+    cases = dataset(
+        case(id="es", utterance="Hola, mi pedido llegó roto y la tienda está rota.", language="es"),
+        case(id="en", utterance="Hi, my tent arrived broken."),
+    )
+
+    await run_extraction(cases, Settings(), open_models=models_from(scripted))
+
+    # the state brief just before the customer's message, as `make chat` sends it
+    briefs = {request[3].content: request[2].content for request in scripted.requests}
+    assert "Reply language: Spanish" in briefs["Hola, mi pedido llegó roto y la tienda está rota."]
+    assert "Reply language" not in briefs["Hi, my tent arrived broken."]
+
+
+async def test_the_extraction_suite_reports_each_language_side_by_side():
+    scripted = FakeChatModel(
+        [
+            update(order_number="NG-482913"),
+            ModelResponse(text="Noted."),
+            ModelResponse(text="¿Qué pasó?"),
+        ]
+    )
+    cases = dataset(
+        case(id="en", utterance="My order is NG-482913", expected={"order_number": "NG-482913"}),
+        case(
+            id="es",
+            utterance="Mi pedido es NG-482913",
+            language="es",
+            expected={"order_number": "NG-482913"},
+        ),
+    )
+
+    result = await run_extraction(cases, Settings(), open_models=models_from(scripted))
+
+    by_language = next(t for t in result.tables if t.title == "By language")
+    assert by_language.rows == [
+        ["en", "1", "1.00", "1.00", "1.00", "1/1", "0/0"],
+        ["es", "1", "-", "0.00", "0.00", "0/1", "0/0"],
+    ]

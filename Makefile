@@ -37,7 +37,7 @@ SUITE ?=
 MODELS ?=
 STT_MODELS ?=
 RUNS ?= 1
-eval: ## Eval suites on the real local models -> docs/evals/ (SUITE=extraction MODELS="qwen3:8b qwen3:4b" STT_MODELS="small base" RUNS=3)
+eval: ## Eval suites on the real local models -> docs/evals/ (SUITE=language MODELS="qwen3:8b qwen3:4b" STT_MODELS="small base" RUNS=3)
 	INTAKE_USE_FAKES=false uv run python -m intake_agent.evals --runs $(RUNS) $(if $(SUITE),--suite $(SUITE)) $(if $(MODELS),--models $(MODELS)) $(if $(STT_MODELS),--stt-models $(STT_MODELS))
 
 check: ## Green gate: format check + lint + typecheck

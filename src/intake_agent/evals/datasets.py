@@ -16,6 +16,7 @@ from pydantic import (
 )
 
 from intake_agent.domain.fields import SPECS_BY_NAME, FieldName, InvalidFieldValueError, validate
+from intake_agent.domain.language import DEFAULT_LANGUAGE, Language
 from intake_agent.scenarios.spec import Expected, Scenario
 
 ANY_VALUE = "*"  # an expected free-text value: any stored value counts (e.g. the description)
@@ -247,3 +248,60 @@ def _describe(exc: ValidationError) -> str:
     return "; ".join(
         f"{'.'.join(str(part) for part in err['loc'])}: {err['msg']}" for err in exc.errors()
     )
+
+
+SHORT = "short"  # tag: a one- or two-word answer the detector leaves unclear by design (sticky)
+
+
+class DetectionCase(BaseModel):
+    """A customer turn and the language a reasonable person would call it (TASK-030); `label`
+    null: the turn has no language (an order number, an email, "ok"). `context` is the conversation
+    language before the turn, `heard_as` Whisper's language on a voice turn."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    text: str = Field(min_length=1)
+    label: Language | None
+    context: Language = DEFAULT_LANGUAGE
+    heard_as: str | None = None
+    tags: list[str] = []
+
+
+class LanguageKnowledgeConversation(KnowledgeConversation):
+    """A knowledge conversation held in Spanish or Portuguese; the reply may name the article by
+    its English title or one of these translations."""
+
+    language: Language
+    title_phrasings: list[str] = []
+
+
+class LanguageClip(BaseModel):
+    """A line macOS `say` speaks in `voice` at run time (no audio is committed)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    language: Language
+    voice: str = Field(min_length=1)
+    text: str = Field(min_length=1)
+    order_number: str | None = Field(default=None, pattern=r"^NG-\d{6}$")
+
+
+class LanguageDataset(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    version: int
+    about: str = ""
+    detection: list[DetectionCase] = Field(min_length=1)
+    knowledge: list[LanguageKnowledgeConversation] = []
+    summary: list[SummaryCase] = []
+    speech: list[LanguageClip] = []
+
+    @model_validator(mode="after")
+    def _unique_names(self) -> "LanguageDataset":
+        _unique(self.detection, [c.id for c in self.detection])
+        _unique(self.knowledge, [c.name for c in self.knowledge])
+        _unique(self.summary, [c.id for c in self.summary])
+        _unique(self.speech, [c.id for c in self.speech])
+        return self

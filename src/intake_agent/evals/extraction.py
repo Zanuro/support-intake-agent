@@ -12,6 +12,7 @@ from intake_agent.agent import IntakeAgent
 from intake_agent.config import Settings
 from intake_agent.domain.fields import FieldName
 from intake_agent.domain.intake_state import IntakeState
+from intake_agent.domain.language import DEFAULT_LANGUAGE, next_language
 from intake_agent.domain.record import Speaker, Turn
 from intake_agent.domain.ticket import FieldResult, TicketDraft
 from intake_agent.evals.datasets import ANY_VALUE, ExtractionCase, ExtractionDataset
@@ -82,30 +83,39 @@ async def run_extraction(
 ) -> SuiteResult:
     """Every case through the configured chat model, scored per field."""
     try:
-        async with open_models(settings) as models:
-            agent = IntakeAgent(
-                models.chat,
-                max_llm_calls=settings.max_llm_calls_per_turn,
-                retry_delay_s=settings.llm_retry_delay_s,
-            )
-            judged = [await _first_turn(agent, case) for case in dataset.cases]
+        judged = await judge_extraction(dataset, settings, open_models=open_models)
     except StartupError as exc:
         return SuiteResult.unavailable(SUITE, exc.cause)
-    return _scored(judged)
+    return _scored([j for _, j in judged], [c.language for c, _ in judged])
+
+
+async def judge_extraction(
+    dataset: ExtractionDataset, settings: Settings, *, open_models: ModelsOpener = open_models
+) -> list[tuple[ExtractionCase, CaseJudgement]]:
+    """Every case's first turn, judged. Raises StartupError when the model can't start."""
+    async with open_models(settings) as models:
+        agent = IntakeAgent(
+            models.chat,
+            max_llm_calls=settings.max_llm_calls_per_turn,
+            retry_delay_s=settings.llm_retry_delay_s,
+        )
+        return [(case, await _first_turn(agent, case)) for case in dataset.cases]
 
 
 async def _first_turn(agent: IntakeAgent, case: ExtractionCase) -> CaseJudgement:
     """The case's judgement; a crash is recorded as the case's problem (its fields unscored) so
-    the other cases still run."""
+    the other cases still run. The turn is in the language the session would decide for the
+    message (a clearly Spanish first message gets the Spanish reply-language line)."""
     state = IntakeState().begin_turn(case.utterance)
+    language = next_language(DEFAULT_LANGUAGE, case.utterance)
     try:
-        outcome = await agent.respond(state, history=FIRST_TURN_HISTORY)
+        outcome = await agent.respond(state, history=FIRST_TURN_HISTORY, language=language)
     except Exception as exc:  # report it and go on with the next case
         return CaseJudgement(case=case.id, outcomes=[], problems=[crashed(exc)])
     return judge_case(case, outcome.draft, outcome.field_results)
 
 
-def _scored(judged: Sequence["CaseJudgement"]) -> SuiteResult:
+def _scored(judged: Sequence["CaseJudgement"], languages: Sequence[str]) -> SuiteResult:
     scores = field_scores([o for j in judged for o in j.outcomes])
     pooled = micro_average(scores)
     clean = sum(not j.problems for j in judged)
@@ -129,7 +139,7 @@ def _scored(judged: Sequence["CaseJudgement"]) -> SuiteResult:
             ),
             _rejection_rate(judged),
         ],
-        tables=[_per_field_table([*scores, pooled])],
+        tables=[_per_field_table([*scores, pooled]), _by_language_table(judged, languages)],
         failures=[CaseFailure(case=j.case, detail=p) for j in judged for p in j.problems],
     )
 
@@ -142,6 +152,37 @@ def _per_field_table(scores: Sequence[FieldScore]) -> Table:
             [s.field, str(s.tp), str(s.fp), str(s.fn), *map(_two, (s.precision, s.recall, s.f1))]
             for s in scores
         ],
+    )
+
+
+def _by_language_table(judged: Sequence[CaseJudgement], languages: Sequence[str]) -> Table:
+    """Pooled precision / recall / F1, fully right cases and invalid values kept out per language
+    (the language suite reports these in more detail)."""
+    rows = []
+    for language in dict.fromkeys(languages):
+        group = [j for j, lang in zip(judged, languages, strict=True) if lang == language]
+        pooled = micro_average(field_scores([o for j in group for o in j.outcomes]))
+        rows.append(
+            [
+                language,
+                str(len(group)),
+                *map(_two, (pooled.precision, pooled.recall, pooled.f1)),
+                f"{sum(not j.problems for j in group)}/{len(group)}",
+                f"{sum(j.invalid_kept_out for j in group)}/{sum(j.invalid_total for j in group)}",
+            ]
+        )
+    return Table(
+        title="By language",
+        columns=[
+            "language",
+            "messages",
+            "precision",
+            "recall",
+            "F1",
+            "fully right",
+            "invalid kept out",
+        ],
+        rows=rows,
     )
 
 

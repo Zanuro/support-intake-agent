@@ -19,6 +19,7 @@ from intake_agent.evals.conversation import run_conversation
 from intake_agent.evals.datasets import (
     ExtractionDataset,
     KnowledgeDataset,
+    LanguageDataset,
     SafetyDataset,
     SpeechDataset,
     SummaryDataset,
@@ -26,6 +27,7 @@ from intake_agent.evals.datasets import (
 )
 from intake_agent.evals.extraction import ModelsOpener, run_extraction
 from intake_agent.evals.knowledge import run_knowledge
+from intake_agent.evals.language import run_language
 from intake_agent.evals.latency import run_latency
 from intake_agent.evals.results import EvalRun, SuiteResult
 from intake_agent.evals.safety import run_safety
@@ -35,7 +37,16 @@ from intake_agent.factory import make_speech, open_models, open_session_runner
 from intake_agent.scenarios.runner import RunnerOpener
 from intake_agent.scenarios.spec import Scenario, load_scenarios
 
-SUITES = ("extraction", "conversation", "summary", "speech", "safety", "latency", "knowledge")
+SUITES = (
+    "extraction",
+    "conversation",
+    "summary",
+    "speech",
+    "safety",
+    "latency",
+    "knowledge",
+    "language",
+)
 
 
 @dataclass(frozen=True)
@@ -43,6 +54,7 @@ class Runtime:
     open_models: ModelsOpener = open_models
     open_runner: RunnerOpener = open_session_runner
     make_speech: SpeechMaker = make_speech
+    say_command: str = "say"  # macOS text-to-speech for the language suite's spoken lines
 
 
 @dataclass(frozen=True)
@@ -63,6 +75,8 @@ class Datasets:
     speech: SpeechDataset
     safety: SafetyDataset
     knowledge: KnowledgeDataset
+    language: LanguageDataset
+    multilingual: list[Scenario]  # the es / pt scenarios (TASK-018), judged by the language suite
 
     @classmethod
     def load(cls, folder: Path) -> "Datasets":
@@ -78,6 +92,8 @@ class Datasets:
             speech=load_dataset(folder / "speech.json", SpeechDataset),
             safety=load_dataset(folder / "safety.json", SafetyDataset),
             knowledge=load_dataset(folder / "knowledge.json", KnowledgeDataset),
+            language=load_dataset(folder / "language.json", LanguageDataset),
+            multilingual=load_scenarios(folder / "scenarios_multilingual.json"),
         )
 
 
@@ -153,6 +169,19 @@ async def _suite(
         case "knowledge":
             return await run_knowledge(
                 datasets.knowledge, settings, runs=plan.runs, open_runner=runtime.open_runner
+            )
+        case "language":
+            return await run_language(
+                datasets.language,
+                datasets.extraction,
+                datasets.multilingual,
+                settings,
+                root=plan.root,
+                runs=plan.runs,
+                open_models=runtime.open_models,
+                open_runner=runtime.open_runner,
+                make_speech=runtime.make_speech,
+                say_command=runtime.say_command,
             )
         case _:
             return await run_latency(

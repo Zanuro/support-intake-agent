@@ -53,7 +53,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return EXIT_USAGE
     except KeyboardInterrupt:
         return EXIT_INTERRUPTED
-    for path in write_reports(runs, args.out):
+    for path in write_reports(runs, args.out, suites=plan.suites):
         print(f"wrote {path}")
     return 0
 
@@ -94,19 +94,30 @@ def _git(root: Path, *arguments: str) -> str:
     return done.stdout.strip()
 
 
-def write_reports(runs: Sequence[EvalRun], out: Path) -> list[Path]:
-    """`<date>-<setting>.md` + `.json` per run, and `<date>-comparison.md` for two or more."""
+def write_reports(
+    runs: Sequence[EvalRun], out: Path, *, suites: Sequence[str] = SUITES
+) -> list[Path]:
+    """`<date>-<setting>.md` + `.json` per run, and `<date>-comparison.md` for two or more; a run
+    of only some suites adds their names (`<date>-<setting>-language.md`), so it never overwrites
+    the day's full report."""
     out.mkdir(parents=True, exist_ok=True)
+    tag = report_tag(suites)
+    suffix = f"-{tag}" if tag else ""
     written = []
     for run in runs:
-        stem = out / f"{run.date}-{slug(run.setting)}"
-        written += [_write(stem.with_suffix(".md"), render_report(run))]
-        written += [_write(stem.with_suffix(".json"), run.model_dump_json(indent=2) + "\n")]
+        stem = f"{run.date}-{slug(run.setting)}{suffix}"
+        written += [_write(out / f"{stem}.md", render_report(run))]
+        written += [_write(out / f"{stem}.json", run.model_dump_json(indent=2) + "\n")]
     if len(runs) > 1:
         names = " vs ".join(run.setting for run in runs)
         text = f"# Eval comparison: {names} ({runs[0].date})\n\n{render_comparison(runs)}\n"
-        written.append(_write(out / f"{runs[0].date}-comparison.md", text))
+        written.append(_write(out / f"{runs[0].date}-comparison{suffix}.md", text))
     return written
+
+
+def report_tag(suites: Sequence[str]) -> str:
+    """'' for a run of every suite, else the suites' names joined ('extraction-summary')."""
+    return "" if set(suites) >= set(SUITES) else "-".join(suites)
 
 
 def slug(setting: str) -> str:

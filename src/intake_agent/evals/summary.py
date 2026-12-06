@@ -42,6 +42,8 @@ class SummaryJudgement(BaseModel):
     generated_by: SummarySource | None = None
     model_problem: SummaryProblemKind | None = None  # why the model summary was not used
     problems: list[str] = []
+    text: str = ""  # everything the summary says (summary, key points, goal, next action)
+    language: str | None = None  # the conversation language of the record
 
 
 async def run_summary(
@@ -54,7 +56,7 @@ async def run_summary(
     try:
         async with open_models(settings) as models:
             summariser = Summariser(models.summary, timeout_s=settings.summary_timeout_s)
-            judged = [await _judge(summariser, case, root) for case in dataset.cases]
+            judged = [await judge_summary(summariser, case, root) for case in dataset.cases]
     except StartupError as exc:
         return SuiteResult.unavailable(SUITE, exc.cause)
     summarised = [j for j in judged if j.coverage is not None]
@@ -87,7 +89,7 @@ async def run_summary(
     )
 
 
-async def _judge(summariser: Summariser, case: SummaryCase, root: Path) -> SummaryJudgement:
+async def judge_summary(summariser: Summariser, case: SummaryCase, root: Path) -> SummaryJudgement:
     try:
         record = await _read_record(root / case.record)
         outcome = await summariser.summarise(record)
@@ -107,6 +109,8 @@ async def _judge(summariser: Summariser, case: SummaryCase, root: Path) -> Summa
         generated_by=summary.generated_by,
         model_problem=outcome.problem.kind if outcome.problem else None,
         problems=problems,
+        text=text,
+        language=record.language,
     )
 
 

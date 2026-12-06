@@ -13,3 +13,4 @@ data/conversations/*
 .vscode
 .DS_Store
 .vercel
+build/

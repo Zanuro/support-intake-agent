@@ -21,8 +21,10 @@ class ClipGenerationError(Exception):
 SAY_VOICE = "Samantha"  # a US English voice present on every recent macOS
 
 
-async def say_clips(lines: Sequence[str], folder: Path, *, say_command: str = "say") -> list[Path]:
-    """`01.wav`, `02.wav`, … in `folder`, one per line, in order."""
+async def say_clips(
+    lines: Sequence[str], folder: Path, *, say_command: str = "say", voice: str = SAY_VOICE
+) -> list[Path]:
+    """`01.wav`, `02.wav`, … in `folder`, one per line, in order, spoken by `voice`."""
     if shutil.which(say_command) is None:
         raise ClipToolUnavailableError(
             f"voice scenarios need macOS `say` to speak the customer's lines ({say_command!r} "
@@ -31,16 +33,16 @@ async def say_clips(lines: Sequence[str], folder: Path, *, say_command: str = "s
     clips = []
     for number, line in enumerate(lines, start=1):
         clip = folder / f"{number:02d}.wav"
-        await _say(say_command, line, clip, number)
+        await _say(say_command, voice, line, clip, number)
         clips.append(clip)
     return clips
 
 
-async def _say(say_command: str, line: str, clip: Path, number: int) -> None:
+async def _say(say_command: str, voice: str, line: str, clip: Path, number: int) -> None:
     process = await asyncio.create_subprocess_exec(
         say_command,
         "-v",
-        SAY_VOICE,
+        voice,
         "-o",
         str(clip),
         "--file-format=WAVE",

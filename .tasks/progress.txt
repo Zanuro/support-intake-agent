@@ -544,3 +544,22 @@
 ## 2026-12-06 — TASK-021 Busy answer to the read-back (done)
 - end_turn keeps awaiting_confirmation when the turn answering the read-back was busy/failed, so
   the apology is shown (not a repeated read-back). Found live: Groq TPD cap hit on a correction.
+
+## 2026-12-06 — TASK-016 Recorded demo (done)
+- `make demo` = `python -m intake_agent.demo` (record + assemble) then `uv run scripts/make_demo.py`
+  (Pillow via PEP 723 inline metadata; ffmpeg here has no drawtext/libass, so captions are PNG frames).
+- Conversations are data (`src/intake_agent/demo/conversations.json`): spoken lines, macOS voice
+  (Samantha / Paulina), the scenario `Expected` + `never_accepted` (values that must never be
+  accepted: an invented urgency would flash up on the panel) + `agent_says` ("Refund policy").
+- Recorder: one real conversation per attempt through `open_voice_channel` (WAV in / reply-NNN.wav
+  out) + `open_session_runner`, kept when `judge` finds nothing and the audio pairs one to one with
+  the turns (a "didn't catch that" reply isn't a turn → unusable run); up to 4 attempts, unedited.
+- Pure parts unit-tested: pairing, panel state from field_events (refusals, corrections, lookups as
+  notes), caption wrap, frame timing (audio + 0.6 s pause, whole 0.1 s frames), page HTML (escaped).
+  `test_demo_records` re-judges the committed records against the spec.
+- Audio sync: each segment padded to its exact length as PCM, concatenated, AAC encoded once.
+- Script lessons: "quite urgent" in its own turn after the description made qwen3:8b infer the
+  urgency first and read back twice → urgency moved into the description turn; "Sorry, it is …"
+  alone got an invented urgency `low` → number + description + urgency in one turn.
+- The frustrated-customer / injection conversation passed (attempt 1) but made the video 5.4 min:
+  left out (the model accepts the customer's own "critical", replaced by their later "medium").

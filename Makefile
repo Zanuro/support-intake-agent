@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup chat voice web deploy scenarios eval check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
+.PHONY: help setup chat voice web deploy demo scenarios eval check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -19,6 +19,11 @@ web: ## Web demo on http://localhost:8000 (offline Fakes by default; hosted: see
 
 deploy: ## Deploy the committed HEAD to Vercel production (git-free export; see README Hosting)
 	./scripts/deploy.sh
+
+ONLY ?=
+demo: ## Record the demo conversations by voice on the local stack, build public/demo/ (macOS: say, ffmpeg, Ollama; ONLY=name to redo one)
+	INTAKE_USE_FAKES=false INTAKE_LLM_PROVIDER=ollama uv run python -m intake_agent.demo --work build/demo --site public/demo $(if $(ONLY),--only $(ONLY))
+	uv run scripts/make_demo.py build/demo/timeline.json public/demo
 
 N ?= 3
 CHANNEL ?= both

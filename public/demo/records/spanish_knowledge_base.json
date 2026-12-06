@@ -1,0 +1,202 @@
+{
+  "schema_version": "1",
+  "conversation_id": "6d20167e1f6b4b2491f7ebc0908438f1",
+  "channel": "voice",
+  "status": "complete",
+  "close_reason": "confirmed",
+  "started_at": "2026-12-06T14:05:52.413491Z",
+  "ended_at": "2026-12-06T14:06:21.343767Z",
+  "language": "es",
+  "ticket": {
+    "ticket_id": "TKT-5GX7UR",
+    "order_number": "NG-604218",
+    "description": "La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado.",
+    "category": "damaged_item",
+    "urgency": "medium",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "draft": {
+    "order_number": "NG-604218",
+    "description": "La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado.",
+    "category": "damaged_item",
+    "urgency": "medium",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "missing_fields": [],
+  "field_events": [
+    {
+      "turn": 1,
+      "field": "order_number",
+      "proposed": "ng604218",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 5,
+      "field": "description",
+      "proposed": "La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 5,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 5,
+      "field": "urgency",
+      "proposed": "medium",
+      "accepted": true,
+      "reason_code": null
+    }
+  ],
+  "kb_lookups": [
+    {
+      "turn": 3,
+      "query": "how long do refunds take",
+      "article_ids": [
+        "refund-policy"
+      ],
+      "top_score": 8.711,
+      "titles": [
+        "Refund policy"
+      ]
+    }
+  ],
+  "turns": [
+    {
+      "index": 0,
+      "role": "agent",
+      "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
+      "at": "2026-12-06T14:05:52.413550Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 1,
+      "role": "customer",
+      "text": "Hola, mi número de pedido es ng604218.",
+      "at": "2026-12-06T14:05:55.778612Z",
+      "latency_ms": null,
+      "stt": {
+        "confidence": 0.736869928983264,
+        "language": "es",
+        "audio_ms": 4584
+      },
+      "language": "es"
+    },
+    {
+      "index": 2,
+      "role": "agent",
+      "text": "¿Me puede decir qué problema encontró con su pedido y cuán urgente es?",
+      "at": "2026-12-06T14:05:58.821631Z",
+      "latency_ms": 3043,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 3,
+      "role": "customer",
+      "text": "Antes de eso, ¿cuánto tarda un reembolso?",
+      "at": "2026-12-06T14:06:01.934642Z",
+      "latency_ms": null,
+      "stt": {
+        "confidence": 0.7923559159932478,
+        "language": "es",
+        "audio_ms": 2958
+      },
+      "language": "es"
+    },
+    {
+      "index": 4,
+      "role": "agent",
+      "text": "La política de reembolsos indica que el reembolso se procesa el día en que el artículo pasa la inspección, que ocurre dentro de 3 días hábiles de recibirlo. Los reembolsos se devuelven al método de pago original. Esto se detalla en el artículo \"Refund policy\". ¿Me puede contar qué salió mal con su pedido?",
+      "at": "2026-12-06T14:06:08.197197Z",
+      "latency_ms": 6263,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 5,
+      "role": "customer",
+      "text": "La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado. La urgencia es media.",
+      "at": "2026-12-06T14:06:12.763467Z",
+      "latency_ms": null,
+      "stt": {
+        "confidence": 0.8493077337433597,
+        "language": "es",
+        "audio_ms": 7601
+      },
+      "language": "es"
+    },
+    {
+      "index": 6,
+      "role": "agent",
+      "text": "Le leo su ticket. Pedido NG-604218. Lo que pasó: \"La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado.\" Lo he registrado como un artículo dañado, con urgencia media. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.",
+      "at": "2026-12-06T14:06:16.452570Z",
+      "latency_ms": 3689,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 7,
+      "role": "customer",
+      "text": "Sí, correcto.",
+      "at": "2026-12-06T14:06:20.192447Z",
+      "latency_ms": null,
+      "stt": {
+        "confidence": 0.6381178002192679,
+        "language": "es",
+        "audio_ms": 1448
+      },
+      "language": "es"
+    },
+    {
+      "index": 8,
+      "role": "agent",
+      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-5GX7UR, es decir, T K T, 5 G X 7 U R. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
+      "at": "2026-12-06T14:06:20.193282Z",
+      "latency_ms": 1,
+      "stt": null,
+      "language": "es"
+    }
+  ],
+  "summary": {
+    "summary": "El cliente reportó que la cremallera de su saco de dormir se rompió la primera noche, lo cual se considera un artículo dañado. El ticket fue confirmado y enviado con el número TKT-5GX7UR.",
+    "key_points": [
+      "Order number: NG-604218",
+      "What happened: La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado.",
+      "Kind of problem: damaged item",
+      "Urgency: medium",
+      "Ticket number: TKT-5GX7UR"
+    ],
+    "customer_goal": "El cliente quería reportar un artículo dañado y confirmar el proceso de reembolso.",
+    "next_action": "El equipo de soporte debe contactar al cliente para actualizarlo sobre el estado de su ticket y seguir con el proceso de reembolso según la política establecida.",
+    "generated_by": "llm"
+  },
+  "summary_error": null,
+  "errors": [],
+  "metadata": {
+    "app_version": "0.1.0",
+    "prompt_version": "intake-v6",
+    "models": {
+      "chat": "qwen3:8b",
+      "summary": "qwen3:8b",
+      "stt": "faster-whisper:small",
+      "tts": "kokoro:kokoro-v1.0.int8.onnx"
+    },
+    "caps": {
+      "max_llm_calls_per_turn": 3,
+      "max_reasks_per_field": 3,
+      "max_customer_turns": 20,
+      "max_call_cap_turns": 2,
+      "max_model_failures": 3
+    }
+  }
+}

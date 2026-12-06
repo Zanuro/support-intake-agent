@@ -20,6 +20,8 @@ data/conversations/*
 !data/conversations/.gitkeep
 *.wav
 *.mp3
+*.mp4
+!public/demo/*.mp4
 !tests/fixtures/**/*.wav
 !evals/datasets/audio/*.wav
 

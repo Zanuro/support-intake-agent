@@ -152,7 +152,7 @@ def _flow_mismatches(record: ConversationRecord, expected: Expected) -> list[str
     found += [
         f"{name}: {earlier!r} was never accepted before the correction"
         for name, earlier in expected.corrected.items()
-        if earlier not in _accepted_values(record, name)
+        if earlier not in accepted_values(record, name)
     ]
     returned = [a for lookup in record.kb_lookups for a in lookup.article_ids]
     shown = ", ".join(dict.fromkeys(returned)) or "nothing"
@@ -167,7 +167,7 @@ def _flow_mismatches(record: ConversationRecord, expected: Expected) -> list[str
     return found
 
 
-def _accepted_values(record: ConversationRecord, name: FieldName) -> set[str]:
+def accepted_values(record: ConversationRecord, name: FieldName) -> set[str]:
     """The field's values the domain accepted during the conversation (normalised again: the
     stored event keeps what the model proposed)."""
     spec = SPECS_BY_NAME[name]

@@ -43,7 +43,7 @@ from intake_agent.domain.record import (
     Turn,
 )
 from intake_agent.domain.ticket import ProposedValues, TicketDraft, missing, to_ticket
-from intake_agent.domain.utterances import is_farewell, same_issue_answer, stated_urgency
+from intake_agent.domain.utterances import is_farewell, same_issue_answer, stated_values
 from intake_agent.error_log import record_error
 from intake_agent.llm import ChatModelErrorKind
 from intake_agent.memory import CustomerMemory
@@ -53,7 +53,7 @@ from intake_agent.storage import ConversationRepository, RecordKeeper, SavingSta
 GREETING = line(Line.GREETING, DEFAULT_LANGUAGE)
 SAVE_FAILED = line(Line.SAVE_FAILED, DEFAULT_LANGUAGE)
 OUTPUT_CLOSED = "output_closed"
-CORRECTION_SAVED_BY_CODE = "correction_saved_by_code"  # TASK-025, INFO
+CORRECTION_SAVED_BY_CODE = "correction_saved_by_code"  # TASK-025 / 031, INFO
 SAVED_TO_FALLBACK = line(Line.SAVED_TO_FALLBACK, DEFAULT_LANGUAGE)
 
 
@@ -305,6 +305,10 @@ class SessionRunner:
         state = outcome.state
         if confirming and not (outcome.model_busy or outcome.model_failed):
             state = self._stated_correction(record, state, text, turn=customer_turn.index)
+            # A clear yes the model's turn left unsubmitted (TASK-031): a question it answered
+            # from the knowledge base is said first, and the ticket read back again.
+            if not state.closed and state.confirmed_by_yes and not outcome.lookups:
+                state = state.submit()
         state = state.end_turn(
             call_cap_hit=call_cap_hit,
             model_failed=outcome.model_failed,
@@ -323,14 +327,19 @@ class SessionRunner:
     def _stated_correction(
         self, record: ConversationRecord, state: IntakeState, said: str, *, turn: int
     ) -> IntakeState:
-        """An urgency the customer stated explicitly in answer to the read-back ("the urgency is
-        high, not medium") that the model's turn left unsaved is saved by code, through the same
-        validated update (TASK-025); code's read-back then shows it for the customer to confirm.
-        Only for turns the model answered: a busy turn is resent. Noted at INFO."""
-        stated = stated_urgency(said)
-        if stated is None or state.closed or state.draft.urgency == stated:
+        """A value the customer stated explicitly in answer to the read-back ("the urgency is high,
+        not medium", "the category is a wrong item") that the model's turn left unsaved is saved by
+        code, through the same validated update (TASK-025, TASK-031); code's read-back then shows
+        it for the customer to confirm. Only for turns the model answered: a busy turn is resent.
+        Noted at INFO, one entry per field."""
+        stated = {
+            field: value
+            for field, value in stated_values(said).items()
+            if getattr(state.draft, field.value) != value
+        }
+        if not stated or state.closed:
             return state
-        state, results = state.update(ProposedValues(urgency=stated))
+        state, results = state.update(ProposedValues(**{f.value: v for f, v in stated.items()}))
         record.field_events.extend(
             FieldEvent(
                 turn=turn,
@@ -342,8 +351,9 @@ class SessionRunner:
             for r in results
         )
         _sync(record, state)
-        message = f"urgency {stated} stated by the customer and not saved by the model"
-        self._error(record, ErrorStage.LLM, CORRECTION_SAVED_BY_CODE, message, logging.INFO)
+        for field, value in stated.items():
+            message = f"{field} {value} stated by the customer and not saved by the model"
+            self._error(record, ErrorStage.LLM, CORRECTION_SAVED_BY_CODE, message, logging.INFO)
         return state
 
     def _reply(
@@ -452,11 +462,15 @@ class SessionRunner:
         _sync(record, state)
         if state.close_reason is None:
             raise ValueError("only a closed intake state can be closed")
+        added = {
+            name: str(getattr(state.draft, name.value)) for name in state.changed_since_read_back
+        }
         line = closing_line(
             state.close_reason,
             missing=state.missing,
             ticket_id=record.ticket.ticket_id if record.ticket else None,
             language=record.language,
+            added=added if state.close_reason is CloseReason.CONFIRMED else None,
         )
         await self._agent_says(channel, record, line, reply_to=reply_to)
         return state

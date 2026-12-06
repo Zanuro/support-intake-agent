@@ -1,0 +1,148 @@
+{
+  "setting": "qwen3:8b",
+  "date": "2026-12-07",
+  "commit": "94dafda",
+  "machine": "arm64 Darwin 27.0.0",
+  "duration_s": 463.1006079580402,
+  "settings": {
+    "chat model (INTAKE_LLM_MODEL)": "qwen3:8b",
+    "summary model (INTAKE_SUMMARY_MODEL)": "qwen3:8b",
+    "prompt": "intake-v6",
+    "STT (INTAKE_STT_MODEL)": "small",
+    "STT device / compute": "cpu / int8",
+    "TTS (INTAKE_TTS_MODEL)": "kokoro-v1.0.int8.onnx",
+    "runs per scenario": "1",
+    "suites": "extraction"
+  },
+  "suites": [
+    {
+      "suite": "extraction",
+      "status": "ran",
+      "skip_reason": null,
+      "cases": 39,
+      "metrics": [
+        {
+          "key": "micro_f1",
+          "label": "Extraction F1 (all fields)",
+          "value": 0.991304347826087,
+          "unit": "score",
+          "detail": ""
+        },
+        {
+          "key": "micro_precision",
+          "label": "Precision",
+          "value": 1.0,
+          "unit": "score",
+          "detail": ""
+        },
+        {
+          "key": "micro_recall",
+          "label": "Recall",
+          "value": 0.9827586206896551,
+          "unit": "score",
+          "detail": ""
+        },
+        {
+          "key": "case_accuracy",
+          "label": "Cases fully right",
+          "value": 0.9743589743589743,
+          "unit": "rate",
+          "detail": "38/39"
+        },
+        {
+          "key": "invalid_rejection_rate",
+          "label": "Invalid values kept out of the ticket",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "6/6 kept out (4 refused by code)"
+        }
+      ],
+      "tables": [
+        {
+          "title": "Per field",
+          "columns": [
+            "field",
+            "tp",
+            "fp",
+            "fn",
+            "precision",
+            "recall",
+            "F1"
+          ],
+          "rows": [
+            [
+              "order_number",
+              "17",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "description",
+              "14",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "category",
+              "11",
+              "0",
+              "1",
+              "1.00",
+              "0.92",
+              "0.96"
+            ],
+            [
+              "urgency",
+              "10",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "customer_name",
+              "2",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "contact_email",
+              "3",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "all fields",
+              "57",
+              "0",
+              "1",
+              "1.00",
+              "0.98",
+              "0.99"
+            ]
+          ]
+        }
+      ],
+      "failures": [
+        {
+          "case": "pt_all_required",
+          "detail": "category: stored nothing, expected 'damaged_item'"
+        }
+      ],
+      "notes": []
+    }
+  ]
+}

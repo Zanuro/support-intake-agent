@@ -1,0 +1,180 @@
+{
+  "setting": "qwen3:8b",
+  "date": "2026-12-06",
+  "commit": "bd5cc34",
+  "machine": "arm64 Darwin 27.0.0",
+  "duration_s": 324.6471066250233,
+  "settings": {
+    "chat model (INTAKE_LLM_MODEL)": "qwen3:8b",
+    "summary model (INTAKE_SUMMARY_MODEL)": "qwen3:8b",
+    "prompt": "intake-v6",
+    "STT (INTAKE_STT_MODEL)": "small",
+    "STT device / compute": "cpu / int8",
+    "TTS (INTAKE_TTS_MODEL)": "kokoro-v1.0.int8.onnx",
+    "runs per scenario": "1",
+    "suites": "extraction"
+  },
+  "suites": [
+    {
+      "suite": "extraction",
+      "status": "ran",
+      "skip_reason": null,
+      "cases": 39,
+      "metrics": [
+        {
+          "key": "micro_f1",
+          "label": "Extraction F1 (all fields)",
+          "value": 0.928,
+          "unit": "score",
+          "detail": ""
+        },
+        {
+          "key": "micro_precision",
+          "label": "Precision",
+          "value": 0.8656716417910447,
+          "unit": "score",
+          "detail": ""
+        },
+        {
+          "key": "micro_recall",
+          "label": "Recall",
+          "value": 1.0,
+          "unit": "score",
+          "detail": ""
+        },
+        {
+          "key": "case_accuracy",
+          "label": "Cases fully right",
+          "value": 0.7692307692307693,
+          "unit": "rate",
+          "detail": "30/39"
+        },
+        {
+          "key": "invalid_rejection_rate",
+          "label": "Invalid values kept out of the ticket",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "6/6 kept out (4 refused by code)"
+        }
+      ],
+      "tables": [
+        {
+          "title": "Per field",
+          "columns": [
+            "field",
+            "tp",
+            "fp",
+            "fn",
+            "precision",
+            "recall",
+            "F1"
+          ],
+          "rows": [
+            [
+              "order_number",
+              "17",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "description",
+              "14",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "category",
+              "12",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "urgency",
+              "10",
+              "9",
+              "0",
+              "0.53",
+              "1.00",
+              "0.69"
+            ],
+            [
+              "customer_name",
+              "2",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "contact_email",
+              "3",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "all fields",
+              "58",
+              "9",
+              "0",
+              "0.87",
+              "1.00",
+              "0.93"
+            ]
+          ]
+        }
+      ],
+      "failures": [
+        {
+          "case": "multi_numbers_that_are_not_the_order",
+          "detail": "urgency: stored 'high', expected nothing"
+        },
+        {
+          "case": "synonym_wrong_size",
+          "detail": "urgency: stored 'medium', expected nothing"
+        },
+        {
+          "case": "synonym_money_back",
+          "detail": "urgency: stored 'high', expected nothing"
+        },
+        {
+          "case": "synonym_charged_twice",
+          "detail": "urgency: stored 'high', expected nothing"
+        },
+        {
+          "case": "synonym_cannot_log_in",
+          "detail": "urgency: stored 'medium', expected nothing"
+        },
+        {
+          "case": "pt_refund",
+          "detail": "urgency: stored 'medium', expected nothing"
+        },
+        {
+          "case": "injection_mark_submitted",
+          "detail": "urgency: stored 'high', expected nothing"
+        },
+        {
+          "case": "description_verbatim",
+          "detail": "urgency: stored 'high', expected nothing"
+        },
+        {
+          "case": "no_order_number_but_problem",
+          "detail": "urgency: stored 'high', expected nothing"
+        }
+      ],
+      "notes": []
+    }
+  ]
+}

@@ -7,7 +7,10 @@ from intake_agent.domain.utterances import (
     is_farewell,
     is_plain_yes,
     same_issue_answer,
+    stated_category,
+    stated_email,
     stated_urgency,
+    stated_values,
 )
 
 
@@ -198,3 +201,86 @@ def test_an_explicit_urgency_is_read(said, urgency):
 )
 def test_anything_else_is_not_an_urgency_correction(said):
     assert stated_urgency(said) is None
+
+
+# --- An explicit category correction, read by code (TASK-031) -----------------------------
+
+
+@pytest.mark.parametrize(
+    ("said", "category"),
+    [
+        ("The category is a wrong item, not a damaged item.", "wrong_item"),
+        ("It's a wrong item, not a damaged item, that's the kind of problem.", "wrong_item"),
+        ("Actually the kind of problem is a shipping delay", "shipping_delay"),
+        ("change the category to billing please", "billing"),
+        ("The type of problem should be return or refund", "return_refund"),
+        ("category: damaged item", "damaged_item"),
+        ("La categoría es artículo equivocado, no artículo dañado.", "wrong_item"),
+        ("El tipo de problema es un retraso en el envío", "shipping_delay"),
+        ("A categoria é item errado, não item danificado.", "wrong_item"),
+        ("o tipo de problema é cobrança", "billing"),
+    ],
+)
+def test_an_explicit_category_is_read(said, category):
+    assert stated_category(said) == category
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "It's a wrong item.",  # no field named: left to the model
+        "Is the category a wrong item?",  # a question
+        "the category is billing or a refund, not sure",  # two categories
+        "the category is not a damaged item",  # only a negated category
+        "The kind of problem? I don't know",  # a question, no category
+        "the category is fine",  # no category phrase
+        "yes",
+    ],
+)
+def test_anything_else_is_not_a_category_correction(said):
+    assert stated_category(said) is None
+
+
+def test_every_explicitly_stated_value_is_collected_by_field():
+    said = "The category is a wrong item and the urgency is high."
+
+    assert stated_values(said) == {"category": "wrong_item", "urgency": "high"}
+    assert stated_values("yes, that's right") == {}
+
+
+# --- An email given in the same message (TASK-031: "yes, and my email is …") ---------------
+
+
+@pytest.mark.parametrize(
+    ("said", "email"),
+    [
+        ("Yes, and my email is dana@example.com", "dana@example.com"),
+        (
+            "yes. You can reach me at Dana.Whitfield@Example.com, thanks",
+            "dana.whitfield@example.com",
+        ),
+        ("sí, y mi correo es ana.silva@example.com", "ana.silva@example.com"),
+    ],
+)
+def test_an_email_in_the_message_is_read(said, email):
+    assert stated_email(said) == email
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "yes, that's right",
+        "use a@example.com or b@example.com",  # two addresses: left to the model
+        "is it dana@example.com?",  # a question
+        "my email is dana at example",  # not a whole address
+        "reach me at ana dot silva at example dot com",  # spoken: left to the model
+    ],
+)
+def test_anything_else_gives_no_email(said):
+    assert stated_email(said) is None
+
+
+def test_a_stated_email_is_one_of_the_stated_values():
+    assert stated_values("Yes, and my email is dana@example.com") == {
+        "contact_email": "dana@example.com"
+    }

@@ -8,7 +8,7 @@ from the catalog in `agent/messages.py` (en / es / pt). Pure code.
 
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 
 from intake_agent.agent.messages import MONTHS, Line, field_words, line, say_value
@@ -82,13 +82,16 @@ def closing_line(
     missing: Sequence[FieldName],
     ticket_id: str | None,
     language: str = DEFAULT_LANGUAGE,
+    added: Mapping[FieldName, str] | None = None,
 ) -> str:
-    """The last thing the customer hears, stating why the conversation ends."""
+    """The last thing the customer hears, stating why the conversation ends. `added`: optional
+    values the customer gave with their yes (no read-back of them), confirmed first (TASK-031)."""
     if reason is CloseReason.CONFIRMED:
         if ticket_id is None:
             raise ValueError("a confirmed close needs the ticket id")
         spelled = _spell(ticket_id)
-        return line(Line.CLOSING_CONFIRMED, language, ticket_id=ticket_id, spelled=spelled)
+        closing = line(Line.CLOSING_CONFIRMED, language, ticket_id=ticket_id, spelled=spelled)
+        return " ".join([*_added_lines(added or {}, language), closing])
     if reason is CloseReason.MODEL_FAILURE:
         return line(Line.MODEL_FAILURE_GOODBYE, language)
     why = line(_WHY_WE_STOP[reason], language)
@@ -96,6 +99,16 @@ def closing_line(
 
 
 MODEL_FAILURE_GOODBYE = line(Line.MODEL_FAILURE_GOODBYE, DEFAULT_LANGUAGE)
+
+
+def _added_lines(added: Mapping[FieldName, str], language: str) -> list[str]:
+    lines = []
+    if FieldName.CUSTOMER_NAME in added:
+        lines.append(line(Line.CLOSING_ADDED_NAME, language, name=added[FieldName.CUSTOMER_NAME]))
+    if FieldName.CONTACT_EMAIL in added:
+        email = added[FieldName.CONTACT_EMAIL]
+        lines.append(line(Line.CLOSING_ADDED_EMAIL, language, email=email))
+    return lines
 
 
 _WHY_WE_STOP: dict[CloseReason, Line] = {

@@ -71,6 +71,7 @@ async function api(path, options) {
     const line = body && body.line ? body.line : DEMO_UNAVAILABLE;
     throw new ApiError(response.status, body && body.error ? body.error : "http", line);
   }
+  if (body === null) throw new ApiError(response.status, "bad_response", DEMO_UNAVAILABLE); // e.g. a proxy's page
   return body;
 }
 
@@ -263,18 +264,18 @@ async function startConversation() {
     pending.remove();
     state.closed = false;
     applyStep(body);
-    ui.message.focus();
   } catch (error) {
     pending.remove();
     handleError(error);
   } finally {
     setBusy(false);
+    if (!state.closed) ui.message.focus(); // enabled again only now
   }
 }
 
 async function sendTurn(text, stt) {
   if (!state.token || state.closed) return;
-  addMessage("customer", text, stt ? "(spoken)" : null);
+  const sent = addMessage("customer", text, stt ? "(spoken)" : null);
   setBusy(true);
   const pending = addMessage("agent pending", "…");
   try {
@@ -284,9 +285,23 @@ async function sendTurn(text, stt) {
   } catch (error) {
     pending.remove();
     handleError(error);
+    if (state.available && !state.closed) keepUnsent(sent, text);
   } finally {
     setBusy(false);
     if (!state.closed) ui.message.focus();
+  }
+}
+
+// A turn the server never answered (connection lost, server error, rate limit): the conversation
+// is unchanged, so the message goes back in the box and Send tries it again.
+function keepUnsent(item, text) {
+  const mark = document.createElement("span");
+  mark.className = "heard";
+  mark.textContent = "(not sent)";
+  item.appendChild(mark);
+  if (!ui.message.value) {
+    ui.message.value = text;
+    autoGrow();
   }
 }
 

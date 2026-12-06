@@ -99,10 +99,10 @@ function addMessage(role, text, extra) {
 
 const note = (text) => addMessage("note", text);
 
-function agentSays(replies) {
+function agentSays(replies, language) {
   for (const reply of replies) {
     addMessage("agent", reply);
-    speak(reply);
+    speak(reply, language);
   }
 }
 
@@ -132,14 +132,16 @@ function setUpSpeech() {
   });
 }
 
-function speak(text) {
+function speak(text, language = "en") {
   if (!canSpeak || !ui.speak.checked) return;
   try {
     // Ticket ids read better letter by letter: "TKT-7K3Q2M" → "T K T, 7 K 3 Q 2 M".
     const spoken = text.replace(/\b([A-Z]{2,4})-([0-9A-Z]{4,8})\b/g, (_, a, b) =>
       `${a.split("").join(" ")}, ${b.split("").join(" ")}`,
     );
-    window.speechSynthesis.speak(new SpeechSynthesisUtterance(spoken));
+    const utterance = new SpeechSynthesisUtterance(spoken);
+    utterance.lang = { es: "es-ES", pt: "pt-BR" }[language] || "en-US"; // the conversation's language
+    window.speechSynthesis.speak(utterance);
   } catch {
     /* speech is a nicety: the text is already on screen */
   }
@@ -224,7 +226,7 @@ function updateControls() {
 
 function applyStep(body) {
   state.token = body.token;
-  agentSays(body.replies);
+  agentSays(body.replies, body.view && body.view.language);
   renderView(body.view);
   if (body.record) {
     state.closed = true;

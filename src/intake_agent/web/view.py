@@ -23,6 +23,7 @@ class SessionView(BaseModel):
     fields: list[FieldView]
     missing: list[str]  # labels of the required fields still missing, in asking order
     ticket_id: str | None
+    language: str  # the conversation's language (en / es / pt): the page speaks replies in it
 
 
 def session_view(snapshot: SessionSnapshot) -> SessionView:
@@ -44,4 +45,5 @@ def session_view(snapshot: SessionSnapshot) -> SessionView:
         ],
         missing=[SPECS_BY_NAME[field].label for field in state.missing],
         ticket_id=record.ticket.ticket_id if record.ticket else None,
+        language=record.language,
     )

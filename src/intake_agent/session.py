@@ -1,18 +1,35 @@
-"""Session runner: the channel-agnostic conversation loop. Saves the record after every turn."""
+"""Session runner: the channel-agnostic conversation loop. Saves the record after every turn.
+
+`run(channel)` holds a whole conversation over a live channel. `start` / `step` / `end` hold it one
+customer turn at a time (PRD 002, ADR-I): each call returns the agent's replies and a
+`SessionSnapshot` that is all the next call needs, so a fresh runner can take the next turn (one
+HTTP request = one turn, no server memory). Both paths run the same turn code.
+"""
 
 import asyncio
 import logging
+from collections.abc import Mapping
 from datetime import datetime
+from typing import Protocol
+
+from pydantic import BaseModel
 
 from intake_agent import __version__
 from intake_agent.agent import PROMPT_VERSION, IntakeAgent, Summariser, TurnOutcome
 from intake_agent.agent.problems import ProblemKind
 from intake_agent.agent.replies import closing_line, read_back
 from intake_agent.agent.summariser import interrupted_summary
-from intake_agent.channels import Channel, ChannelClosedError, EndOfInput, Utterance
+from intake_agent.channels import (
+    Channel,
+    ChannelClosedError,
+    ChannelProblem,
+    EndOfInput,
+    Utterance,
+)
 from intake_agent.clock import Clock, IdGenerator
 from intake_agent.domain.intake_state import Caps, CloseReason, EndReason, IntakeState
 from intake_agent.domain.record import (
+    ChannelKind,
     ConversationRecord,
     ErrorStage,
     FieldEvent,
@@ -25,7 +42,7 @@ from intake_agent.domain.ticket import TicketDraft, missing, to_ticket
 from intake_agent.domain.utterances import is_farewell
 from intake_agent.error_log import record_error
 from intake_agent.llm import ChatModelErrorKind
-from intake_agent.storage import ConversationRepository, RecordKeeper
+from intake_agent.storage import ConversationRepository, RecordKeeper, SavingState
 
 GREETING = (
     "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how "
@@ -40,6 +57,47 @@ SAVED_TO_FALLBACK = (
     "Note: I couldn't save our conversation in the usual place, so it is saved here instead: "
     "{location}"
 )
+
+
+class SessionClosedError(Exception):
+    """A step was asked of a conversation that has already closed: it takes no new turns and is
+    never closed (or summarised) a second time."""
+
+
+class SessionSnapshot(BaseModel):
+    """Everything the conversation loop keeps between two customer turns."""
+
+    record: ConversationRecord
+    state: IntakeState
+    saving: SavingState = SavingState()  # e.g. saves moved to the fallback store
+
+
+class SessionStep(BaseModel):
+    """What one step said to the customer, in order, and the conversation after it."""
+
+    replies: list[str]
+    snapshot: SessionSnapshot
+
+
+class _ReplySink(Protocol):
+    """Where replies go: a live channel (`run`) or a list returned to the caller (steps)."""
+
+    async def send(self, text: str) -> None: ...
+
+    def take_problems(self) -> list[ChannelProblem]: ...
+
+
+class _CollectedReplies:
+    """Keeps the replies of one step for the caller to deliver (e.g. in an HTTP response)."""
+
+    def __init__(self) -> None:
+        self.sent: list[str] = []
+
+    async def send(self, text: str) -> None:
+        self.sent.append(text)
+
+    def take_problems(self) -> list[ChannelProblem]:
+        return []
 
 
 class SessionRunner:
@@ -69,9 +127,63 @@ class SessionRunner:
         """Where the last conversation's record was finally saved; None if it couldn't be."""
         return self._keeper.saved_to
 
+    async def start(
+        self, kind: ChannelKind, models: Mapping[str, str] | None = None
+    ) -> SessionStep:
+        """Open a conversation: the greeting and the snapshot to pass to the first `step`.
+        `models` are the channel's own models (e.g. speech), recorded in the metadata."""
+        replies = _CollectedReplies()
+        record = self._new_record(kind, models or {})
+        self._keeper = RecordKeeper(self._repository, self._fallback_repository, self._clock)
+        await self._agent_says(replies, record, GREETING)
+        return SessionStep(
+            replies=replies.sent,
+            snapshot=self._snapshot(record, IntakeState(caps=self._caps)),
+        )
+
+    async def step(self, snapshot: SessionSnapshot, utterance: Utterance | str) -> SessionStep:
+        """One customer turn: the agent's replies (an answer, the read-back, or the closing line)
+        and the conversation after it. A turn that closes the conversation also writes the
+        summary and `ended_at`, so the returned record is final."""
+        record, state = self._resume(snapshot)
+        said = utterance if isinstance(utterance, Utterance) else Utterance(text=utterance)
+        replies = _CollectedReplies()
+        state = await self._handle(replies, record, state, said)
+        return await self._stepped(replies, record, state)
+
+    async def end(self, snapshot: SessionSnapshot) -> SessionStep:
+        """The customer left without saying so (e.g. an "End conversation" button): close
+        `abandoned` / `input_ended` like end of input in `run`, with the closing line, the summary
+        and the final save."""
+        record, state = self._resume(snapshot)
+        replies = _CollectedReplies()
+        state = await self._close(replies, record, state.input_ended())
+        return await self._stepped(replies, record, state)
+
+    async def _stepped(
+        self, replies: _CollectedReplies, record: ConversationRecord, state: IntakeState
+    ) -> SessionStep:
+        """Finish the record if the step closed the conversation, then hand back the step."""
+        if state.closed and await self._finish(replies, record):
+            raise asyncio.CancelledError  # cancelled during the summary: saved, now stop
+        return SessionStep(replies=replies.sent, snapshot=self._snapshot(record, state))
+
+    def _snapshot(self, record: ConversationRecord, state: IntakeState) -> SessionSnapshot:
+        return SessionSnapshot(record=record, state=state, saving=self._keeper.state)
+
+    def _resume(self, snapshot: SessionSnapshot) -> tuple[ConversationRecord, IntakeState]:
+        """Pick up a conversation from its snapshot (left untouched); refused once it closed."""
+        if snapshot.state.closed or snapshot.record.ended_at is not None:
+            reason = snapshot.state.close_reason or snapshot.record.close_reason
+            raise SessionClosedError(f"the conversation is already closed ({reason})")
+        self._keeper = RecordKeeper(
+            self._repository, self._fallback_repository, self._clock, resume=snapshot.saving
+        )
+        return snapshot.record.model_copy(deep=True), snapshot.state
+
     async def run(self, channel: Channel) -> ConversationRecord:
         """Hold one conversation; the record is saved after every turn and once more at the end."""
-        record = self._new_record(channel)
+        record = self._new_record(channel.kind, channel.models)
         state = IntakeState(caps=self._caps)
         self._keeper = RecordKeeper(self._repository, self._fallback_repository, self._clock)
         output_open = True
@@ -94,14 +206,23 @@ class SessionRunner:
             output_open = False
             self._output_closed(record, state, exc)
         finally:
-            record.ended_at = self._clock.now()
-            interrupted = await self._summarise(record)
-            await self._keeper.save(record)
-            if output_open:
-                await self._say_where_saved(channel, record)
+            interrupted = await self._finish(channel, record, output_open=output_open)
             if interrupted:  # saved first, then let Ctrl-C end the program
                 raise asyncio.CancelledError
         return record
+
+    async def _finish(
+        self, channel: _ReplySink, record: ConversationRecord, *, output_open: bool = True
+    ) -> bool:
+        """Close the record for good: end time, summary, final save, and a note to the customer
+        when it isn't saved in the usual place. Returns True when Ctrl-C interrupted the summary
+        (the caller re-raises it, after the save)."""
+        record.ended_at = self._clock.now()
+        interrupted = await self._summarise(record)
+        await self._keeper.save(record)
+        if output_open:
+            await self._say_where_saved(channel, record)
+        return interrupted
 
     def _output_closed(
         self, record: ConversationRecord, state: IntakeState, error: ChannelClosedError
@@ -112,7 +233,7 @@ class SessionRunner:
             ended = state.input_ended()
             record.status, record.close_reason = ended.status, ended.close_reason
 
-    async def _say_where_saved(self, channel: Channel, record: ConversationRecord) -> None:
+    async def _say_where_saved(self, channel: _ReplySink, record: ConversationRecord) -> None:
         """Tell the customer when the record isn't in the usual place, or wasn't saved at all."""
         saved_to = self._keeper.saved_to
         if saved_to is not None and not self._keeper.on_fallback:
@@ -127,7 +248,7 @@ class SessionRunner:
         if len(record.errors) > errors_before:  # the final save happened before the note
             await self._keeper.save(record)
 
-    def _channel_problems(self, channel: Channel, record: ConversationRecord) -> None:
+    def _channel_problems(self, channel: _ReplySink, record: ConversationRecord) -> None:
         """Record what the channel recovered from (speech not understood, voice unavailable)."""
         for problem in channel.take_problems():
             level = logging.WARNING if problem.failure else logging.INFO
@@ -144,7 +265,7 @@ class SessionRunner:
         record_error(record, self._clock.now(), stage, kind, message, level=level)
 
     async def _handle(
-        self, channel: Channel, record: ConversationRecord, state: IntakeState, said: Utterance
+        self, channel: _ReplySink, record: ConversationRecord, state: IntakeState, said: Utterance
     ) -> IntakeState:
         text = said.text
         customer_turn = await self._append(record, Speaker.CUSTOMER, text, stt=said.stt)
@@ -174,7 +295,7 @@ class SessionRunner:
 
     async def _close(
         self,
-        channel: Channel,
+        channel: _ReplySink,
         record: ConversationRecord,
         state: IntakeState,
         reply_to: Turn | None = None,
@@ -195,7 +316,7 @@ class SessionRunner:
 
     async def _agent_says(
         self,
-        channel: Channel,
+        channel: _ReplySink,
         record: ConversationRecord,
         text: str,
         reply_to: Turn | None = None,
@@ -240,10 +361,10 @@ class SessionRunner:
             self._error(record, ErrorStage.LLM, problem.kind, problem.message)
         return interrupted
 
-    def _new_record(self, channel: Channel) -> ConversationRecord:
+    def _new_record(self, kind: ChannelKind, models: Mapping[str, str]) -> ConversationRecord:
         return ConversationRecord(
             conversation_id=self._ids.new_id(),
-            channel=channel.kind,
+            channel=kind,
             started_at=self._clock.now(),
             missing_fields=missing(TicketDraft()),
             metadata=Metadata(
@@ -252,7 +373,7 @@ class SessionRunner:
                 models={
                     "chat": self._agent.model_id,
                     "summary": self._summariser.model_id,
-                    **channel.models,  # e.g. the voice channel's speech models
+                    **models,  # e.g. the voice channel's speech models
                 },
                 caps={
                     "max_llm_calls_per_turn": self._agent.max_llm_calls,

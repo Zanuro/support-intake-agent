@@ -427,3 +427,22 @@
 - Integration lane (Ollama) 24 passed + 2 hosted labelled skips without the key; hosted tests 2/2
   with the key. Shared closed_conversation() moved to tests/integration/records.py.
 
+## 2026-12-06 — TASK-014 Stateless session steps (done)
+- session.py: SessionRunner.start(kind, models) / step(snapshot, utterance) / end(snapshot) →
+  SessionStep(replies, snapshot); SessionSnapshot = record + IntakeState + SavingState. run() keeps
+  its loop and drives the same private turn code (_handle, _close, _finish) with the channel as the
+  reply sink; steps use a list sink. Closed snapshot → SessionClosedError. A step cancelled during
+  the summary saves (fallback summary) then re-raises, like run.
+- Between-turn state found: record, IntakeState, RecordKeeper (on_fallback, announced, failing,
+  saved_to → storage.SavingState, `RecordKeeper(..., resume=)` + `.state`). Voice reply language is
+  already record.language; agent/summariser are stateless; channel problems are drained per send.
+- session_token.py: encode/decode, `<b64url(zlib(json{issued_at, snapshot}))>.<b64url(hmac)>`,
+  compare_digest on the base64 text, MAX_TOKEN_CHARS 256 KB checked first (encode refuses too),
+  MAX_AGE 1 h, reasons bad_format/bad_signature/expired/too_large/bad_payload; empty secret →
+  ValueError. Full offline conversation token ≈ 2 KB.
+- Tests: run-vs-steps equality (happy, correction, reask_cap, end vs EOF, fallback store, both
+  stores failing) with a fresh runner + fresh per-turn scripted FakeChatModel each turn and the
+  snapshot through the token; FakeClock shared only so timestamps compare exactly.
+- Open for TASK-015: the unscripted offline FakeChatModel keeps `_asking` per instance, so a fresh
+  Fake per request re-asks the order number every turn (seen via the factory). An offline web mode
+  needs the Fake to read the field from the state brief (llm/fake.py) or one Fake per conversation.

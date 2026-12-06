@@ -146,7 +146,7 @@ FULL = TicketDraft(
 
 def confirming(text):
     """Every field accepted and read back; the customer answers the read-back with `text`."""
-    said = f"{FULL.order_number}: {FULL.description}"
+    said = f"{FULL.order_number}: {FULL.description}, high urgency"  # urgency said (TASK-031)
     state, _ = (
         IntakeState().begin_turn(said).update(ProposedValues(**FULL.model_dump(exclude_none=True)))
     )

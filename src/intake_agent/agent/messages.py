@@ -55,6 +55,7 @@ class Line(StrEnum):
     SAVED_TO_FALLBACK = "saved_to_fallback"
     ORDER_NUMBER_NOT_HEARD = "order_number_not_heard"
     EMAIL_NOT_HEARD = "email_not_heard"
+    URGENCY_NOT_STATED = "urgency_not_stated"  # TASK-031
     RECALL_TICKET = "recall_ticket"  # PRD 005: an earlier contact, recalled by code
     RECALL_TICKET_SHORT = "recall_ticket_short"  # TASK-024: no issue line without the email
     RECALL_UNFINISHED = "recall_unfinished"
@@ -228,6 +229,11 @@ CATALOG: Mapping[Line, Mapping[Language, str]] = {
         EN: "I didn't hear that email address from you. What email can we reach you at?",
         ES: "No le oí esa dirección de correo. ¿A qué correo podemos escribirle?",
         PT: "Não ouvi esse e-mail de você. Em qual e-mail podemos falar com você?",
+    },
+    Line.URGENCY_NOT_STATED: {
+        EN: "You haven't told me how urgent it is yet.",
+        ES: "Todavía no me ha dicho qué tan urgente es.",
+        PT: "Você ainda não me disse qual é a urgência.",
     },
     Line.RECALL_TICKET: {
         EN: 'I see you contacted us {when} about {category}: ticket {ticket_id}, "{issue}".',
@@ -445,7 +451,9 @@ def say_value(field: FieldName, value: str, language: str) -> str:
 _NOT_HEARD: Mapping[FieldName, Line] = {
     FieldName.ORDER_NUMBER: Line.ORDER_NUMBER_NOT_HEARD,
     FieldName.CONTACT_EMAIL: Line.EMAIL_NOT_HEARD,
+    FieldName.URGENCY: Line.URGENCY_NOT_STATED,
 }
+_UNHEARD = (ReasonCode.NOT_FROM_CUSTOMER, ReasonCode.NOT_STATED)
 
 
 def rejection_hint(field: FieldName, reason: ReasonCode | None, hint: str, language: str) -> str:
@@ -454,6 +462,6 @@ def rejection_hint(field: FieldName, reason: ReasonCode | None, hint: str, langu
     field's general hint, or the "didn't hear that from you" line."""
     if supported(language) in (None, EN):
         return hint
-    if reason is ReasonCode.NOT_FROM_CUSTOMER and field in _NOT_HEARD:
+    if reason in _UNHEARD and field in _NOT_HEARD:
         return line(_NOT_HEARD[field], language)
     return field_words(field, language).hint

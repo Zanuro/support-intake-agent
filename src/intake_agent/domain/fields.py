@@ -32,6 +32,7 @@ class ReasonCode(StrEnum):
     NOT_SPECIFIC = "not_specific"
     TOO_LONG = "too_long"
     NOT_FROM_CUSTOMER = "not_from_customer"  # the customer never said this value
+    NOT_STATED = "not_stated"  # the customer said nothing that implies this value (urgency)
 
 
 class Category(StrEnum):
@@ -244,6 +245,58 @@ def normalise_urgency(raw: str) -> str:
     return _enum_value(raw, _URGENCY_SYNONYMS, URGENCY_HINT)
 
 
+def find_phrases[E: StrEnum](key: str, table: Mapping[str, E]) -> list[tuple[int, int, E]]:
+    """Every table phrase found in the phrase key `key` on word boundaries, as (first word index,
+    end index, member): 'it arrived broken' → [(1, 3, DAMAGED_ITEM), (2, 3, DAMAGED_ITEM)]."""
+    words = key.split()
+    found = []
+    for phrase, member in table.items():
+        size = len(phrase.split())
+        found += [
+            (i, i + size, member)
+            for i in range(len(words) - size + 1)
+            if " ".join(words[i : i + size]) == phrase
+        ]
+    return sorted(found, key=lambda hit: hit[:2])
+
+
+# Deadline and time-pressure words: with them the customer implies an urgency the agent may
+# infer ("I need it for a trip tomorrow" → high; docs/SCOPE.md). Accents are stripped first.
+_TIME_PRESSURE_TEXT = (
+    "today, tonight, tomorrow, this weekend, weekend, trip, travel, travelling, traveling, "
+    "vacation, holiday, flight, deadline, right away, cant wait, cannot wait, hurry, rush, "
+    "time sensitive, "
+    # Spanish
+    "hoy, esta noche, manana, fin de semana, viaje, viajar, vacaciones, vuelo, plazo, "
+    "ya mismo, enseguida, de inmediato, no puedo esperar, prisa, "
+    # Portuguese
+    "hoje, amanha, fim de semana, viagem, viajar, ferias, voo, prazo, ja ja, "
+    "agora mesmo, nao posso esperar, pressa"
+)
+_TIME_PRESSURE = frozenset(phrase_key(p) for p in _TIME_PRESSURE_TEXT.split(","))
+
+
+def mentions_urgency(said: str) -> bool:
+    """True when the customer's words carry an urgency cue: a level word or synonym from the
+    urgency table ("low urgency", "asap", "no rush") or a deadline / time-pressure word ("for a
+    trip tomorrow", "hoy", "amanhã")."""
+    key = phrase_key(said)
+    if find_phrases(key, _URGENCY_SYNONYMS):
+        return True
+    padded = f" {key} "
+    return any(f" {phrase} " in padded for phrase in _TIME_PRESSURE)
+
+
+URGENCY_NOT_STATED = "You haven't told me how urgent it is yet."
+
+
+def check_urgency_heard(value: str, heard: str) -> None:
+    """The model may infer an urgency only from something the customer said about urgency or
+    time pressure (TASK-031): a guess from the problem alone ("money back" → high) is refused."""
+    if not mentions_urgency(heard):
+        raise InvalidFieldValueError(ReasonCode.NOT_STATED, URGENCY_NOT_STATED)
+
+
 # --- description -------------------------------------------------------------------------------
 
 DESCRIPTION_HINT = "Please describe what happened in a sentence, e.g. which item and what is wrong."
@@ -326,8 +379,9 @@ class FieldSpec:
     normalise: Callable[[str], str]
     label: str  # how the field is named to the customer, e.g. "order number"
     value_labels: Mapping[str, str] = field(default_factory=dict)  # canonical → customer words
-    # Raises NOT_FROM_CUSTOMER when the normalised value isn't in what the customer said, so a
-    # value the model invented is never stored. None: the field isn't checked this way.
+    # Raises NOT_FROM_CUSTOMER when the normalised value isn't in what the customer said (NOT_STATED
+    # for an urgency nothing they said implies), so a value the model invented is never stored.
+    # None: the field isn't checked this way.
     check_heard: Callable[[str, str], None] | None = None
 
     def say(self, value: str) -> str:
@@ -375,6 +429,7 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         normalise=normalise_urgency,
         label="urgency",
         value_labels=URGENCY_LABELS,
+        check_heard=check_urgency_heard,
     ),
     FieldSpec(
         FieldName.CUSTOMER_NAME,

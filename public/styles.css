@@ -228,6 +228,8 @@ textarea {
 @media (prefers-reduced-motion: reduce) { .mic.recording { animation: none; } }
 
 .hint { margin: 0; padding: 0 12px 12px; color: var(--muted); font-size: 0.85rem; }
+.bot-check { padding: 0 12px 12px; }
+.bot-check[hidden] { display: none; }
 
 .panel { padding: 16px; align-self: start; position: sticky; top: 16px; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -302,6 +304,19 @@ textarea {
 .demo-section > h2 + video { margin-top: 12px; }
 .demo-shows { margin: 10px 0 6px; padding-left: 20px; }
 .demo-transcript { max-height: 480px; padding: 8px 0; }
+
+/* Usage stats page (public/stats.html, TASK-033) */
+.stats-scroll { overflow-x: auto; }
+.stats-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.stats-table[hidden] { display: none; }
+.stats-table th, .stats-table td {
+  text-align: left;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.stats-table thead th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+.stats-table tbody th { white-space: nowrap; font-weight: 600; }
 
 @media (max-width: 860px) {
   .layout { grid-template-columns: minmax(0, 1fr); }

@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     use_fakes: bool = True  # false = the real LLM (llm_provider: local Ollama by default)
     # Log level on stderr. Warnings name only the failure kind; customer text is logged at DEBUG.
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "WARNING"
+    # Web (TASK-033): plain text lines, or one JSON object per line (Vercel). One summary line per
+    # API request is always logged, whatever the level.
+    log_format: Literal["text", "json"] = "text"
     data_dir: Path = Path("data/conversations")
     # Where a conversation is saved when data_dir can't be written (PRD error matrix).
     fallback_data_dir: Path = Path(tempfile.gettempdir()) / "support-intake-agent" / "conversations"
@@ -84,8 +87,34 @@ class Settings(BaseSettings):
     # as the hosted chat model (INTAKE_LLM_BASE_URL / INTAKE_LLM_API_KEY): Groq Whisper.
     stt_hosted_model: str = "whisper-large-v3-turbo"
     stt_timeout_s: float = Field(default=30.0, gt=0)
-    # Per-client soft limit on conversation requests, per serverless instance (best effort).
+    # Per-client limits (TASK-033): conversation requests per minute, and conversation starts per
+    # UTC day. Counted in this instance's memory, or (rate_limit_store=postgres) in the memory
+    # database (memory_database_url) so every serverless instance shares them.
     web_requests_per_minute: int = Field(default=20, ge=1)
+    web_starts_per_day: int = Field(default=20, ge=1)
+    rate_limit_store: Literal["memory", "postgres"] = "memory"
+    # HMAC key of the hashed client addresses; empty = session_secret.
+    rate_limit_secret: SecretStr | None = None
+    # A store slower than this fails open to the per-instance limit (logged at WARNING).
+    rate_limit_timeout_s: float = Field(default=1.5, gt=0)
+    # Optional bot protection on conversation starts (TASK-033): Cloudflare Turnstile. Both keys
+    # set = on (the page renders the widget, /api/start verifies its token); both empty = off.
+    turnstile_site_key: str | None = None
+    turnstile_secret: SecretStr | None = None
+    turnstile_timeout_s: float = Field(default=3.0, gt=0)  # slower = Turnstile down: fail open
+    # Daily aggregate counters (TASK-033): off, or postgres (memory_database_url) for /api/stats.
+    stats: Literal["off", "postgres"] = "off"
+    # Optional error reporting (TASK-033): Sentry's own variable names; empty DSN = off.
+    sentry_dsn: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("sentry_dsn", "INTAKE_SENTRY_DSN", "SENTRY_DSN"),
+    )
+    sentry_environment: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "sentry_environment", "INTAKE_SENTRY_ENVIRONMENT", "SENTRY_ENVIRONMENT", "VERCEL_ENV"
+        ),
+    )
 
     # Memory across sessions (PRD 005): off (default: tests, evals, scenarios start blank), files
     # (memory_dir; `make chat` / `make voice` pass it), postgres (Neon via Vercel: the web demo,
@@ -136,6 +165,11 @@ class Settings(BaseSettings):
         "llm_api_key",
         "session_secret",
         "memory_secret",
+        "rate_limit_secret",
+        "turnstile_site_key",
+        "turnstile_secret",
+        "sentry_dsn",
+        "sentry_environment",
         "memory_rest_url",
         "memory_rest_token",
         "memory_database_url",

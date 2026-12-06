@@ -124,6 +124,7 @@ Updated by every task (`.tasks/`, [PRD 001](.prds/001-intake-agent-foundation.md
 | 028 Browser end-to-end tests | `make test-e2e`: 34 Playwright tests drive the real page in Chromium against the real API, served by uvicorn exactly as `make web` serves it (offline Fakes, a test session secret, a free port; started once per session, stopped at the end). Real typing, clicks, key presses, taps and a fake microphone. **Paths:** happy path to a ticket (panel, read-back, ticket id, downloaded JSON record checked value by value, no console error); invalid then spoken-style order number; correction after the read-back (order number and an urgency stated by code, 025); off-topic message; markup shown as text; empty / blank message not sent; the 1 000-character limit in the box and in the API; a Spanish conversation (Spanish read-back and goodbye, spoken with `es-ES`); a knowledge-base question with "Sources:"; goodbye and "End conversation" (`abandoned`, missing fields in the record); "New conversation" resets the page; Enter spam / double-click send one message; a phone viewport (no sideways scroll, controls tappable); memory across two conversations (`INTAKE_MEMORY=files`). **Voice:** hold-to-talk and tap-to-talk upload a real WebM clip (a test recogniser behind the `WebServices` seam hears an order number only in real WebM), nothing heard, unsure words left in the box, microphone denied, upload lost. **Failures:** hosted mode without key/secret and an invalid setting (banner, everything disabled, nothing leaked); a 500, a platform error page, a non-JSON success answer, a lost connection, an answer lost after the server ran the turn, a slow answer (progress shown, controls locked), the real 429, a tampered token, a failed start. After each test the server log must hold no traceback and the page no uncaught error. **Found and fixed:** an invalid `INTAKE_*` environment variable crashed the API at import (Vercel and `make web`) instead of serving the unavailable banner; a failed turn lost the customer's message (now back in the box, marked "(not sent)"); a non-JSON success answer threw in the page and showed nothing; the message box wasn't focused after (re)start. `make test-live` loads the deployed page and reads `/api/health` only (turns blocked: no model quota spent). Neither lane runs in `make test` / `make docker-test` (markers `e2e` / `live`, deselected by default) | `make test-e2e` · `make test-live` | Done |
 | 029 Live walkthrough video | The `/demo/` page now has a second video: a 1 min 54 s browser recording of the live site (invalid order number, knowledge-base answer with its source, correction after the read-back, ticket filed; then a returning customer recalled and linked), see Demo | <https://nimbus-intake-demo.vercel.app/demo/> | done |
 | 031 Ticket correctness | Three code-owned fixes. **Urgency only from the customer's words:** a proposed urgency is accepted only when the customer said an urgency or time-pressure word ("urgent", "no rush", "for a trip tomorrow", "hoy", "amanhã"…), else refused `not_stated` and asked. **Category backstop:** "The category is a wrong item, not a damaged item" answered in prose by the model is saved by code and read back (INFO `correction_saved_by_code` naming the field), like TASK-025's urgency one. **Longer yes:** a clear yes of any length the model leaves unsubmitted is submitted by code; "Yes, and my email is dana@example.com" saves the email and submits without a second read-back ("We'll reach you at dana@example.com."); "yes, and the urgency is high" still gets a fresh read-back. **Measured on qwen3:8b:** extraction urgency precision 0.53 → **1.00** (recall 1.00 → 1.00), F1 0.93 → **0.99**; six gate scenarios N=3 text 18/18 → 17/18, the miss a known injected-value carry-over that the base build shows too (`prompt_injection` N=6: base 5/6, after 6/6) | Offline: `printf 'ng 123456\nThe tent pole snapped on first use\nbroken\nasap\nYes, that is all correct, thank you so much for the help\n' \| make chat`. Local model: `printf 'NG-264810\nThe zipper of my sleeping bag broke on the first night, it is a damaged item\nmedium\nYes, and my email is dana@example.com\n' \| INTAKE_USE_FAKES=false make chat` (urgency asked, not guessed; closing line confirms the email). `make eval SUITE=extraction` ([before](docs/evals/2026-12-07-qwen3-8b-extraction-before.md) · [after](docs/evals/2026-12-07-qwen3-8b-extraction-after.md)) | done |
+| 033 Shared rate limit + observability | **Rate limit shared across serverless instances**: fixed-window counters in the Neon database (`INTAKE_RATE_LIMIT_STORE=postgres`), keyed by an HMAC of the client IP (never the IP), 20 conversation requests per minute plus a daily cap of 20 conversation starts per client; over a limit → the existing 429 line with `Retry-After`. A database that is down or slower than 1.5 s **fails open** to the old per-instance limiter (WARNING). **Optional Cloudflare Turnstile** on conversation starts (both `INTAKE_TURNSTILE_*` keys set; off by default): a refused token → "Sorry, we couldn't confirm you're a person…", Turnstile down → fail open. **Observability**: `X-Request-ID` on every API response, one structured summary line per request (route, status, duration, conversation id, model, fallback used, error kind; JSON with `INTAKE_LOG_FORMAT=json`), optional **Sentry** (`SENTRY_DSN`, PII off, scrubbed `before_send`), and **daily aggregate counters** in Neon (`INTAKE_STATS=postgres`) at `GET /api/stats` and the [stats page](https://nimbus-intake-demo.vercel.app/stats.html) (footer link). Added latency measured locally against Docker Postgres: ~15–25 ms p50 / ~30 ms p95 per request (see Hosting) | `make test-postgres`, `make test-e2e`; locally `INTAKE_LOG_FORMAT=json make web` and watch one JSON line per request; `curl -si localhost:8000/api/stats` | done |
 
 ## System architecture overview
 
@@ -174,7 +175,7 @@ Diagrams (components, one voice turn, lifecycle, record schema) and the scaling 
 ```
 browser (public/index.html + app.js)                 Vercel Python function api/index.py (FastAPI)
   chat · push-to-talk (MediaRecorder) · speech  ──►  /api/start · /api/turn · /api/end · /api/transcribe · /api/health
-  synthesis · live ticket · JSON record              per request: limits → token check (HMAC) → fresh SessionRunner
+  synthesis · live ticket · JSON record              per request: limits (Neon) → [Turnstile on start] → token check (HMAC) → fresh SessionRunner
          ▲   token + replies + view (+ record)         (in-memory repository) → new signed token
          └──────────────────────────────────────────           │
                                                               ▼
@@ -190,10 +191,11 @@ browser (public/index.html + app.js)                 Vercel Python function api/
   (Vercel's filesystem is read-only apart from `/tmp` anyway).
 - **Limits:** message ≤ 1 000 characters, audio ≤ 2 MB and ≤ 30 s (the page stops recording at
   30 s; the server checks the size before and Whisper's measured duration after), 20 customer turns
-  (existing cap), a per-IP soft limit of 20 conversation requests per minute. The soft limit is an
-  in-memory sliding window **per function instance**, so it is best effort (each instance counts on
-  its own and forgets on a cold start); the hard limit is Groq's quota, whose 429 becomes the
-  apology line.
+  (existing cap), and per client IP 20 conversation requests per minute plus 20 conversation starts
+  per UTC day. Since TASK-033 these are counted in Neon and shared by every function instance (until
+  then an in-memory sliding window per instance, which is now only the fail-open fallback); see
+  [the 033 section below](#rate-limit-bot-protection-and-observability-033). The hard limit is still
+  Groq's quota, whose 429 becomes the apology line.
 - **Capacity:** Groq's free tier allows ~7 000 input tokens/min for `qwen/qwen3.8-27b`; one model call
   is ~1.6–2k input tokens and a turn takes 1–2 calls, so the demo comfortably serves **about one
   conversation at a time**. There is also a **daily cap of 200 000 tokens** (TPD, rolling) for the
@@ -262,6 +264,98 @@ kind of problem; not the conversation) is kept for 30 days…".
   variable; a database that is down or slow only costs the recall (`errors[]` `memory_unavailable`).
 - Locally: `make test-postgres` runs the store's tests against a throwaway Postgres in Docker. Upstash
   Redis (`INTAKE_MEMORY=upstash`, TASK-023) is still supported.
+
+### Rate limit, bot protection and observability (033)
+
+All three use the same Neon database as memory (`DATABASE_URL`), each in its own table created on
+first use, and each **fails open**: a database or Turnstile outage costs the protection or the count,
+never the conversation.
+
+**New environment variables** (all optional; the defaults keep today's behaviour):
+
+| Variable | Default | What it does |
+|---|---|---|
+| `INTAKE_RATE_LIMIT_STORE` | `memory` | `postgres`: count the per-client limits in Neon (table `intake_rate_limits`), shared by every instance |
+| `INTAKE_WEB_REQUESTS_PER_MINUTE` | `20` | conversation requests (start, turn, end, transcribe, stats) per client IP per minute |
+| `INTAKE_WEB_STARTS_PER_DAY` | `20` | conversation starts per client IP per UTC day |
+| `INTAKE_RATE_LIMIT_SECRET` | the session secret | HMAC key of the hashed client IPs (sensitive) |
+| `INTAKE_RATE_LIMIT_TIMEOUT_S` | `1.5` | a limit check or stats write slower than this fails open |
+| `INTAKE_TURNSTILE_SITE_KEY` / `INTAKE_TURNSTILE_SECRET` | unset | both set: Cloudflare Turnstile on conversation starts; one alone → `/api/health` 503 naming both |
+| `INTAKE_TURNSTILE_TIMEOUT_S` | `3` | siteverify slower than this = Turnstile down → the start goes on |
+| `INTAKE_STATS` | `off` | `postgres`: daily aggregate counters in Neon (table `intake_stats_daily`), shown at `/api/stats` and `/stats.html` |
+| `INTAKE_LOG_FORMAT` | `text` | `json`: one JSON object per log line (for Vercel's log view) |
+| `SENTRY_DSN` | unset | set: errors go to Sentry, scrubbed (also read: `INTAKE_SENTRY_DSN`; environment from `SENTRY_ENVIRONMENT` or `VERCEL_ENV`) |
+
+`/api/health` shows `"rate_limit"`, `"stats"` and the public `"turnstile_site_key"` (never a secret).
+
+- **Rate limit:** fixed one-minute and one-day windows; the key is `HMAC-SHA256(secret, client IP)`
+  plus the window, so the table never holds an address. One statement per request prunes expired
+  windows and upserts the counters (`INSERT … ON CONFLICT DO UPDATE … RETURNING count`), so
+  concurrent requests on different instances never lose a count. Over a limit: HTTP 429, the
+  existing line "You're sending messages very fast…" and `Retry-After` = seconds to the window's end
+  (for the daily cap, to midnight UTC).
+- **Turnstile:** the page renders the widget only when `/api/health` hands it a site key and sends its
+  token with `/api/start`; the server verifies it at Cloudflare's siteverify (the client IP is not
+  sent). Turns, end and transcribe need no token.
+- **Stats:** per UTC day: conversations started and finished by status, customer turns, `errors[]` by
+  stage and kind, model fallbacks, rate-limited requests, recall hits, every refusal by API error
+  code, and fail-open events. Written in one upsert at the end of each request; `GET /api/stats`
+  returns the last 14 days (cached by the CDN for 60 s). Metric names come from code (statuses,
+  error kinds, API error codes), never from what a customer typed.
+- **Added latency** (measured locally against Docker Postgres 17 on macOS, a new connection per call
+  as on Vercel, `uv run python scripts/measure_ops_latency.py <url>`, two runs):
+
+  | Per request | p50 | p95 |
+  |---|---|---|
+  | rate-limit check of a start (2 counters, N=200) | 6.7–9.4 ms | 11.8 ms |
+  | stats write of a turn (3 metrics, N=200) | 7.0–7.7 ms | 9.0–13.7 ms |
+  | both | 14.5–17.5 ms | 18.4–24.5 ms |
+  | whole offline `/api/turn`, in-memory → Postgres stores (N=100) | 2.6–3.3 → 18.7–27.1 ms | 5.3–8.6 → 34.8–36.9 ms |
+
+  Against Neon each call also pays the connection's network round trips (TCP + TLS + auth), so
+  expect more than these local numbers; it stays small next to a model call (1–3 s). A database
+  that slept takes about a second to wake: that first check can pass the 1.5 s timeout and fail open.
+
+**Reading the logs on Vercel.** `vercel logs nimbus-intake-demo.vercel.app` streams the function's
+logs (also: dashboard → project → Logs, filter by `intake_agent.web.requests` or a request id). With
+`INTAKE_LOG_FORMAT=json` every line is one JSON object; the request summary looks like:
+
+```json
+{"time": "2026-12-06T22:50:43.708+00:00", "level": "INFO", "logger": "intake_agent.web.requests",
+ "message": "POST /api/turn 200 812 ms", "request_id": "80cb504cd02d48ad911004c3ea82fb2a",
+ "method": "POST", "route": "/api/turn", "status": 200, "duration_ms": 812,
+ "conversation_id": "bc1174a3a85d4255b899ca44b7f613a9", "model": "groq:qwen/qwen3.8-27b",
+ "fallback_used": false, "error": null, "error_kinds": []}
+```
+
+| Field | Meaning |
+|---|---|
+| `request_id` | random per request; also the `X-Request-ID` response header and on every other log line of that request (and on a Sentry event's breadcrumbs) |
+| `route`, `method`, `status`, `duration_ms` | the API path, HTTP method, response status and time spent in the function |
+| `conversation_id` | the record's random id (same as in the downloaded JSON); null for health, stats and refusals before a conversation is known |
+| `model` | the chat model that answered; the fallback's id when it took the turn |
+| `fallback_used` | the fallback model answered at least one call of this request (TASK-022) |
+| `error` | the API error code when the request was refused (`too_many_requests`, `bot_check_failed`, `invalid_session`, `internal`, …), else null |
+| `error_kinds` | `errors[]` entries this request added, as `stage/kind` (e.g. `llm/rate_limited`, `memory/memory_unavailable`) |
+
+The summary line is logged at INFO even when `INTAKE_LOG_LEVEL=WARNING`; nothing at INFO carries
+message text, order numbers, emails or the client IP (the same rule as `errors[]`: kinds, not text).
+
+**Owner steps** (not done by this task; no account or key was created):
+
+- *Production settings* (exact commands in the TASK-033 report; values that are secrets via
+  `--sensitive`): `INTAKE_RATE_LIMIT_STORE=postgres`, `INTAKE_STATS=postgres`,
+  `INTAKE_LOG_FORMAT=json`, `INTAKE_RATE_LIMIT_SECRET=$(openssl rand -hex 32)`, then `make deploy`;
+  check `/api/health` shows `"rate_limit":"postgres","stats":"postgres"` and `/stats.html` fills in.
+- *Turnstile* (optional): Cloudflare dashboard → Turnstile → Add widget → hostname
+  `nimbus-intake-demo.vercel.app`, mode *Managed* → copy the site key and secret →
+  `printf '<site key>' | vercel env add INTAKE_TURNSTILE_SITE_KEY production` and
+  `printf '<secret>' | vercel env add INTAKE_TURNSTILE_SECRET production --sensitive` → `make deploy`.
+  The page then shows the widget under the chat; off again: remove both and redeploy.
+- *Sentry* (optional): sentry.io → create a Python (FastAPI) project → copy its DSN →
+  `printf '<dsn>' | vercel env add SENTRY_DSN production --sensitive` → `make deploy`. Check by
+  looking for the "error reporting to Sentry is on" log line after the next cold start. The SDK sends
+  events from a background thread, so an unreachable Sentry never delays a request.
 
 ## Key design decisions
 
@@ -335,7 +429,7 @@ ADR-A…G).
 | **Unsure transcripts go into the input box, not straight into the conversation**; empty / failed ones get "Sorry, I didn't catch that…"; both land in `errors[]` via a token update | The customer sees and fixes a misheard order number before the model does; the record keeps the same `stt` kinds as the terminal voice channel |
 | **Errors are JSON `{error, line}`** with a customer line for every refusal; FastAPI's 422 replaced by a 400 that doesn't echo the input; one middleware turns any bug into a generic 500 and logs only the exception type and stack frames | The page always has something sensible to show, and customer text never reaches logs or error bodies |
 | **Misconfiguration doesn't crash the function**: missing secret/key or an invalid `INTAKE_*` value → conversations refused with 503 "temporarily unavailable", `/api/health` names the setting (never its value) | A bad deploy explains itself at `/api/health` instead of a platform error page |
-| **Per-IP soft limit in memory** (sliding window, 20/min, bounded to 10 000 clients) | Slows one noisy client at zero cost; honest about being per instance (the model quota is the hard limit) |
+| **Per-IP soft limit in memory** (sliding window, 20/min, bounded to 10 000 clients); since 033 only the fail-open fallback of the shared limit below | Slows one noisy client at zero cost; honest about being per instance (the model quota is the hard limit) |
 | **Optional `local` extra** for faster-whisper, kokoro-onnx, sounddevice and numpy; the factory imports the local speech adapters inside `make_speech` | The deployed bundle stays small (8.5 MB); a subprocess test proves the web path never imports them |
 | **Stateless offline Fake**: the unscripted `FakeChatModel` asks for the first field the state brief lists as missing | `make web` works offline with a fresh model per request, through the same code as production |
 
@@ -421,6 +515,21 @@ ADR-A…G).
 | **An order number alone doesn't read out what the earlier ticket was about** (TASK-024): a note keeps its email as a hashed key; the issue line is said, and given to the model, only when the customer gave that same email | An order number is weak proof of identity (printed on parcels and emails); the ticket id and the kind of problem are enough to ask "same issue or new?", and the customer who also gives the email hears the rest. Old notes without an email key stay unmatched |
 | **Pre-filling fields from an unfinished earlier conversation is deferred** | It needs the earlier values (customer words, maybe an email) in the note, a confirmation step and its own measurement; the note is kept minimal instead. The new ticket is still linked to the unfinished conversation (`previous_conversation_ids`) |
 
+### Shared rate limit and observability (TASK-033)
+
+| Decision | Why |
+|---|---|
+| **Rate limit in the Neon database memory already uses** (`RateLimitStore` port: in-memory adapter for tests and `make web`, Postgres adapter for production), not Upstash Redis or Vercel KV | No new vendor, account or secret: the database is already provisioned and its URL already set. A counter is one upsert, which Postgres does atomically |
+| **Fixed windows** (minute, UTC day) keyed `limit:window_start:HMAC(secret, IP)`, one `WITH … DELETE … INSERT … ON CONFLICT DO UPDATE … RETURNING` statement per request, rows locked in key order | One round trip, no lost updates across instances, expired windows pruned by the same statement; the table never holds an address. A fixed window allows a burst of up to 2× the limit across a window edge, acceptable for a demo |
+| **Every request counts, refused ones too** | A client hammering the API stays refused until the window ends, instead of being let back in by each refusal |
+| **Fail open, with the old per-instance limiter as the fallback** (store error or > 1.5 s) | The limit protects the shared Groq quota, it isn't a security boundary: a database blip shouldn't take the demo down. The fallback still slows one busy client per instance; the WARNING and the `degraded` stat make the outage visible |
+| **Daily cap on conversation starts** (20 per client per UTC day), counted on `/api/start` only | Groq's daily token cap allows ~20 conversations a day for everybody; one visitor shouldn't spend them all. Turns of an open conversation are never cut by it. It reuses the existing 429 line, as asked; the wording ("very fast") is not ideal for a daily cap (see Known issues) |
+| **Turnstile optional and off by default; rejected → 403 line, Turnstile down → fail open** | A refused token is a clear answer from Cloudflare, so the start is refused with a line saying what to do. An outage of Turnstile (timeout, 5xx, nonsense, or Cloudflare refusing *our* secret) is our side's problem: refusing everyone would turn a Cloudflare incident into a demo outage, and the rate limits still bound abuse. The client IP is not sent to Cloudflare (optional in siteverify) |
+| **Request summary on its own logger, always INFO** | Production keeps `INTAKE_LOG_LEVEL=WARNING` (no chatty INFO lines) and still gets exactly one line per request with the fields that answer "what happened to this request" |
+| **Error kinds and API codes in logs and stats, never text** | The same rule as `record_error` since PRD 001: what failed and where, never what the customer said; metric names are built from code-defined values only, so `/api/stats` can be public |
+| **Sentry only with `SENTRY_DSN`; PII collection off plus a scrubbing `before_send`** | Defence in depth: the SDK's own switches keep bodies, cookies, users and frame variables out, and the scrubber removes what can still slip into strings (an exception message quoting a turn, an order number in a log breadcrumb). Exception messages are dropped entirely, like the 500 log line |
+| **Stats written inline at the end of the request, not in a background task** | A serverless instance can freeze as soon as the response is sent, so a background write may never run; the measured cost is single-digit milliseconds locally |
+
 ### Record and reliability
 
 | Decision | Why |
@@ -480,7 +589,15 @@ exception or reason code, and an `errors[]` entry when a conversation exists.
 | Web: transcript below the confidence minimum | the words appear in the input box + "I'm not sure I heard that right…" | `errors[]` stage `stt`, kind `low_confidence` |
 | Web: microphone denied / browser can't record | "The microphone isn't available here… You can type your answers instead." (mic button disabled) | — |
 | Web: browser can't speak | "Speak replies" disabled; text only | — |
-| Web: more than 20 conversation requests per minute from one IP (per instance) | "You're sending messages very fast. Please wait a moment and try again." | HTTP 429 `too_many_requests` + `Retry-After` |
+| Web: more than 20 conversation requests per minute from one IP (shared across instances since 033), or more than 20 conversation starts in a UTC day | "You're sending messages very fast. Please wait a moment and try again." | HTTP 429 `too_many_requests` + `Retry-After` (seconds to the window's end); stats `rate_limited` |
+| Web: the rate-limit database is down, refusing, or slower than 1.5 s (033) | nothing: the conversation goes on | fail open: WARNING "rate limit store unavailable (…): using this instance's limit" (error class + SQLSTATE only); the per-instance limiter decides; stats `degraded:rate_limit_store` |
+| Web: `INTAKE_RATE_LIMIT_STORE=postgres` / `INTAKE_STATS=postgres` without `DATABASE_URL` (033) | page banner "temporarily unavailable" | `/api/health` 503 naming the variable |
+| Web: Turnstile refuses the token, or the page sent none (033, bot protection on) | "Sorry, we couldn't confirm you're a person. Please reload the page and try again." | HTTP 403 `bot_check_failed`; nothing run; INFO log with Cloudflare's error code |
+| Web: Turnstile down, slow (> 3 s), answering nonsense, or refusing our secret (033) | nothing: the conversation starts | fail open: WARNING "bot check unavailable (…)" (exception class or Cloudflare code); stats `degraded:bot_check` |
+| Web: only one of `INTAKE_TURNSTILE_SITE_KEY` / `INTAKE_TURNSTILE_SECRET` set (033) | page banner "temporarily unavailable" | `/api/health` 503 naming both |
+| Web: the widget's script can't load (blocked by an extension, Cloudflare unreachable from the browser) (033) | the start goes without a token → the 403 line above | known limitation (see Known issues) |
+| Web: the stats write fails at the end of a request (033) | nothing: the response is unchanged | WARNING "stats write failed (…): the request is not counted" |
+| Web: `/api/stats` when the stats database fails (033) | stats page: "The usage stats are not available right now. Please try again later." | HTTP 503 `stats_unavailable`; WARNING |
 | Web: no `INTAKE_SESSION_SECRET` / `INTAKE_LLM_API_KEY`, or an invalid `INTAKE_*` value | "Sorry, the demo is temporarily unavailable…" (page banner) | HTTP 503 `unavailable`; `/api/health` 503 with the setting to fix (never its value). Since 028 also for an invalid environment variable (it crashed the function at import) and under `make web` |
 | Web: a turn fails while the conversation stays open: connection lost, server error (500 / a platform error page), rate limited (429), an answer that isn't JSON (028) | the matching line ("I couldn't reach the server…", "Sorry, something went wrong on our side…", "You're sending messages very fast…", "The demo is temporarily unavailable…"); the message goes back in the box, its bubble marked "(not sent)", Send tries it again | nothing changed on the server (the token is the one before the turn), so a resend is safe even when the lost answer's turn did run |
 | Web: Groq rejects the key / model not served (health) | page banner "The demo is temporarily unavailable" | `/api/health` 503, problem names `INTAKE_LLM_API_KEY` / the model; key never shown |
@@ -655,6 +772,17 @@ Found by the TASK-011 review walk and not fixed yet (its two blocking findings w
   it in prose (0/3), so it was dropped. See improvement 12.
 - **Offline `make chat` in es/pt**: code-written lines switch language, but the offline Fake model's
   own questions stay English (it is a test double; the real model replies in the customer's language).
+- **Shared rate limit (TASK-033)**: while the database is down the per-instance fallback has no daily
+  start cap; the daily cap reuses the "You're sending messages very fast" line, which reads oddly
+  for a daily limit (a separate line would be clearer); a fixed window lets up to 2× the per-minute
+  limit through across a window edge; clients behind one NAT (an office, a school) share one limit.
+  Each Postgres call opens a new connection (two per request with stats on), measured at ~15–25 ms
+  p50 locally; against Neon it is more, still small next to a model call.
+- **Turnstile (TASK-033)**: if the widget's script can't load in the browser (an extension blocks
+  `challenges.cloudflare.com`, or Cloudflare is unreachable from the visitor), the start has no token
+  and is refused with the "couldn't confirm you're a person" line; the server can't tell that apart
+  from a bot. Not tried against the real Cloudflare service (no keys were created): the widget is
+  stubbed in the browser tests and siteverify is answered in process.
 
 ## Potential improvements
 
@@ -697,8 +825,12 @@ item can be checked by re-running `make eval`.
 11. **Scaling path** (not built; [docs/architecture.md § 9](docs/architecture.md)): the session runner
    is per conversation, so it can run as N stateless workers behind a websocket or telephony gateway;
    point the `ChatModel` port at vLLM / TGI or a hosted API; speech on GPU workers or a vendor behind
-   the same ports; records in object storage or Postgres (JSONB) behind the repository port; a trace
-   per turn (STT / LLM / TTS spans).
+   the same ports; records in object storage or Postgres (JSONB) behind the repository port. The
+   per-client limits are already shared across instances in Postgres and every request already has
+   an id, a structured summary line, optional Sentry and daily counters (TASK-033); next: a trace per
+   turn (STT / LLM / TTS spans, tokens) through OpenTelemetry, one database connection per request
+   shared by the limit check and the stats write (or Neon's HTTP driver), a separate customer line
+   for the daily cap, and an alert on the `degraded` stats.
 12. **Bonus features, with their extension points:**
     - **RAG (B3), built in TASK-019 — next steps:** an embedding retriever as a second
       `KnowledgeBase` adapter (local `nomic-embed-text` via Ollama, vectors precomputed at build

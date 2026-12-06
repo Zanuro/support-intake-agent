@@ -15,8 +15,9 @@ voice: ## Push-to-talk voice conversation (real local models: Ollama, Whisper, K
 	INTAKE_USE_FAKES=false INTAKE_MEMORY=$(MEMORY) uv run python -m intake_agent --voice
 
 PORT ?= 8000
-web: ## Web demo on http://localhost:8000 (offline Fakes by default; hosted: see README Hosting)
-	uv run uvicorn --factory intake_agent.web.composition:local_app --port $(PORT) --reload --reload-dir src
+STARTS ?= 1000
+web: ## Web demo on http://localhost:8000 (offline Fakes by default; STARTS=1000 conversations/day; hosted: see README Hosting)
+	INTAKE_WEB_STARTS_PER_DAY=$(STARTS) uv run uvicorn --factory intake_agent.web.composition:local_app --port $(PORT) --reload --reload-dir src
 
 deploy: ## Deploy the committed HEAD to Vercel production (git-free export; see README Hosting)
 	./scripts/deploy.sh
@@ -68,14 +69,18 @@ test-e2e: ## Browser end-to-end tests of the web page on a local offline server 
 test-live: ## Smoke test of the deployed demo: loads the page and /api/health only (no conversation turns)
 	uv run pytest tests/e2e -q -m live
 
-test-postgres: ## Postgres memory store against a throwaway Postgres in Docker (TASK-024)
-	docker rm -f intake-memory-pg >/dev/null 2>&1 || true
-	docker run -d --rm --name intake-memory-pg -e POSTGRES_USER=intake -e POSTGRES_PASSWORD=intake \
-		-e POSTGRES_DB=memory -p 55432:5432 postgres:17-alpine >/dev/null
-	until docker exec intake-memory-pg pg_isready -U intake -q; do sleep 1; done
-	INTAKE_TEST_DATABASE_URL=postgresql://intake:intake@127.0.0.1:55432/memory \
-		uv run pytest tests/unit/test_memory_postgres.py -q; status=$$?; \
-		docker rm -f intake-memory-pg >/dev/null; exit $$status
+PG_CONTAINER ?= intake-memory-pg
+PG_PORT ?= 55432
+test-postgres: ## Postgres stores (memory, rate limit, stats) against a throwaway Postgres in Docker (TASK-024, 033; PG_CONTAINER= PG_PORT=)
+	docker rm -f $(PG_CONTAINER) >/dev/null 2>&1 || true
+	docker run -d --rm --name $(PG_CONTAINER) -e POSTGRES_USER=intake -e POSTGRES_PASSWORD=intake \
+		-e POSTGRES_DB=memory -p $(PG_PORT):5432 postgres:17-alpine >/dev/null
+	for i in $$(seq 60); do docker exec $(PG_CONTAINER) pg_isready -U intake -q 2>/dev/null && exit 0; sleep 1; done; \
+		echo "Postgres did not start (disk full? try docker builder prune -f):"; \
+		docker logs $(PG_CONTAINER) 2>&1 | tail -5; exit 1
+	INTAKE_TEST_DATABASE_URL=postgresql://intake:intake@127.0.0.1:$(PG_PORT)/memory \
+		uv run pytest tests/unit/test_memory_postgres.py tests/unit/test_web_postgres_stores.py -q; status=$$?; \
+		docker rm -f $(PG_CONTAINER) >/dev/null; exit $$status
 
 docker-test: ## Green gate (check + unit tests) inside a clean container
 	docker compose run --rm --build test

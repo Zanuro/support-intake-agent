@@ -38,7 +38,13 @@ from intake_agent.speech.fake import FakeSpeechToText
 from intake_agent.speech.hosted_stt import OpenAICompatibleSpeechToText
 from intake_agent.storage import InMemoryConversationRepository
 from intake_agent.web.app import Health, WebServices, create_app
+from intake_agent.web.bot_check import BotCheck, NoBotCheck, TurnstileCheck
+from intake_agent.web.error_reporting import init_error_reporting
 from intake_agent.web.limits import SlidingWindowLimiter
+from intake_agent.web.observe import configure_logging
+from intake_agent.web.postgres_stores import PostgresRateLimitStore, PostgresStatsStore
+from intake_agent.web.ratelimit import InMemoryRateLimitStore, RateLimitStore, SharedRateLimiter
+from intake_agent.web.stats import StatsStore
 
 log = logging.getLogger("intake_agent.web")
 
@@ -46,11 +52,29 @@ PUBLIC_DIR = Path("public")  # the page, relative to the repo root (`make web` r
 NO_SECRET = "INTAKE_SESSION_SECRET is not set. Fix: set it to `openssl rand -hex 32`."
 NO_KEY = "INTAKE_LLM_API_KEY is not set. Fix: set it to the hosted endpoint's API key."
 NO_STT = "none (no INTAKE_LLM_API_KEY for transcription)"
+NO_LIMIT_DATABASE = (
+    "INTAKE_RATE_LIMIT_STORE=postgres needs a database. Fix: set DATABASE_URL (the Neon "
+    "integration sets it), POSTGRES_URL or INTAKE_MEMORY_DATABASE_URL."
+)
+NO_STATS_DATABASE = (
+    "INTAKE_STATS=postgres needs a database. Fix: set DATABASE_URL (the Neon integration sets "
+    "it), POSTGRES_URL or INTAKE_MEMORY_DATABASE_URL, or INTAKE_STATS=off."
+)
+HALF_TURNSTILE = (
+    "Bot protection needs both INTAKE_TURNSTILE_SITE_KEY and INTAKE_TURNSTILE_SECRET. Fix: set "
+    "both (Cloudflare dashboard → Turnstile), or neither to switch it off."
+)
 
 
-def app_from_environment(load: Callable[[], Settings] = Settings) -> FastAPI:
+ReportingStarter = Callable[[SecretStr | None, str | None], bool]
+
+
+def app_from_environment(
+    load: Callable[[], Settings] = Settings, report: ReportingStarter = init_error_reporting
+) -> FastAPI:
     """Vercel's entry: settings from the environment. An invalid one doesn't crash the function:
-    the demo says it is unavailable and /api/health names the setting (never its value)."""
+    the demo says it is unavailable and /api/health names the setting (never its value).
+    `report` starts the optional error reporting (Sentry when SENTRY_DSN is set)."""
     try:
         settings = load()
     except ValidationError as exc:
@@ -58,7 +82,9 @@ def app_from_environment(load: Callable[[], Settings] = Settings) -> FastAPI:
         problem = f"Invalid setting(s): {', '.join(names)}. Fix the INTAKE_* environment variables."
         log.error("cannot start the web demo: invalid setting(s) %s", ", ".join(names))
         return create_app(_unavailable(problem))
-    logging.basicConfig(level=settings.log_level, format="%(levelname)s %(name)s: %(message)s")
+    configure_logging(settings.log_level, settings.log_format)
+    if report(settings.sentry_dsn, settings.sentry_environment):
+        log.info("error reporting to Sentry is on")
     return app_from_settings(settings)
 
 
@@ -95,7 +121,18 @@ def services_from_settings(
 ) -> WebServices:
     knowledge, knowledge_problems = _knowledge(settings)
     memory, memory_problems = _memory(settings, transport)
-    problems = _config_problems(settings) + knowledge_problems + memory_problems
+    limit_store, limit_problems = _rate_limit_store(settings)
+    bot_check, bot_problems = _bot_check(settings, transport)
+    stats, stats_problems = _stats_store(settings)
+    problems = (
+        _config_problems(settings)
+        + knowledge_problems
+        + memory_problems
+        + limit_problems
+        + bot_problems
+        + stats_problems
+    )
+    secret = _session_secret(settings)
     recogniser = _recogniser(settings, transport)
     # The instance's memory of which models are over their daily quota: every request's models
     # share it, so a capped model is skipped until its cap ends, not asked again per request.
@@ -128,18 +165,31 @@ def services_from_settings(
             chat_fallback_model=_chat_fallback_model(settings),
             problems=found,
             memory=settings.memory if memory is not None else "off",
+            rate_limit=settings.rate_limit_store,
+            turnstile_site_key=bot_check.site_key,
+            stats=settings.stats,
         )
 
     return WebServices(
         open_runner=open_runner,
         recogniser=recogniser if recogniser is not None else FakeSpeechToText(),
-        secret=_session_secret(settings),
+        secret=secret,
         clock=SystemClock(),
-        limiter=SlidingWindowLimiter(
-            settings.web_requests_per_minute, timedelta(minutes=1), SystemClock()
+        limiter=SharedRateLimiter(
+            limit_store,
+            secret=settings.rate_limit_secret or secret,
+            per_minute=settings.web_requests_per_minute,
+            starts_per_day=settings.web_starts_per_day,
+            clock=SystemClock(),
+            fallback=SlidingWindowLimiter(
+                settings.web_requests_per_minute, timedelta(minutes=1), SystemClock()
+            ),
+            timeout_s=settings.rate_limit_timeout_s,
         ),
         health=health,
         problems=tuple(problems),
+        bot_check=bot_check,
+        stats=stats,
     )
 
 
@@ -166,6 +216,51 @@ def _memory(
     except StartupError as exc:
         log.error("cannot start the web demo: %s", exc)
         return None, [str(exc)]
+
+
+def _rate_limit_store(settings: Settings) -> tuple[RateLimitStore, list[str]]:
+    """Where the per-client limits are counted (TASK-033): this instance's memory, or Postgres
+    (the memory database) shared by every instance. Postgres without a URL is a startup problem
+    named in /api/health; a database that fails later fails open, request by request."""
+    if settings.rate_limit_store == "memory":
+        return InMemoryRateLimitStore(), []
+    if settings.memory_database_url is None:
+        log.error("cannot start the web demo: %s", NO_LIMIT_DATABASE)
+        return InMemoryRateLimitStore(), [NO_LIMIT_DATABASE]
+    store = PostgresRateLimitStore(
+        settings.memory_database_url, timeout_s=settings.rate_limit_timeout_s
+    )
+    return store, []
+
+
+def _stats_store(settings: Settings) -> tuple[StatsStore | None, list[str]]:
+    """Daily aggregate counters in Postgres (the memory database) when INTAKE_STATS=postgres.
+    Writes share the rate limit's short timeout and fail open."""
+    if settings.stats == "off":
+        return None, []
+    if settings.memory_database_url is None:
+        log.error("cannot start the web demo: %s", NO_STATS_DATABASE)
+        return None, [NO_STATS_DATABASE]
+    return PostgresStatsStore(
+        settings.memory_database_url, timeout_s=settings.rate_limit_timeout_s
+    ), []
+
+
+def _bot_check(
+    settings: Settings, transport: httpx.AsyncBaseTransport | None
+) -> tuple[BotCheck, list[str]]:
+    """Cloudflare Turnstile on conversation starts when both keys are set (TASK-033); one key
+    alone is a startup problem named in /api/health. `transport` replaces the network (tests)."""
+    site_key, secret = settings.turnstile_site_key, settings.turnstile_secret
+    if site_key is None and secret is None:
+        return NoBotCheck(), []
+    if site_key is None or secret is None:
+        log.error("cannot start the web demo: %s", HALF_TURNSTILE)
+        return NoBotCheck(), [HALF_TURNSTILE]
+    check = TurnstileCheck(
+        site_key, secret, timeout_s=settings.turnstile_timeout_s, transport=transport
+    )
+    return check, []
 
 
 def _config_problems(settings: Settings) -> list[str]:

@@ -368,3 +368,166 @@ def test_postgres_memory_without_its_database_url_makes_the_demo_unavailable_nam
 
     assert health.status_code == 503
     assert any("DATABASE_URL" in p for p in health.json()["problems"])
+
+
+def test_the_rate_limit_is_kept_in_this_instance_unless_switched_to_postgres():
+    from intake_agent.web.composition import app_from_settings
+
+    health = TestClient(app_from_settings(offline_settings())).get("/api/health").json()
+
+    assert health["rate_limit"] == "memory"
+
+
+def test_the_daily_cap_on_conversation_starts_comes_from_the_settings():
+    from intake_agent.web.composition import app_from_settings
+
+    client = TestClient(app_from_settings(offline_settings(web_starts_per_day=1)))
+
+    assert client.post("/api/start").status_code == 200
+    refused = client.post("/api/start")
+    assert refused.status_code == 429 and int(refused.headers["retry-after"]) > 0
+
+
+def test_a_postgres_rate_limit_without_a_database_url_makes_the_demo_unavailable_naming_it():
+    from intake_agent.web.composition import app_from_settings
+
+    settings = offline_settings(rate_limit_store="postgres", session_secret=SecretStr(SECRET))
+    client = TestClient(app_from_settings(settings))
+
+    health = client.get("/api/health")
+
+    assert health.status_code == 503
+    assert any(
+        "INTAKE_RATE_LIMIT_STORE" in p and "DATABASE_URL" in p for p in health.json()["problems"]
+    )
+
+
+def test_a_postgres_rate_limit_that_cannot_connect_fails_open(caplog):
+    """The database is down: the request goes on, checked by this instance's limiter."""
+    from intake_agent.web.composition import app_from_settings
+
+    settings = offline_settings(
+        rate_limit_store="postgres",
+        memory_database_url=SecretStr("postgresql://intake:pw-not-shown@127.0.0.1:1/x"),
+        rate_limit_timeout_s=1.0,
+        session_secret=SecretStr(SECRET),
+    )
+    client = TestClient(app_from_settings(settings))
+
+    response = client.post("/api/start")
+
+    assert response.status_code == 200
+    assert client.get("/api/health").json()["rate_limit"] == "postgres"
+    assert "rate limit store unavailable" in caplog.text and "pw-not-shown" not in caplog.text
+
+
+class TurnstileAndModel(Endpoint):
+    """The hosted endpoint plus Cloudflare's siteverify: only `good-token` passes."""
+
+    def __init__(self):
+        super().__init__()
+        self.verified: list[str] = []
+
+    def handle(self, request):
+        if request.url.host == "challenges.cloudflare.com":
+            token = request.content.decode().split("response=")[1].split("&")[0]
+            self.verified.append(token)
+            return httpx.Response(200, json={"success": token == "good-token", "error-codes": []})
+        return super().handle(request)
+
+
+def test_with_turnstile_keys_health_hands_out_the_site_key_and_starts_need_a_token():
+    endpoint = TurnstileAndModel()
+    client = hosted_client(
+        endpoint,
+        turnstile_site_key="0x4AAAAAAA-site-key",
+        turnstile_secret=SecretStr("0x4AAAAAAA-secret-not-shown"),
+    )
+
+    health = client.get("/api/health")
+    refused = client.post("/api/start", json={})
+    started = client.post("/api/start", json={"turnstile_token": "good-token"})
+
+    assert health.json()["turnstile_site_key"] == "0x4AAAAAAA-site-key"
+    assert "secret-not-shown" not in health.text
+    assert refused.status_code == 403 and refused.json()["error"] == "bot_check_failed"
+    assert started.status_code == 200
+    assert endpoint.verified == ["good-token"]  # no token: refused without asking Cloudflare
+
+
+def test_turnstile_is_off_by_default():
+    from intake_agent.web.composition import app_from_settings
+
+    client = TestClient(app_from_settings(offline_settings()))
+
+    assert client.get("/api/health").json()["turnstile_site_key"] is None
+    assert client.post("/api/start").status_code == 200
+
+
+def test_only_one_turnstile_key_makes_the_demo_unavailable_naming_both():
+    from intake_agent.web.composition import app_from_settings
+
+    client = TestClient(app_from_settings(offline_settings(turnstile_site_key="0x4AAAA-site")))
+
+    health = client.get("/api/health")
+
+    assert health.status_code == 503
+    problem = " ".join(health.json()["problems"])
+    assert "INTAKE_TURNSTILE_SITE_KEY" in problem and "INTAKE_TURNSTILE_SECRET" in problem
+
+
+def test_stats_are_off_by_default_and_health_says_so():
+    from intake_agent.web.composition import app_from_settings
+
+    client = TestClient(app_from_settings(offline_settings()))
+
+    assert client.get("/api/health").json()["stats"] == "off"
+    assert client.get("/api/stats").json() == {"enabled": False, "days": []}
+
+
+def test_postgres_stats_without_a_database_url_make_the_demo_unavailable_naming_it():
+    from intake_agent.web.composition import app_from_settings
+
+    client = TestClient(app_from_settings(offline_settings(stats="postgres")))
+
+    health = client.get("/api/health")
+
+    assert health.status_code == 503
+    assert any("INTAKE_STATS" in p and "DATABASE_URL" in p for p in health.json()["problems"])
+
+
+def test_postgres_stats_that_cannot_connect_never_fail_a_conversation(caplog):
+    from intake_agent.web.composition import app_from_settings
+
+    settings = offline_settings(
+        stats="postgres",
+        memory_database_url=SecretStr("postgresql://intake:pw-not-shown@127.0.0.1:1/x"),
+        rate_limit_timeout_s=1.0,
+    )
+    client = TestClient(app_from_settings(settings))
+
+    start = client.post("/api/start")
+    stats = client.get("/api/stats")
+
+    assert start.status_code == 200
+    assert "stats write failed" in caplog.text and "pw-not-shown" not in caplog.text
+    assert stats.status_code == 503 and stats.json()["error"] == "stats_unavailable"
+    assert client.get("/api/health").json()["stats"] == "postgres"
+
+
+def test_sentry_reporting_starts_only_with_a_dsn_read_from_sentry_dsn(monkeypatch):
+    from intake_agent.web.composition import app_from_environment
+
+    started: list[tuple[str | None, str | None]] = []
+
+    def report(dsn, environment):
+        started.append((dsn.get_secret_value() if dsn else None, environment))
+        return dsn is not None
+
+    monkeypatch.setenv("SENTRY_DSN", "https://public@sentry.example/1")
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    app_from_environment(lambda: Settings(_env_file=None), report=report)
+    monkeypatch.delenv("SENTRY_DSN")
+    app_from_environment(lambda: Settings(_env_file=None), report=report)
+
+    assert started == [("https://public@sentry.example/1", "production"), (None, "production")]

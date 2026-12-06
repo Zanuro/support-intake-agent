@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nimbus Gear support intake: usage stats</title>
+  <meta name="description" content="Daily aggregate usage of the live support-intake demo: no personal data.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/stats.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">&#9729;</span>
+      <div>
+        <h1>Usage stats</h1>
+        <p class="tagline">
+          Daily totals of the live demo for the last 14 days (UTC): counts only, no conversations,
+          order numbers, emails or addresses are kept for this page.
+        </p>
+      </div>
+    </div>
+    <nav class="header-links">
+      <a href="/">Live demo</a>
+    </nav>
+  </header>
+
+  <main class="demo">
+    <section class="demo-section" aria-label="Daily totals">
+      <p id="stats-state" class="phase">Loading…</p>
+      <div class="stats-scroll">
+        <table id="stats-table" class="stats-table" hidden>
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col">Started</th>
+              <th scope="col">Finished</th>
+              <th scope="col">Turns</th>
+              <th scope="col">Model fallbacks</th>
+              <th scope="col">Rate limited</th>
+              <th scope="col">Recall hits</th>
+              <th scope="col">Errors</th>
+            </tr>
+          </thead>
+          <tbody id="stats-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    Fictional shop, demo only. <a href="/">Back to the demo</a>
+  </footer>
+</body>
+</html>

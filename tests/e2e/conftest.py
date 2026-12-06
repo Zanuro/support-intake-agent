@@ -32,6 +32,7 @@ OFFLINE_ENV = {
     "INTAKE_MEMORY": "off",
     "INTAKE_LLM_API_KEY": "",
     "INTAKE_WEB_REQUESTS_PER_MINUTE": "10000",  # the 429 test has its own server
+    "INTAKE_WEB_STARTS_PER_DAY": "10000",  # every test starts conversations from 127.0.0.1
     "INTAKE_LOG_LEVEL": "INFO",
 }
 # Variables a developer's shell may carry that would point a server at real services.
@@ -140,7 +141,14 @@ def server(servers: ServerFactory) -> Server:
 def no_server_crash(servers: ServerFactory, request: pytest.FixtureRequest) -> Iterator[None]:
     """After each test, no server it used logged a traceback."""
     yield
-    for name in ("server", "voice_server", "limited_server", "broken_server", "memory_server"):
+    for name in (
+        "server",
+        "voice_server",
+        "limited_server",
+        "broken_server",
+        "memory_server",
+        "turnstile_server",
+    ):
         if name in request.fixturenames:
             used = request.getfixturevalue(name)
             crash = next((sign for sign in CRASH_SIGNS if sign in used.log()), None)

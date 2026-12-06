@@ -265,10 +265,15 @@ class IntakeState(BaseModel):
         else:
             state = self._count_reask()
         call_cap_turns = self.call_cap_turns + 1 if call_cap_hit else 0
-        state = state.model_copy(  # the read-back has been answered, whatever the answer was
+        # The read-back has been answered, whatever the answer was, unless the model couldn't
+        # process the answer (busy or down): the customer gets an apology, not a repeat of the
+        # read-back, and their next message (the correction again, or a yes) answers it.
+        unanswered = (model_busy or model_failed) and self.answers_read_back
+        state = state.model_copy(
             update={
                 "call_cap_turns": call_cap_turns,
                 "model_failures": model_failures,
+                "awaiting_confirmation": unanswered,
                 "answers_read_back": False,
             }
         )

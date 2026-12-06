@@ -337,6 +337,30 @@ async def test_rate_limited_turns_in_a_row_do_not_close_the_conversation_failed(
     assert [e.kind for e in stored.errors] == ["rate_limited"] * 8
 
 
+async def test_a_rate_limited_answer_to_the_read_back_gets_the_apology_not_another_read_back():
+    repository = InMemoryConversationRepository()
+    limited = RateLimitedError("Rate limit reached (TPD)", retry_after_s=None)
+    model = FakeChatModel([FULL_CALL, limited, limited, update_ticket(urgency="medium")])
+    channel = ScriptedChannel(
+        [
+            "NG 123456, tent pole snapped on first use, asap",
+            "No, the urgency should be medium.",
+            "No, the urgency should be medium.",
+            "Yes, correct.",
+        ]
+    )
+
+    record = await make_runner(model, repository).run(channel)
+
+    stored = repository.get(record.conversation_id)
+    assert channel.sent[2] == (
+        "Sorry, I'm getting a lot of requests right now, please try again in a moment."
+    )
+    assert "medium urgency" in channel.sent[3]  # the resent correction is applied and read back
+    assert stored.status == "complete"
+    assert stored.ticket is not None and stored.ticket.urgency == "medium"
+
+
 FULL_CALL = update_ticket(
     order_number="ng 123456",
     description="the tent pole snapped on first use",

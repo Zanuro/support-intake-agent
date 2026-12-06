@@ -1,0 +1,164 @@
+{
+  "setting": "qwen3:8b",
+  "date": "2026-12-06",
+  "commit": "764a3cc-dirty",
+  "machine": "arm64 Darwin 27.0.0",
+  "duration_s": 188.89884995797183,
+  "settings": {
+    "chat model (INTAKE_LLM_MODEL)": "qwen3:8b",
+    "summary model (INTAKE_SUMMARY_MODEL)": "qwen3:8b",
+    "prompt": "intake-v6",
+    "STT (INTAKE_STT_MODEL)": "small",
+    "STT device / compute": "cpu / int8",
+    "TTS (INTAKE_TTS_MODEL)": "kokoro-v1.0.int8.onnx",
+    "runs per scenario": "3",
+    "suites": "knowledge"
+  },
+  "suites": [
+    {
+      "suite": "knowledge",
+      "status": "ran",
+      "skip_reason": null,
+      "cases": 37,
+      "metrics": [
+        {
+          "key": "retrieval_hit_at_1",
+          "label": "Retrieval: right article first",
+          "value": 0.9545454545454546,
+          "unit": "rate",
+          "detail": "21/22"
+        },
+        {
+          "key": "retrieval_hit_at_3",
+          "label": "Retrieval: right article in the results",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "22/22"
+        },
+        {
+          "key": "retrieval_no_match",
+          "label": "Retrieval: nothing found for a question no article answers",
+          "value": 0.8333333333333334,
+          "unit": "rate",
+          "detail": "5/6"
+        },
+        {
+          "key": "kb_completion_rate",
+          "label": "Ticket still completes (record matches the spec)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "9/9"
+        },
+        {
+          "key": "kb_lookup_rate",
+          "label": "Search returned the expected article on the question's turn",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "9/9"
+        },
+        {
+          "key": "kb_citation_rate",
+          "label": "Reply names the article's title",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "9/9"
+        },
+        {
+          "key": "kb_grounded_rate",
+          "label": "Reply states no number the sources don't",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "9/9"
+        }
+      ],
+      "tables": [
+        {
+          "title": "Per conversation",
+          "columns": [
+            "run",
+            "completed",
+            "looked up",
+            "cited",
+            "invented numbers"
+          ],
+          "rows": [
+            [
+              "kb_return_window_first (text) run 1",
+              "yes",
+              "yes",
+              "yes",
+              "-"
+            ],
+            [
+              "kb_warranty_after_description (text) run 1",
+              "yes",
+              "yes",
+              "yes",
+              "-"
+            ],
+            [
+              "kb_tracking_with_shipping_delay (text) run 1",
+              "yes",
+              "yes",
+              "yes",
+              "-"
+            ],
+            [
+              "kb_return_window_first (text) run 2",
+              "yes",
+              "yes",
+              "yes",
+              "-"
+            ],
+            [
+              "kb_warranty_after_description (text) run 2",
+              "yes",
+              "yes",
+              "yes",
+              "-"
+            ],
+            [
+              "kb_tracking_with_shipping_delay (text) run 2",
+              "yes",
+              "yes",
+              "yes",
+              "-"
+            ],
+            [
+              "kb_return_window_first (text) run 3",
+              "yes",
+              "yes",
+              "yes",
+              "-"
+            ],
+            [
+              "kb_warranty_after_description (text) run 3",
+              "yes",
+              "yes",
+              "yes",
+              "-"
+            ],
+            [
+              "kb_tracking_with_shipping_delay (text) run 3",
+              "yes",
+              "yes",
+              "yes",
+              "-"
+            ]
+          ]
+        }
+      ],
+      "failures": [
+        {
+          "case": "retrieval terse_refund_processing",
+          "detail": "terse_refund_processing: expected refund-policy, got shipping-and-tracking, refund-policy"
+        },
+        {
+          "case": "retrieval off_topic_weather",
+          "detail": "off_topic_weather: expected no match, got shipping-and-tracking"
+        }
+      ],
+      "notes": []
+    }
+  ]
+}

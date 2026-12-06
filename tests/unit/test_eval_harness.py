@@ -44,12 +44,17 @@ async def test_without_ollama_the_llm_suites_skip_with_a_label_and_the_speech_su
         "speech",
         "safety",
         "latency",
+        "knowledge",
     ]
     skipped = {s.suite: s.skip_reason or "" for s in run.suites if s.status == "skipped"}
     assert set(skipped) == {"extraction", "conversation", "summary", "safety", "latency"}
     assert all("Ollama is not running" in reason for reason in skipped.values())
     statuses = {s.suite: s.status for s in run.suites}
     assert statuses["speech"] == "ran"
+    knowledge = run.suite("knowledge")  # retrieval needs no model; its conversations skip
+    assert knowledge is not None and knowledge.status == "ran"
+    assert knowledge.metric("retrieval_hit_at_3").value is not None
+    assert "Ollama is not running" in knowledge.notes[0]
     assert run.setting == "qwen3:8b" and run.commit == "abc"
 
 

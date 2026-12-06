@@ -1,5 +1,6 @@
 """The web app built from settings (the composition root for Vercel and `make web`)."""
 
+import json
 import subprocess
 import sys
 
@@ -152,3 +153,55 @@ def test_an_invalid_setting_serves_an_unavailable_demo_naming_the_setting_not_it
     assert "web_requests_per_minute" in health.json()["problems"][0]
     assert "lots-of-them-please" not in health.text
     assert start.status_code == 503 and start.json()["error"] == "unavailable"
+
+
+class ToolRecordingEndpoint(Endpoint):
+    """Also keeps the tool names each chat call offered the model."""
+
+    def __init__(self):
+        super().__init__()
+        self.tools_offered: list[list[str]] = []
+
+    def handle(self, request):
+        if request.url.path.endswith("/chat/completions"):
+            body = json.loads(request.content)
+            self.tools_offered.append([t["function"]["name"] for t in body.get("tools", [])])
+        return super().handle(request)
+
+
+def test_the_hosted_web_demo_offers_the_model_the_knowledge_base_search():
+    """PRD 004 on the web path: the runner built per request gets the provided knowledge base."""
+    endpoint = ToolRecordingEndpoint()
+    client = hosted_client(endpoint)
+    token = client.post("/api/start").json()["token"]
+
+    client.post("/api/turn", json={"token": token, "text": "How long do refunds take?"})
+
+    assert "search_knowledge_base" in endpoint.tools_offered[0]
+
+
+def test_offline_a_question_is_answered_from_the_articles_and_the_view_names_the_source():
+    from intake_agent.web.composition import app_from_settings
+
+    client = TestClient(app_from_settings(offline_settings()))
+    token = client.post("/api/start").json()["token"]
+
+    step = client.post("/api/turn", json={"token": token, "text": "How long do refunds take?"})
+
+    body = step.json()
+    assert body["replies"][0].startswith('From our "Refund policy" article:')
+    assert body["view"]["sources"] == ["Refund policy"]
+    after = client.post("/api/turn", json={"token": body["token"], "text": "NG-123456"}).json()
+    assert after["view"]["sources"] == []  # only under the reply of the turn that searched
+
+
+def test_a_broken_knowledge_base_makes_the_demo_unavailable_naming_the_setting(tmp_path):
+    from intake_agent.web.composition import app_from_settings
+
+    client = TestClient(app_from_settings(offline_settings(knowledge_dir=tmp_path / "nowhere")))
+
+    health = client.get("/api/health")
+    start = client.post("/api/start")
+
+    assert health.status_code == 503 and "INTAKE_KNOWLEDGE_DIR" in health.json()["problems"][0]
+    assert start.status_code == 503

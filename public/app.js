@@ -99,11 +99,14 @@ function addMessage(role, text, extra) {
 
 const note = (text) => addMessage("note", text);
 
-function agentSays(replies, language) {
-  for (const reply of replies) {
-    addMessage("agent", reply);
+function agentSays(replies, language, sources) {
+  replies.forEach((reply, i) => {
+    // The articles a knowledge-base answer came from, under the turn's last reply (PRD 004).
+    const last = i === replies.length - 1;
+    const cited = last && sources && sources.length ? `Sources: ${sources.join(", ")}` : null;
+    addMessage("agent", reply, cited);
     speak(reply, language);
-  }
+  });
 }
 
 // ---- speech synthesis (optional) ------------------------------------------------------------
@@ -226,7 +229,7 @@ function updateControls() {
 
 function applyStep(body) {
   state.token = body.token;
-  agentSays(body.replies, body.view && body.view.language);
+  agentSays(body.replies, body.view && body.view.language, body.view && body.view.sources);
   renderView(body.view);
   if (body.record) {
     state.closed = true;

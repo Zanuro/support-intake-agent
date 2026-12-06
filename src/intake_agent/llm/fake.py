@@ -6,8 +6,10 @@ customer's whole message as the first field the latest state brief lists as miss
 `update_ticket`, then phrases its reply from the tool result (re-ask with the hint, or ask for the
 next missing field), so `make chat` works offline. Once the state brief says the ticket is being
 confirmed, it calls `submit_ticket` (code decides whether the message was a clear yes) or, for a
-message with digits, proposes it as a corrected order number. It keeps nothing between requests,
-so a fresh instance per turn (one web request = one turn) holds the same conversation. A scripted
+message with digits, proposes it as a corrected order number. A message ending in "?" is searched
+with `search_knowledge_base`, and the reply quotes the first sentence of the top passage with its
+article title, then asks for the field again. It keeps nothing between requests, so a fresh
+instance per turn (one web request = one turn) holds the same conversation. A scripted
 `update_ticket` call can carry several fields at once.
 """
 
@@ -28,6 +30,8 @@ from intake_agent.llm.port import (
 
 UPDATE_TICKET_TOOL = "update_ticket"
 SUBMIT_TICKET_TOOL = "submit_ticket"
+SEARCH_TOOL = "search_knowledge_base"
+NOTHING_FOUND = "Sorry, I don't have information on that; the support team will follow up."
 CONFIRMING_PHASE = "- Phase: confirming"  # how the state brief says the ticket was read back
 MISSING_LINE = "- Still missing (required): "  # how the state brief lists the missing fields
 STATE_BRIEF_TAG = "<ticket_state>"
@@ -60,6 +64,17 @@ class _ToolResult(BaseModel):
     missing: list[str] = []
     error: str | None = None
     submitted: bool | None = None
+
+
+class _Found(BaseModel):
+    title: str
+    text: str
+
+
+class _SearchResult(BaseModel):
+    """The parts of a `search_knowledge_base` result this Fake reads."""
+
+    passages: list[_Found] = []
 
 
 class FakeChatModel:
@@ -107,7 +122,14 @@ class FakeChatModel:
     def _default_response(self, messages: Sequence[ChatMessage]) -> ModelResponse:
         last = messages[-1]
         brief = _latest_brief(messages)
-        if last.role is Role.USER and CONFIRMING_PHASE in brief:
+        confirming = CONFIRMING_PHASE in brief
+        if last.role is Role.USER and last.content.strip().endswith("?"):
+            return ModelResponse(
+                tool_calls=[ToolCall(name=SEARCH_TOOL, arguments={"query": last.content})]
+            )
+        if last.role is Role.TOOL and last.tool_name == SEARCH_TOOL:
+            return ModelResponse(text=_answer(last.content, _asking(brief), confirming))
+        if last.role is Role.USER and confirming:
             return ModelResponse(tool_calls=[_confirming_call(last.content)])
         if last.role is Role.USER:
             call = ToolCall(name=UPDATE_TICKET_TOOL, arguments={_asking(brief): last.content})
@@ -115,6 +137,21 @@ class FakeChatModel:
         if last.role is Role.TOOL:
             return ModelResponse(text=_reply_to(last.content, asking=_asking(brief)))
         return ModelResponse(text=_question(_asking(brief)))
+
+
+def _answer(tool_content: str, asking: str, confirming: bool) -> str:
+    """The top passage's first sentence and title, then the field question (while confirming,
+    code reads the ticket back after the answer instead)."""
+    try:
+        passages = _SearchResult.model_validate_json(tool_content).passages
+    except ValidationError:
+        passages = []
+    if passages:
+        first = passages[0].text.split(". ")[0].rstrip(".")
+        answer = f'From our "{passages[0].title}" article: {first}.'
+    else:
+        answer = NOTHING_FOUND
+    return answer if confirming else f"{answer} {_question(asking)}"
 
 
 def _reply_to(tool_content: str, asking: str) -> str:

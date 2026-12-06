@@ -20,7 +20,14 @@ from pydantic import SecretStr, ValidationError
 
 from intake_agent.clock import SystemClock
 from intake_agent.config import Settings
-from intake_agent.factory import StartupError, make_session_runner, open_models
+from intake_agent.factory import (
+    StartupError,
+    load_knowledge_base,
+    make_session_runner,
+    open_models,
+)
+from intake_agent.knowledge import KnowledgeBase, NoKnowledge
+from intake_agent.llm import ChatModelError
 from intake_agent.llm.openai_compatible import provider_label
 from intake_agent.session import SessionRunner
 from intake_agent.speech import RecordedAudio, RecordingToText, SpeechError, Transcript
@@ -81,7 +88,8 @@ def local_app() -> FastAPI:
 def services_from_settings(
     settings: Settings, transport: httpx.AsyncBaseTransport | None = None
 ) -> WebServices:
-    problems = _config_problems(settings)
+    knowledge, knowledge_problems = _knowledge(settings)
+    problems = _config_problems(settings) + knowledge_problems
     recogniser = _recogniser(settings, transport)
 
     @asynccontextmanager
@@ -89,7 +97,9 @@ def services_from_settings(
         """A fresh runner per request: models checked once in /api/health, not per turn; the
         record lives in memory for the request and goes back to the browser."""
         async with open_models(settings, check_ready=False, transport=transport) as models:
-            yield make_session_runner(settings, models, InMemoryConversationRepository())
+            yield make_session_runner(
+                settings, models, InMemoryConversationRepository(), knowledge=knowledge
+            )
 
     async def health() -> Health:
         found = list(problems)
@@ -114,6 +124,17 @@ def services_from_settings(
         health=health,
         problems=tuple(problems),
     )
+
+
+def _knowledge(settings: Settings) -> tuple[KnowledgeBase, list[str]]:
+    """The provided knowledge base, indexed once per instance (milliseconds; `knowledge_base/` sits
+    at the function root, or INTAKE_KNOWLEDGE_DIR). A broken folder or article makes the demo
+    unavailable with the problem in /api/health, like a missing setting (PRD 004)."""
+    try:
+        return load_knowledge_base(settings), []
+    except StartupError as exc:
+        log.error("cannot start the web demo: %s", exc)
+        return NoKnowledge(), [str(exc)]
 
 
 def _config_problems(settings: Settings) -> list[str]:
@@ -194,7 +215,9 @@ async def _readiness_problems(
         async with open_models(settings, transport=transport):
             pass
     except StartupError as exc:
-        log.warning("health: the chat model is not ready (%s)", exc.cause.kind)
+        cause = exc.cause
+        kind = cause.kind if isinstance(cause, ChatModelError) else type(cause).__name__
+        log.warning("health: the chat model is not ready (%s)", kind)
         return [str(exc.cause)]
     if isinstance(recogniser, HostedRecogniser):
         try:

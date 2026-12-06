@@ -517,3 +517,26 @@
   es_several_fields_first_turn), dropped. Final es/pt N=3: 16/18 (es 7/9, pt 9/9).
 - Not touched (parallel tasks): llm/fake.py (offline Fake prose stays English), web/, the system
   prompt.
+
+## 2026-12-06 — TASK-019 Knowledge-base answers / RAG (done)
+- knowledge/: port (KnowledgeBase, Passage, NoKnowledge, errors), articles.py (front matter loader,
+  labelled KnowledgeBaseError per file), bm25.py (pure Python, heading chunks, title+tags ×2,
+  stopwords + light stemmer, floor 3.0; a coverage floor was tried and dropped: it hurt recall),
+  fake.py. 15 articles in knowledge_base/ (README.md there is skipped by the loader).
+- agent: search_knowledge_base via registry(knowledge); KnowledgeLookup → record kb_lookups[];
+  a lookup turn isn't a re-ask; answer said before code's read-back; QUESTION_NUDGE for a prose
+  answer to a "?" message; confirming brief + NO_CLEAR_YES point a question at the search.
+- Regression vs merge base (detached worktree, same machine): gate 14/18 vs 18/18. Replaying the
+  failing turns found the 4th tool spec itself shifted qwen3:8b: description dropped from a
+  multi-field message, urgency inferred then a confirming correction answered in prose. Fixes:
+  DESCRIPTION_HINT in the brief ("…pass that as description too … next to the other values";
+  the first wording swallowed order numbers), and the tool nudge also while confirming.
+  After: gate 18/18, knowledge 9/9 on all four rates, kb_question_mid_intake 3/3.
+- factory loads the KB with asyncio.to_thread; config.REPO_ROOT = parents[2] of config.py, so a
+  deployment bundle (TASK-015 / Vercel) must ship knowledge_base/ at the repo root or set
+  INTAKE_KNOWLEDGE_DIR.
+- Rebased onto main (TASK-015/018/020), 14 conflicted files resolved keeping both sides.
+  - Web path: KB indexed once per instance (composition._knowledge; a broken KB → 503 health). Shipped via `.vercelignore` + `vercel.json` includeFiles; `config.default_knowledge_dir([REPO_ROOT, cwd])`.
+  - Page: "Sources: <title>" from `SessionView.sources` (`kb_lookups[].titles`).
+  - es/pt brief tells the model to search in English (a Spanish query matched nothing).
+  - After the rebase, qwen3:8b: gate 18/18, kb scenario 3/3, knowledge 9/9 ×4, es/pt 14/18, integration 7/8 (voice correction: inferred urgency + a prose-only correction).

@@ -1,0 +1,18 @@
+---
+id: damaged-on-arrival
+title: Damaged on arrival
+category: damaged_item
+tags: [damaged, broken, arrived broken, crushed, torn, defective on arrival, dented]
+---
+# Damaged on arrival
+
+Report an item that arrived damaged within 7 days of delivery.
+
+## What to send
+
+Send the order number, photos of the damage and photos of the shipping box. Keep the box and the
+packaging until the case is closed: the carrier may ask to see them.
+
+## What happens next
+
+The support team reviews the photos and decides between a repair, a replacement or a refund.

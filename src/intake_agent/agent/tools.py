@@ -2,13 +2,14 @@
 
 Each tool is a `Tool(spec, handle)` entry in `REGISTRY`; adding a tool is one handler and one entry.
 A handler gets the validated call and the intake state and returns the new state plus the result
-the model sees. Nothing here does I/O.
+the model sees. Nothing here does I/O (the knowledge base searches an in-memory index).
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
 
-from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 
 from intake_agent.agent.problems import ProblemKind, TurnProblem
 from intake_agent.domain.fields import FIELD_SPECS, FieldName, FieldSpec, ReasonCode
@@ -20,6 +21,7 @@ from intake_agent.domain.intake_state import (
     SubmitRefusedError,
 )
 from intake_agent.domain.ticket import FieldResult, ProposedValues
+from intake_agent.knowledge import KnowledgeBase, KnowledgeSearchError, Passage
 from intake_agent.llm import ToolCall, ToolSpec
 
 
@@ -81,6 +83,32 @@ END_CONVERSATION = ToolSpec(
 )
 
 
+SEARCH_KNOWLEDGE_BASE = ToolSpec(
+    name="search_knowledge_base",
+    description=(
+        "Search the Nimbus Gear help articles (shipping and tracking, delivery delays, "
+        "international shipping, returns, refunds, exchanges, wrong or damaged items, warranty, "
+        "care, tent pole and zipper repairs, payments, account, order changes) for a general "
+        "question the customer asked. Returns passages with their article title; answer only "
+        "from them. Never changes the ticket."
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": "The customer's question in a few words, e.g. 'how long do "
+                "refunds take'.",
+            }
+        },
+        "required": ["query"],
+        "additionalProperties": False,
+    },
+)
+KB_TOP_K = 3  # passages per search: enough for a short answer, small enough for the prompt
+MAX_QUERY_CHARS = 300
+
+
 class Rejection(BaseModel):
     field: FieldName
     value: str
@@ -102,6 +130,17 @@ class ToolError(BaseModel):
     error: str
 
 
+class KnowledgeLookup(BaseModel):
+    """One knowledge-base search, as the record stores it (with the turn added by the session)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    query: str
+    article_ids: list[str]  # articles of the passages returned, best first, no repeats
+    top_score: float | None  # the best passage's score; None when nothing matched
+    titles: list[str] = []  # the articles' titles, same order (the page's "Sources" note)
+
+
 class ToolOutcome(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -109,6 +148,7 @@ class ToolOutcome(BaseModel):
     field_results: list[FieldResult] = []
     content: str
     problem: TurnProblem | None = None  # recorded in `errors[]`
+    lookup: KnowledgeLookup | None = None  # a knowledge-base search that ran
 
 
 class MalformedToolCallError(ValueError):
@@ -121,9 +161,11 @@ class Tool:
     handle: Callable[[ToolCall, IntakeState], ToolOutcome]
 
 
-def run_tool(call: ToolCall, state: IntakeState) -> ToolOutcome:
-    """Route a model's tool call to its handler; an unusable call becomes a tool error."""
-    tool = _TOOLS_BY_NAME.get(call.name)
+def run_tool(call: ToolCall, state: IntakeState, tools: Sequence[Tool] = ()) -> ToolOutcome:
+    """Route a model's tool call to its handler in `tools` (default: the ticket tools); an
+    unusable call becomes a tool error."""
+    tools = tools or REGISTRY
+    tool = next((t for t in tools if t.spec.name == call.name), None)
     try:
         if call.parse_error is not None:
             raise MalformedToolCallError(
@@ -131,7 +173,7 @@ def run_tool(call: ToolCall, state: IntakeState) -> ToolOutcome:
                 "the tool again with a JSON object of string values."
             )
         if tool is None:
-            available = ", ".join(TOOL_NAMES)
+            available = ", ".join(t.spec.name for t in tools)
             raise MalformedToolCallError(
                 f"Unknown tool {call.name!r}. Available tools: {available}."
             )
@@ -170,8 +212,9 @@ NEXT_STEP: dict[Refusal, str] = {
     "briefly and do not say the ticket is submitted.",
     Refusal.CHANGED_SINCE_READ_BACK: "The system reads the changed ticket back to the customer "
     "first; do not say the ticket is submitted.",
-    Refusal.NO_CLEAR_YES: "Ask the customer whether the ticket as read back is correct: they "
-    "must clearly say yes, or tell you what to change.",
+    Refusal.NO_CLEAR_YES: "If the customer asked a general question (shipping, returns, "
+    "refunds, warranty...), call search_knowledge_base and answer it. Then ask whether the "
+    "ticket as read back is correct: they must clearly say yes, or tell you what to change.",
     Refusal.NOTHING_MISSING: "Every required field is valid: ask the customer to confirm the "
     "ticket instead.",
     Refusal.ALREADY_CLOSED: "The conversation is closed; say goodbye.",
@@ -231,6 +274,85 @@ def _end_conversation(call: ToolCall, state: IntakeState) -> ToolOutcome:
     return ToolOutcome(state=closed, content=EndConversationResult(ended=True).model_dump_json())
 
 
+class SearchArguments(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True)
+
+    query: str = Field(min_length=1, max_length=MAX_QUERY_CHARS)
+
+
+class FoundPassage(BaseModel):
+    article_id: str
+    title: str
+    section: str
+    text: str
+
+
+class SearchResult(BaseModel):
+    """What the model sees after `search_knowledge_base`."""
+
+    found: bool
+    passages: list[FoundPassage]
+    instructions: str
+
+
+ANSWER_FROM_PASSAGES = (
+    "Answer the customer's question in one or two sentences using only these passages, and name "
+    "the title of the article you used. If they don't answer the question, say you don't have "
+    "that information. Promise nothing about this customer's order. End with your next question "
+    "about the ticket."
+)
+NOTHING_FOUND = (
+    "No article answers this. Say you don't have that information and the support team will "
+    "follow up; don't guess. End with your next question about the ticket."
+)
+SEARCH_FAILED = (
+    "The knowledge base can't be searched right now. Tell the customer you can't check that at "
+    "the moment and the support team will follow up, then ask your next question about the "
+    "ticket."
+)
+
+
+def _search_knowledge_base(
+    knowledge: KnowledgeBase, call: ToolCall, state: IntakeState
+) -> ToolOutcome:
+    """Search the articles; the ticket state is returned unchanged."""
+    arguments = _arguments(
+        SearchArguments,
+        call,
+        fix=f"Nothing was searched; send one field, query: the question in a few words "
+        f"(at most {MAX_QUERY_CHARS} characters).",
+    )
+    try:
+        passages = knowledge.search(arguments.query, KB_TOP_K)
+    except KnowledgeSearchError as exc:
+        problem = TurnProblem(kind=ProblemKind.KNOWLEDGE_SEARCH_FAILED, message=str(exc))
+        content = ToolError(error=SEARCH_FAILED).model_dump_json()
+        return ToolOutcome(state=state, content=content, problem=problem)
+    result = SearchResult(
+        found=bool(passages),
+        passages=[FoundPassage.model_validate(p, from_attributes=True) for p in passages],
+        instructions=ANSWER_FROM_PASSAGES if passages else NOTHING_FOUND,
+    )
+    return ToolOutcome(
+        state=state, content=result.model_dump_json(), lookup=_lookup(arguments.query, passages)
+    )
+
+
+def _lookup(query: str, passages: list[Passage]) -> KnowledgeLookup:
+    titles = dict.fromkeys((p.article_id, p.title) for p in passages)
+    return KnowledgeLookup(
+        query=query,
+        article_ids=[article_id for article_id, _ in titles],
+        top_score=passages[0].score if passages else None,
+        titles=[title for _, title in titles],
+    )
+
+
+def registry(knowledge: KnowledgeBase) -> tuple[Tool, ...]:
+    """Every tool the model may call: the ticket tools and the search over `knowledge`."""
+    return (*REGISTRY, Tool(SEARCH_KNOWLEDGE_BASE, partial(_search_knowledge_base, knowledge)))
+
+
 def _describe(results: list[FieldResult], state: IntakeState) -> UpdateTicketResult:
     return UpdateTicketResult(
         accepted={r.field: r.value for r in results if r.accepted and r.value is not None},
@@ -264,6 +386,6 @@ REGISTRY: tuple[Tool, ...] = (
     Tool(SUBMIT_TICKET, _submit_ticket),
     Tool(END_CONVERSATION, _end_conversation),
 )
-TOOLS: tuple[ToolSpec, ...] = tuple(tool.spec for tool in REGISTRY)
+# What the model is offered every turn (the agent pairs the search with its knowledge base).
+TOOLS: tuple[ToolSpec, ...] = (*(tool.spec for tool in REGISTRY), SEARCH_KNOWLEDGE_BASE)
 TOOL_NAMES: tuple[str, ...] = tuple(tool.name for tool in TOOLS)
-_TOOLS_BY_NAME: dict[str, Tool] = {tool.spec.name: tool for tool in REGISTRY}

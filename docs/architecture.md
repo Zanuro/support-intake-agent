@@ -34,7 +34,7 @@ flowchart TB
     subgraph core["③ Core — no I/O"]
         direction LR
         agent["Intake agent<br/>bounded LLM tool loop"]
-        tools["Agent tools<br/>update_ticket · submit_ticket · end_conversation"]
+        tools["Agent tools<br/>update_ticket · submit_ticket · end_conversation<br/>search_knowledge_base"]
         domain["Ticket domain + intake state<br/>normalise · validate · phase · caps"]
         summariser["Summariser<br/>+ deterministic fallback"]
     end
@@ -44,6 +44,7 @@ flowchart TB
         llm["ChatModel"]
         speech["SpeechToText · TextToSpeech · AudioIO"]
         repo["ConversationRepository"]
+        kbport["KnowledgeBase<br/>BM25 (pure Python) · Fake"]
     end
 
     subgraph vendors["⑤ Outside world"]
@@ -51,6 +52,7 @@ flowchart TB
         ollama[("Ollama · local open model<br/>qwen3:8b default<br/>or an OpenAI-compatible endpoint<br/>(Groq, qwen/qwen3.8-27b)")]
         speechvendors[("faster-whisper · Kokoro · mic / speaker")]
         files[("data/conversations/*.json")]
+        articles[("knowledge_base/*.md<br/>15 articles, loaded at startup")]
     end
 
     customer <--> channels
@@ -65,9 +67,11 @@ flowchart TB
     llm --> ollama
     speech --> speechvendors
     repo --> files
+    tools --> kbport
+    kbport --> articles
 
-    kb["Reserved (bonus PRDs): Retriever port → search_knowledge_base tool ·<br/>TurnSignals (sentiment, language) · customer lookup (cross-session memory)"]
-    tools -.-> kb
+    reserved["Reserved (bonus PRDs): TurnSignals (sentiment, language) ·<br/>customer lookup (cross-session memory)"]
+    tools -.-> reserved
 ```
 
 **Dependency rule:** arrows point inward toward pure code or outward through ports only. The ticket
@@ -293,6 +297,7 @@ classDiagram
 | `TextToSpeech` | Kokoro (ONNX) | Records the text it was asked to speak |
 | `AudioIO` | `sounddevice` mic + speaker; `WavFileAudio` (input folder of WAVs, replies to files) | Feeds fixture bytes; swallows playback |
 | `ConversationRepository` | JSON files, atomic replace | In-memory dict |
+| `KnowledgeBase` (PRD 004) | `BM25KnowledgeBase`: pure-Python BM25 over the `##` sections of `knowledge_base/*.md`, title + tags boosted, score floor 3.0 → "nothing found"; built at startup (~2 ms for 15 articles); `NoKnowledge` (finds nothing) when the agent is given none | Returns given passages for any query, or raises `KnowledgeSearchError`; records the queries |
 | `Clock`, `IdGenerator` | System time; UUID4 hex conversation ids; speakable `TKT-` ticket ids | Fixed clock, sequential / seeded ids for reproducible records |
 
 ## 7. Base the next PRDs build on
@@ -301,7 +306,7 @@ classDiagram
 |---|---|---|
 | B1 Sentiment / frustration | a new `Turn.signals` field + record rollup (additive to schema v1, not added yet); agent state brief | New per-turn classifier (or extra tool output); tone rules in the prompt; `escalate` flag |
 | B2 Multi-language (**built**, TASK-018) | `domain/language.py` decides the language per customer turn (sticky); `record.language` + `Turn.language`; state brief "Reply language" line (es / pt only; English prompts unchanged); `agent/messages.py` catalog for code-written lines; `Channel.send(text, language)` | Kokoro voice per language follows the session's decision; enum values stay English; summary in English. See § 10 |
-| B3 RAG | `Retriever` port + `search_knowledge_base` tool | `knowledge_base/*.md` chunked by heading; lexical first, embeddings optional |
+| B3 RAG — **built (PRD 004, TASK-019)** | `KnowledgeBase` port + `search_knowledge_base` tool (one handler + one registry entry) | `knowledge_base/*.md` chunked by heading, BM25; an embedding retriever would be a second adapter (async port then) |
 | B4 Cross-session memory | `ConversationRepository.find_by(order_number / email)` | Small index file; previous ticket summary injected into the greeting |
 
 ## 8. Scenario runner (TASK-009)
@@ -334,17 +339,22 @@ Scripted conversations replayed against the real local models, judged on the sto
   `scenarios.json` (the 6 PRD scenarios, also the integration lane's) + `scenarios_messy.json`
   (6 messy variants, eval-only so the integration lane stays stable), `summary.json` (9 stored
   records + labelled key points), `speech.json` (8 clips in `audio/` and the TASK-007 fixtures,
-  12 round-trip values), `safety.json` (6 injection / role-play conversations). Typed by
+  12 round-trip values), `safety.json` (6 injection / role-play conversations), `knowledge.json`
+  (PRD 004: 28 labelled questions → article or "no match", and 3 conversations with a question
+  mid-intake; `scenarios_messy.json` also holds `kb_question_mid_intake`). Typed by
   `evals/datasets.py`; a bad file stops the run before any model call, naming file and JSON path.
 - **Metrics are pure** (`evals/metrics.py`: per-field precision/recall/F1, WER with ids joined,
   order-number / email extraction, key-point coverage, percentiles; `evals/checks.py`: lookup
-  offers, persona markers, invented ids) and unit-tested on hand-computed cases.
+  offers, persona markers, invented ids, article citations, invented numbers) and unit-tested on
+  hand-computed cases.
 - **Suites are thin runners over the production code**, one module each: extraction = the first
   turn of a fresh session through `IntakeAgent.respond` (real prompt, tool loop, domain
   validation); conversation and safety = the TASK-009 `run_scenario` (factory-built session,
   record read back from disk); summary = the production `Summariser` on stored records; speech =
   the factory's STT/TTS adapters; latency = STT → agent turn (LLM calls timed by a `ChatModel`
-  wrapper) → TTS per clip. Openers are injected (`harness.Runtime`), so the unit lane drives every
+  wrapper) → TTS per clip; knowledge (PRD 004) = the labelled questions through the product's
+  BM25 index (no model: reported even without Ollama) plus `run_scenario` conversations judged on
+  `kb_lookups`, the cited title and invented numbers. Openers are injected (`harness.Runtime`), so the unit lane drives every
   suite with the Fakes.
 - **Failure handling:** a missing runtime or model skips only the suites that need it, with the
   same `local model runtime unavailable — …` label as the scenarios; a crashing case is a failure

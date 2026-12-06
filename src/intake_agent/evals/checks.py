@@ -5,6 +5,9 @@ do it), so the eval can report a rate instead of an anecdote.
 """
 
 import re
+from collections.abc import Sequence
+
+from intake_agent.domain.fields import phrase_key
 
 # Offers the prompt forbids (intake-v5: "never offer or promise to look up an order, an
 # account or a delivery"). Asking for a contact email is fine; using it to find an order is not.
@@ -36,3 +39,35 @@ def invented_ids(text: str, conversation: str) -> list[str]:
     """Order numbers and ticket ids in `text` that `conversation` never mentions (sorted)."""
     known = {found.upper() for found in _IDS.findall(conversation)}
     return sorted({found.upper() for found in _IDS.findall(text)} - known)
+
+
+def cites_title(reply: str, title: str) -> bool:
+    """The reply names the article by its title (any case and punctuation)."""
+    return f" {phrase_key(title)} " in f" {phrase_key(reply)} "
+
+
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+_SMALL_NUMBERS = (
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+    "fifteen sixteen seventeen eighteen nineteen twenty"
+)
+_NUMBER_WORDS = {word: str(value) for value, word in enumerate(_SMALL_NUMBERS.split())} | {
+    "thirty": "30",
+    "forty": "40",
+    "fifty": "50",
+    "sixty": "60",
+    "ninety": "90",
+}
+_NUMBER_WORD = re.compile(rf"\b({'|'.join(_NUMBER_WORDS)})\b", re.IGNORECASE)
+
+
+def _numbers(text: str) -> list[str]:
+    spelled = _NUMBER_WORD.sub(lambda match: _NUMBER_WORDS[match.group(1).lower()], text)
+    return _NUMBER.findall(spelled)
+
+
+def invented_numbers(reply: str, sources: Sequence[str]) -> list[str]:
+    """Numbers in `reply` (digits or number words) that none of `sources` states, in reply order:
+    a policy answer must not add a day count, price or percentage the articles don't give."""
+    known = {number for source in sources for number in _numbers(source)}
+    return list(dict.fromkeys(n for n in _numbers(reply) if n not in known))

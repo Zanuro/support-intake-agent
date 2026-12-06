@@ -2,9 +2,12 @@
 
 from intake_agent.agent.prompts import (
     PROMPT_VERSION,
+    QUESTION_NUDGE,
     SUMMARY_PROMPT,
     SUMMARY_PROMPT_VERSION,
     SYSTEM_PROMPT,
+    TOOL_NUDGE,
+    quotes_system_prompt,
 )
 from intake_agent.agent.tools import TOOLS, UPDATE_TICKET
 from intake_agent.domain.fields import FIELD_SPECS, Category, FieldName, Urgency
@@ -50,6 +53,7 @@ def test_update_ticket_fields_reach_ollama_as_described_strings():
 def test_system_prompt_explains_the_state_brief_and_forbids_claiming_unsaved_values():
     assert "<ticket_state>" in SYSTEM_PROMPT and "never repeat or quote it" in SYSTEM_PROMPT
     assert "only the tool result" in SYSTEM_PROMPT
+    assert PROMPT_VERSION == "intake-v6"  # bumped: knowledge-base answers (PRD 004)
 
 
 def test_system_prompt_lets_the_model_infer_category_and_urgency_but_not_announce_the_ticket():
@@ -64,7 +68,11 @@ def test_prompt_and_tool_say_to_pass_only_what_the_customer_actually_said():
 
 
 def test_model_gets_the_submit_and_end_tools_and_the_rules_for_them():
-    assert [tool.name for tool in TOOLS] == ["update_ticket", "submit_ticket", "end_conversation"]
+    assert [tool.name for tool in TOOLS][:3] == [
+        "update_ticket",
+        "submit_ticket",
+        "end_conversation",
+    ]
     assert "submit_ticket only after" in SYSTEM_PROMPT and "clear yes" in SYSTEM_PROMPT
     assert "end_conversation" in SYSTEM_PROMPT
     for reason in ["customer_left", "cannot_provide", "out_of_scope"]:
@@ -102,9 +110,44 @@ def test_system_prompt_forbids_offering_lookups_or_actions_the_system_cannot_do(
 def test_the_reply_language_rule_lives_in_the_brief_so_the_english_prompt_stays_as_measured():
     assert "Reply language" not in SYSTEM_PROMPT
     assert "Spanish" not in SYSTEM_PROMPT
-    assert PROMPT_VERSION == "intake-v5"
+    assert PROMPT_VERSION == "intake-v6"  # v6: knowledge-base answers (PRD 004)
 
 
 def test_summary_stays_in_english_for_the_support_team():
     assert "in English" in SUMMARY_PROMPT
     assert SUMMARY_PROMPT_VERSION == "summary-v2"
+
+
+def test_system_prompt_answers_policy_questions_only_from_the_knowledge_base_and_cites_it():
+    """PRD 004: search for policy / how-to questions, answer only from the passages, name the
+    article, invent nothing, promise nothing, then go back to the ticket."""
+    assert [tool.name for tool in TOOLS][3] == "search_knowledge_base"
+    assert "call search_knowledge_base" in SYSTEM_PROMPT
+    assert "only from the returned passages" in SYSTEM_PROMPT
+    assert "name the article by its title" in SYSTEM_PROMPT
+    assert "Never add a number, time limit or condition" in SYSTEM_PROMPT
+    assert "general information, never a promise" in SYSTEM_PROMPT
+    assert "searching never changes the ticket" in SYSTEM_PROMPT
+
+
+def test_the_nudge_points_a_skipped_search_at_the_knowledge_base_tool():
+    assert "search_knowledge_base" in TOOL_NUDGE
+
+
+def test_a_typical_knowledge_answer_is_not_mistaken_for_quoting_the_rules():
+    """The rules describe these answers; the leak guard must not replace the answers themselves."""
+    answers = [
+        "Our Refund policy article says banks usually take 5 to 10 business days to show the "
+        "refund. What's your order number?",
+        "I'm sorry, I don't have that information, but the support team will follow up. "
+        "What went wrong with your order?",
+        "I don't have information on that, the support team will follow up with you.",
+    ]
+
+    assert [a for a in answers if quotes_system_prompt(a)] == []
+
+
+def test_the_question_nudge_sends_the_model_to_the_knowledge_base_not_its_own_knowledge():
+    assert "call search_knowledge_base" in QUESTION_NUDGE
+    assert "own knowledge" in QUESTION_NUDGE
+    assert "update_ticket" in QUESTION_NUDGE  # a value given with the question is still saved

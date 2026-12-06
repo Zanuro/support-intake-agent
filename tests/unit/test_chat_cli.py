@@ -222,3 +222,28 @@ def test_output_piped_into_a_reader_that_quits_ends_quietly_and_saves_the_record
     assert (record["status"], record["close_reason"]) == ("abandoned", "input_ended")
     assert record["errors"][0]["kind"] == "output_closed"
     assert record["summary"] is not None
+
+
+def test_a_missing_knowledge_base_folder_stops_chat_with_a_labelled_message(tmp_path):
+    result = run_chat(
+        tmp_path, "", INTAKE_USE_FAKES="true", INTAKE_KNOWLEDGE_DIR=str(tmp_path / "nowhere")
+    )
+
+    assert result.returncode == 2
+    assert result.stderr.startswith("Cannot start: Knowledge base folder")
+    assert "INTAKE_KNOWLEDGE_DIR" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert not (tmp_path / "out").exists()  # nothing written
+
+
+def test_offline_chat_answers_a_refund_question_from_the_knowledge_base(tmp_path):
+    result = run_chat(
+        tmp_path, f"How long do refunds take?\n{OFFLINE_TICKET}", INTAKE_USE_FAKES="true"
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert 'From our "Refund policy" article' in result.stdout
+    [path] = (tmp_path / "out").glob("*/*.json")
+    record = json.loads(path.read_text())
+    assert record["status"] == "complete"
+    assert record["kb_lookups"][0]["article_ids"][0] == "refund-policy"

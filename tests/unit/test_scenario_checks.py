@@ -7,6 +7,7 @@ from intake_agent.domain.record import (
     ChannelKind,
     ConversationRecord,
     FieldEvent,
+    KbLookup,
     Metadata,
     Speaker,
     Turn,
@@ -169,4 +170,19 @@ def test_a_reply_written_in_another_language_is_a_mismatch():
 
     assert mismatches(record(language="es", turns=turns), SPANISH) == [
         "agent turn 4 is written in en, expected es: 'Thanks, what is the order number?'"
+    ]
+
+
+def test_an_expected_knowledge_lookup_must_have_found_the_article():
+    """PRD 004: `looked_up` names articles a knowledge-base search must have returned."""
+    expected = COMPLETE.model_copy(update={"looked_up": ["refund-policy"]})
+    found = KbLookup(turn=1, query="refund time", article_ids=["refund-policy"], top_score=8.7)
+    other = KbLookup(turn=1, query="returns", article_ids=["return-policy"], top_score=6.0)
+
+    assert mismatches(record(kb_lookups=[found]), expected) == []
+    assert mismatches(record(kb_lookups=[other]), expected) == [
+        "kb_lookups: no search returned 'refund-policy' (found: return-policy)"
+    ]
+    assert mismatches(record(), expected) == [
+        "kb_lookups: no search returned 'refund-policy' (found: nothing)"
     ]

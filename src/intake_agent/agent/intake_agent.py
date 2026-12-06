@@ -7,7 +7,12 @@ from pydantic import BaseModel
 
 from intake_agent.agent.messages import Line, field_words, line, rejection_hint
 from intake_agent.agent.problems import ProblemKind, TurnProblem
-from intake_agent.agent.prompts import SYSTEM_PROMPT, TOOL_NUDGE, quotes_system_prompt
+from intake_agent.agent.prompts import (
+    QUESTION_NUDGE,
+    SYSTEM_PROMPT,
+    TOOL_NUDGE,
+    quotes_system_prompt,
+)
 from intake_agent.agent.replies import (
     claims_submitted,
     humanise,
@@ -16,11 +21,12 @@ from intake_agent.agent.replies import (
 )
 from intake_agent.agent.state_brief import HEADER as STATE_BRIEF_HEADER
 from intake_agent.agent.state_brief import render_state_brief
-from intake_agent.agent.tools import TOOLS, run_tool
-from intake_agent.domain.intake_state import IntakeState
+from intake_agent.agent.tools import KnowledgeLookup, Tool, registry, run_tool
+from intake_agent.domain.intake_state import IntakeState, Phase
 from intake_agent.domain.language import DEFAULT_LANGUAGE
 from intake_agent.domain.record import FieldEvent, Speaker, Turn
 from intake_agent.domain.ticket import FieldResult, TicketDraft, missing
+from intake_agent.knowledge import KnowledgeBase, NoKnowledge
 from intake_agent.llm import (
     ChatMessage,
     ChatModel,
@@ -50,6 +56,10 @@ class TurnOutcome(BaseModel):
     problems: list[TurnProblem] = []
     model_failed: bool = False  # the model could not be reached, even after the retry
     model_busy: bool = False  # a hosted model refused on its quota (rate limited), not an outage
+    lookups: list[KnowledgeLookup] = []  # knowledge-base searches made this turn
+    # The model's answer to a knowledge question, when a search ran and the reply passed the
+    # guards: said before code's read-back when the turn ends in one.
+    kb_answer: str = ""
 
     @property
     def draft(self) -> TicketDraft:
@@ -63,8 +73,13 @@ class IntakeAgent:
         max_llm_calls: int = DEFAULT_MAX_LLM_CALLS,
         retry_delay_s: float = 0.0,
         max_retry_wait_s: float = DEFAULT_MAX_RETRY_WAIT_S,
+        knowledge: KnowledgeBase | None = None,
     ) -> None:
+        """`knowledge`: what `search_knowledge_base` searches; without one, every search finds
+        nothing (the model then says it doesn't have that information)."""
         self._model = model
+        self._tools = registry(knowledge if knowledge is not None else NoKnowledge())
+        self._specs = [tool.spec for tool in self._tools]
         self._max_llm_calls = max_llm_calls
         self._retry_delay_s = retry_delay_s
         self._max_retry_wait_s = max_retry_wait_s
@@ -91,7 +106,7 @@ class IntakeAgent:
         `history` is the conversation before this message; `field_events` feed the state brief;
         `language` is the conversation language the replies (model and code) are written in.
         """
-        turn = _Turn(state, language)
+        turn = _Turn(state, self._tools, language)
         messages = _prompt(state, history, field_events, language)
         for call in range(self._max_llm_calls):
             try:
@@ -100,8 +115,10 @@ class IntakeAgent:
                 return turn.gave_up_on_model(exc)
             if response.tool_calls:
                 messages.extend(turn.run_tools(response))
-                if turn.state.closed or turn.state.needs_read_back:
-                    return turn.outcome("")  # code writes the closing line / the read-back
+                # Code writes the closing line / the read-back; after a search the model still
+                # answers first (its answer is said before the read-back).
+                if turn.state.closed or (turn.state.needs_read_back and not turn.lookups):
+                    return turn.outcome("")
             elif turn.should_nudge(response, calls_left=self._max_llm_calls - call - 1):
                 messages.extend(turn.nudge(response))
             else:
@@ -117,7 +134,7 @@ class IntakeAgent:
         for instead, unless that is longer than `max_retry_wait_s`: then it is not retried.
         A second failure is raised."""
         try:
-            return await self._model.complete(messages, TOOLS)
+            return await self._model.complete(messages, self._specs)
         except RateLimitedError as exc:
             wait = self._retry_delay_s if exc.retry_after_s is None else exc.retry_after_s
             if wait > self._max_retry_wait_s:  # recorded once, when the turn gives up
@@ -128,7 +145,7 @@ class IntakeAgent:
             turn.problem(exc.kind, f"{exc} (retried)")
             wait = self._retry_delay_s
         await asyncio.sleep(wait)
-        return await self._model.complete(messages, TOOLS)
+        return await self._model.complete(messages, self._specs)
 
 
 def _prompt(
@@ -153,10 +170,12 @@ _ROLES = {Speaker.CUSTOMER: Role.USER, Speaker.AGENT: Role.ASSISTANT}
 class _Turn:
     """Accumulates what happened during one turn's tool loop."""
 
-    def __init__(self, state: IntakeState, language: str) -> None:
+    def __init__(self, state: IntakeState, tools: Sequence[Tool], language: str) -> None:
         self.state = state
+        self.tools = tools
         self.language = language
         self.field_results: list[FieldResult] = []
+        self.lookups: list[KnowledgeLookup] = []
         self.problems: list[TurnProblem] = []
         self.called_tools = False
         self.nudged = False
@@ -165,22 +184,35 @@ class _Turn:
         self.model_busy = False
 
     def should_nudge(self, response: ModelResponse, calls_left: int) -> bool:
-        """A first prose-only answer while required fields are missing may be a skipped call."""
+        """A first prose-only answer may be a skipped call: while required fields are missing (an
+        unsaved value), while confirming (a correction acknowledged in prose; a plain yes never
+        reaches the model), or when the customer asked a question (an answer from the model's own
+        knowledge instead of the knowledge base; PRD 004)."""
         return (
             not self.nudged
             and not self.called_tools
             and calls_left >= CALLS_NEEDED_AFTER_NUDGE
-            and bool(self.state.missing)
+            and (
+                bool(self.state.missing)
+                or self.state.phase is Phase.CONFIRMING
+                or self.asked_question
+            )
             and bool(response.text.strip())
             and STATE_BRIEF_HEADER not in response.text
         )
+
+    @property
+    def asked_question(self) -> bool:
+        return self.state.utterance.rstrip().endswith("?")
 
     def nudge(self, response: ModelResponse) -> list[ChatMessage]:
         self.nudged = True
         self.answer_before_nudge = response.text
         return [
             ChatMessage(role=Role.ASSISTANT, content=response.text),
-            ChatMessage(role=Role.SYSTEM, content=TOOL_NUDGE),
+            ChatMessage(
+                role=Role.SYSTEM, content=QUESTION_NUDGE if self.asked_question else TOOL_NUDGE
+            ),
         ]
 
     def reply_text(self, response: ModelResponse) -> str:
@@ -207,7 +239,8 @@ class _Turn:
             )
         if imitates_read_back(text):  # only code reads the ticket back, from the real draft
             return self.real_read_back()
-        return self.outcome(humanise(text.strip(), self.language))
+        reply = humanise(text.strip(), self.language)
+        return self.outcome(reply, kb_answer=reply if self.lookups else "")
 
     def real_read_back(self) -> TurnOutcome:
         self.problem(ProblemKind.IMITATED_READ_BACK, "Model wrote its own read-back.")
@@ -223,11 +256,13 @@ class _Turn:
         for call in response.tool_calls:
             if self.state.closed:  # e.g. an update sent after a successful submit
                 break
-            tool = run_tool(call, self.state)
+            tool = run_tool(call, self.state, self.tools)
             self.state = tool.state
             self.field_results.extend(tool.field_results)
             if tool.problem is not None:
                 self.problems.append(tool.problem)
+            if tool.lookup is not None:
+                self.lookups.append(tool.lookup)
             messages.append(ChatMessage(role=Role.TOOL, content=tool.content, tool_name=call.name))
         return messages
 
@@ -254,7 +289,7 @@ class _Turn:
         """Reply built from state alone, used when the model gives nothing usable."""
         return _fallback_reply(self.state.draft, self.field_results, self.language)
 
-    def outcome(self, reply: str) -> TurnOutcome:
+    def outcome(self, reply: str, *, kb_answer: str = "") -> TurnOutcome:
         return TurnOutcome(
             reply=reply,
             state=self.state,
@@ -262,6 +297,8 @@ class _Turn:
             problems=self.problems,
             model_failed=self.model_failed,
             model_busy=self.model_busy,
+            lookups=self.lookups,
+            kb_answer=kb_answer,
         )
 
 

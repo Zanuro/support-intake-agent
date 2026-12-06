@@ -1,5 +1,6 @@
 """Composition root: the only place that reads settings and picks adapters."""
 
+import asyncio
 import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -19,6 +20,12 @@ from intake_agent.channels.text import read_line
 from intake_agent.channels.voice import VoiceChannel, VoiceOptions, press_enter
 from intake_agent.clock import SpeakableTicketIds, SystemClock, UuidIds
 from intake_agent.config import Settings
+from intake_agent.knowledge import (
+    BM25KnowledgeBase,
+    KnowledgeBase,
+    KnowledgeBaseError,
+    load_articles,
+)
 from intake_agent.llm import (
     ChatModel,
     ChatModelError,
@@ -37,7 +44,9 @@ class StartupError(Exception):
     """The configured models or audio devices aren't ready; `cause` says why (the edge words the
     fix)."""
 
-    def __init__(self, cause: ChatModelError | SpeechError | AudioError) -> None:
+    def __init__(
+        self, cause: ChatModelError | SpeechError | AudioError | KnowledgeBaseError
+    ) -> None:
         super().__init__(str(cause))
         self.cause = cause
 
@@ -103,12 +112,25 @@ async def _check_ready(*models: OllamaChatModel | OpenAICompatibleChatModel) -> 
         raise StartupError(exc) from exc
 
 
+def load_knowledge_base(settings: Settings) -> BM25KnowledgeBase:
+    """The provided knowledge base, indexed (milliseconds for ~15 articles). The same local index
+    runs with Fakes, so offline `make chat` answers from the real articles. A broken folder or
+    article stops startup (PRD 004)."""
+    try:
+        return BM25KnowledgeBase(load_articles(settings.knowledge_dir))
+    except KnowledgeBaseError as exc:
+        raise StartupError(exc) from exc
+
+
 @asynccontextmanager
 async def open_session_runner(settings: Settings) -> AsyncGenerator[SessionRunner]:
+    # Before the models: a local problem fails fast. Reading the files runs off the event loop.
+    knowledge = await asyncio.to_thread(load_knowledge_base, settings)
     async with open_models(settings) as models:
         yield make_session_runner(
             settings,
             models,
+            knowledge=knowledge,
             repository=JsonFileConversationRepository(settings.data_dir),
             fallback_repository=JsonFileConversationRepository(settings.fallback_data_dir),
         )
@@ -119,14 +141,18 @@ def make_session_runner(
     models: Models,
     repository: ConversationRepository,
     fallback_repository: ConversationRepository | None = None,
+    *,
+    knowledge: KnowledgeBase,
 ) -> SessionRunner:
-    """A runner on the given models and stores (the terminal: JSON files; the web: memory)."""
+    """A runner on the given models, stores and knowledge base (the terminal: JSON files; the
+    web: memory)."""
     return SessionRunner(
         agent=IntakeAgent(
             models.chat,
             max_llm_calls=settings.max_llm_calls_per_turn,
             retry_delay_s=settings.llm_retry_delay_s,
             max_retry_wait_s=settings.llm_max_retry_wait_s,
+            knowledge=knowledge,
         ),
         repository=repository,
         clock=SystemClock(),

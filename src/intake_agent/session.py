@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from intake_agent import __version__
 from intake_agent.agent import PROMPT_VERSION, IntakeAgent, Line, Summariser, TurnOutcome, line
-from intake_agent.agent.problems import ProblemKind
+from intake_agent.agent.problems import ProblemKind, TurnProblem
 from intake_agent.agent.replies import closing_line, read_back
 from intake_agent.agent.summariser import interrupted_summary
 from intake_agent.channels import (
@@ -34,6 +34,7 @@ from intake_agent.domain.record import (
     ConversationRecord,
     ErrorStage,
     FieldEvent,
+    KbLookup,
     Metadata,
     Speaker,
     SttInfo,
@@ -284,23 +285,34 @@ class SessionRunner:
         )
         _apply_outcome(record, outcome, turn_index=customer_turn.index)
         for problem in outcome.problems:
-            failure = isinstance(problem.kind, ChatModelErrorKind)  # the model is down or slow
-            level = logging.WARNING if failure else logging.INFO
-            self._error(record, ErrorStage.LLM, problem.kind, problem.message, level)
+            self._turn_problem(record, problem)
         call_cap_hit = any(p.kind is ProblemKind.LLM_CALL_CAP_EXCEEDED for p in outcome.problems)
         state = outcome.state.end_turn(
             call_cap_hit=call_cap_hit,
             model_failed=outcome.model_failed,
             model_busy=outcome.model_busy,
+            answered_question=bool(outcome.lookups),
         )
         if state.closed:
             return await self._close(channel, record, state, reply_to=customer_turn)
         reply = outcome.reply
         if state.needs_read_back:  # code reads the ticket back: the confirmation applies to it
-            reply, state = read_back(state.draft, record.language), state.read_back_given()
+            # A knowledge answer given this turn is said first; the read-back stays last.
+            parts = (outcome.kb_answer, read_back(state.draft, record.language))
+            reply, state = " ".join(part for part in parts if part), state.read_back_given()
         _sync(record, state)
         await self._agent_says(channel, record, reply, reply_to=customer_turn)
         return state
+
+    def _turn_problem(self, record: ConversationRecord, problem: TurnProblem) -> None:
+        """Record what went wrong in the agent's turn: an outage (model, knowledge base) at
+        WARNING, a model slip the turn recovered from at INFO."""
+        if problem.kind is ProblemKind.KNOWLEDGE_SEARCH_FAILED:
+            self._error(record, ErrorStage.KNOWLEDGE, problem.kind, problem.message)
+            return
+        failure = isinstance(problem.kind, ChatModelErrorKind)  # the model is down or slow
+        level = logging.WARNING if failure else logging.INFO
+        self._error(record, ErrorStage.LLM, problem.kind, problem.message, level)
 
     async def _close(
         self,
@@ -421,6 +433,9 @@ def _apply_outcome(record: ConversationRecord, outcome: TurnOutcome, turn_index:
             reason_code=r.reason_code,
         )
         for r in outcome.field_results
+    )
+    record.kb_lookups.extend(
+        KbLookup(turn=turn_index, **lookup.model_dump()) for lookup in outcome.lookups
     )
 
 

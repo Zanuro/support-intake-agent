@@ -114,6 +114,8 @@ def test_brief_while_confirming_allows_submit_only_after_a_clear_yes():
     assert "clear yes" in last_line and "submit_ticket" in last_line
     assert "update_ticket" in last_line  # a correction
     assert "a damaged item" in last_line and "high urgency" in last_line  # customer words
+    # PRD 004: a question instead of a yes is looked up, not taken as a confirmation
+    assert "question" in last_line and "search_knowledge_base" in last_line
 
 
 def test_brief_says_when_attempts_are_running_out_and_how_to_end():
@@ -166,3 +168,41 @@ def test_brief_while_confirming_in_spanish_quotes_the_read_back_words():
     last_line = render_state_brief(state, field_events=[], language="es").splitlines()[-2]
 
     assert "un artículo dañado" in last_line and "urgencia alta" in last_line
+
+
+DESCRIPTION_HINT = "pass that as description too"
+
+
+def test_brief_while_description_is_missing_says_to_pass_what_went_wrong_as_description():
+    """Measured on qwen3:8b (TASK-019): from "My hiking boots came in the wrong size, so it's a
+    wrong item. Medium urgency." it saved category and urgency but not the description (1/20 with
+    the search tool offered). "...that is the description" fixed that but then swallowed the order
+    number of "My order NG-907316 still hasn't arrived" into the description (0/6); "...pass that
+    as description too ... next to the other values" got both right (24/24 over four turns)."""
+    asked_order = IntakeState(reasks={FieldName.ORDER_NUMBER: 1})
+    asked_description = IntakeState(draft=TicketDraft(order_number="NG-123456"))
+
+    for state in (asked_order, asked_description):
+        last_line = render_state_brief(state, field_events=[]).splitlines()[-2]
+        assert DESCRIPTION_HINT in last_line
+        assert "customer's own words" in last_line and "next to the other values" in last_line
+
+
+def test_brief_has_no_description_hint_once_the_description_is_accepted():
+    draft = TicketDraft(order_number="NG-123456", description="The tent pole snapped")
+
+    last_line = render_state_brief(IntakeState(draft=draft), field_events=[]).splitlines()[-2]
+
+    assert DESCRIPTION_HINT not in last_line
+
+
+def test_a_spanish_brief_asks_for_knowledge_searches_in_english():
+    """Measured on qwen3:8b: a Spanish customer's "¿cuánto tarda un reembolso?" was searched as
+    "cuánto tarda un reembolso", which the English articles can't match (BM25 is lexical), so the
+    answer was "no tengo esa información". English briefs stay as measured."""
+    line = render_state_brief(IntakeState(), field_events=[], language="es").splitlines()[-3]
+
+    assert "search_knowledge_base" in line and "in English" in line
+    assert "search_knowledge_base" not in "\n".join(
+        render_state_brief(IntakeState(), field_events=[]).splitlines()[:-2]
+    )

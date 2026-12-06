@@ -5,17 +5,17 @@ extracts a validated support ticket, and stores the conversation + ticket + summ
 Sample records: [docs/samples/](docs/samples/README.md).
 
 **Live demo: <https://nimbus-intake-demo.vercel.app>** — chat by text or push-to-talk voice with the bot on an open-weight model
-(`qwen/qwen3.8-27b` on Groq's free tier), watch the ticket fill in, download the JSON record. Nothing
-is stored on the server. See [Hosting](#hosting).
+(`qwen/qwen3.8-27b` on Groq's free tier), watch the ticket fill in, download the JSON record, ask a
+knowledge-base question, talk in Spanish or Portuguese, come back with the same order number and be
+recognised. The conversation itself is not stored on the server; only a short ticket note under
+hashed keys is kept for 30 days (memory). See [Hosting](#hosting).
 
 **Recorded demo: <https://nimbus-intake-demo.vercel.app/demo/>** — three voice conversations on the
 local open-source stack, captioned, with their stored records. See [Demo](#demo).
 
-> **Status: PRD 001 built** (text + voice core, C1–C10). The TASK-011 regression check passed every
-> gate and scenario; the two defects its review found were fixed in TASK-012. PRD 002 (public web demo)
-> in progress: TASK-013 adds the hosted (OpenAI-compatible, Groq) chat model, TASK-014 the stateless
-session steps, TASK-015 the web API + page on Vercel ([live](https://nimbus-intake-demo.vercel.app)). Bonus B3 (answers from
-> a provided knowledge base, PRD 004) built in TASK-019. Jump to
+> **Status: complete.** Core requirements 1–3 (C1–C10) built and re-checked end to end (TASK-025);
+> bonus multi-language (B2, en/es/pt), knowledge-base answers (B3, RAG) and memory across sessions
+> (B4, Neon Postgres on the live site) built; sentiment / frustration (B1) not built. Jump to
 > [Requirements coverage](#requirements-coverage), [Evaluation results](#evaluation-results) or
 > [Demo](#demo). Brief: [docs/assignment/](docs/assignment/README.md) · scope:
 > [docs/SCOPE.md](docs/SCOPE.md) · design: [docs/architecture.md](docs/architecture.md).
@@ -128,9 +128,10 @@ customer ⇄ Channel (text · voice · scripted) ⇄ SessionRunner ──► Int
                                                   │                        ├─► domain (pure): FieldSpecs, normalisers, IntakeState
                                                   │                        └─► KnowledgeBase port ──► BM25 over knowledge_base/*.md (pure Python)
                                                   ├─► Summariser ──► StructuredChatModel port (JSON schema) ── fallback in code
-                                                  └─► RecordKeeper ──► ConversationRepository port ──► data/conversations/<date>/<id>.json
+                                                  ├─► RecordKeeper ──► ConversationRepository port ──► data/conversations/<date>/<id>.json
+                                                  └─► CustomerMemory ──► MemoryStore port ──► JSON files (terminal) | Neon Postgres (web) | Upstash
 voice: AudioIO port (mic/speaker or WAV files) → SpeechToText port (faster-whisper) … TextToSpeech port (Kokoro)
-web:   browser ⇄ Vercel function (FastAPI, one request = one turn, fresh SessionRunner) ⇄ Groq (chat + Whisper); conversation in a signed token
+web:   browser ⇄ Vercel function (FastAPI, one request = one turn, fresh SessionRunner) ⇄ Groq (chat + Whisper; fallback model on 429); conversation in a signed token; memory in Neon
 ```
 
 - **Session runner** (`session.py`): one loop for every channel. Greet → receive → agent turn →
@@ -148,8 +149,12 @@ web:   browser ⇄ Vercel function (FastAPI, one request = one turn, fresh Sessi
 - **Ports + adapters**: `ChatModel` / `StructuredChatModel` (Ollama; any OpenAI-compatible
   endpoint such as Groq, `INTAKE_LLM_PROVIDER=openai_compatible`), `SpeechToText`
   (faster-whisper), `TextToSpeech` (Kokoro ONNX), `AudioIO` (sounddevice, WAV files),
-  `ConversationRepository` (JSON files, in-memory), each with a Fake. `factory.py` is the only place
-  that picks adapters from `Settings` (`INTAKE_*` env vars).
+  `ConversationRepository` (JSON files, in-memory), `KnowledgeBase` (BM25), `MemoryStore` (JSON
+  files, Postgres, Upstash), each with a Fake. `factory.py` is the only place that picks adapters
+  from `Settings` (`INTAKE_*` env vars).
+- **Code-owned language and memory**: code decides the conversation language (`domain/language.py`)
+  and writes every fixed line from an en/es/pt catalog (`agent/messages.py`); `CustomerMemory` looks
+  up a returning customer on the turn an order number or email is accepted and files a note at close.
 - **Tooling on the same code**: `intake_agent.scenarios` (the PRD scenarios through the real factory,
   judged on the stored record) and `intake_agent.evals` (labelled datasets → `docs/evals/`).
 

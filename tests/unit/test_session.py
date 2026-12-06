@@ -405,6 +405,19 @@ async def test_a_correction_answered_only_in_prose_is_never_confirmed_by_a_later
         assert stored.ticket.urgency == "high"
 
 
+async def test_a_plain_yes_to_the_read_back_is_submitted_by_code_without_a_model_call():
+    repository = InMemoryConversationRepository()
+    channel = ScriptedChannel(["NG 123456, tent pole snapped on first use, asap", "Yes, correct."])
+    model = FakeChatModel([FULL_CALL])  # no submit_ticket scripted: code must do it
+
+    record = await make_runner(model, repository).run(channel)
+
+    stored = repository.get(record.conversation_id)
+    assert (stored.status, stored.close_reason) == ("complete", "confirmed")
+    assert stored.ticket is not None and "TKT-1" in channel.sent[-1]
+    assert len(model.requests) == 1  # only the first turn asked the model
+
+
 def make_capped_runner(model, repository, caps):
     return SessionRunner(
         agent=IntakeAgent(model),

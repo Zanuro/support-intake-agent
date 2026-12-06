@@ -274,6 +274,8 @@ class SessionRunner:
         state = state.begin_turn(text)
         if is_farewell(text):  # no model call needed to hear a plain goodbye
             return await self._close(channel, record, state.end(EndReason.CUSTOMER_LEFT))
+        if state.confirmed_by_reply:  # a plain yes to the read-back: no model call needed
+            return await self._close(channel, record, state.submit(), reply_to=customer_turn)
         outcome = await self._agent.respond(
             state, history=record.turns[:-1], field_events=record.field_events
         )

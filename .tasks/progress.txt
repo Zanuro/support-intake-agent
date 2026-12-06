@@ -446,3 +446,7 @@
 - Open for TASK-015: the unscripted offline FakeChatModel keeps `_asking` per instance, so a fresh
   Fake per request re-asks the order number every turn (seen via the factory). An offline web mode
   needs the Fake to read the field from the state brief (llm/fake.py) or one Fake per conversation.
+
+## 2026-12-06 — TASK-017 Code submits on a plain yes (done)
+- utterances.is_plain_yes (clear yes, ≤ 6 words); IntakeState.confirmed_by_reply; session closes via
+  state.submit() before the model call. Local scenarios N=1 text 6/6.

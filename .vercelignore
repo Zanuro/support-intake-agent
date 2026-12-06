@@ -1,4 +1,5 @@
-# Keep the deployed bundle to what the web demo runs: api/, src/, public/, pyproject.toml, uv.lock.
+# Keep the deployed bundle to what the web demo runs: api/, src/, public/, knowledge_base/,
+# pyproject.toml, uv.lock.
 .git
 .venv
 .env
@@ -20,7 +21,6 @@ tests
 docs
 evals
 data
-knowledge_base
 fixtures
 *.wav
 *.mp3

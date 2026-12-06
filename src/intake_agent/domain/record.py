@@ -64,6 +64,17 @@ class ErrorStage(StrEnum):
     AUDIO = "audio"
     STORAGE = "storage"
     CHANNEL = "channel"  # e.g. the terminal output closed
+    KNOWLEDGE = "knowledge"  # the knowledge base couldn't be searched (PRD 004)
+
+
+class KbLookup(BaseModel):
+    """A knowledge-base search the model made during a customer turn (PRD 004)."""
+
+    turn: int  # the customer turn it answered
+    query: str  # as the model wrote it
+    article_ids: list[str]  # articles of the passages returned, best first; [] = nothing matched
+    top_score: float | None  # the best passage's retrieval score; None when nothing matched
+    titles: list[str] = []  # the articles' titles, same order as article_ids
 
 
 class ErrorEntry(BaseModel):
@@ -108,6 +119,7 @@ class ConversationRecord(BaseModel):
     draft: TicketDraft = TicketDraft()
     missing_fields: list[FieldName] = []
     field_events: list[FieldEvent] = []
+    kb_lookups: list[KbLookup] = []  # additive (PRD 004): knowledge-base searches, in order
     turns: list[Turn] = []
     summary: Summary | None = None  # written at close (model or fallback); null while open
     summary_error: str | None = None  # why the model summary failed, when the fallback was used

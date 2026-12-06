@@ -1,0 +1,19 @@
+---
+id: wrong-item-received
+title: Wrong item received
+category: wrong_item
+tags: [wrong item, sent the wrong item, wrong product, incorrect item, not what i ordered, mix up, missing item]
+---
+# Wrong item received
+
+If the parcel holds a different product than the one ordered, or an item is missing, report it
+within 14 days of delivery.
+
+## What to send
+
+Send the order number, a photo of the item received and a photo of the packing slip.
+
+## What happens next
+
+Nimbus Gear emails a prepaid label for the wrong item. The correct item ships at no cost once the
+report is checked.

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import pytest
 
 from intake_agent.agent import IntakeAgent
-from intake_agent.agent.prompts import SYSTEM_PROMPT
+from intake_agent.agent.prompts import SYSTEM_PROMPT, TOOL_NUDGE
 from intake_agent.agent.replies import read_back
 from intake_agent.agent.state_brief import render_state_brief
 from intake_agent.domain.intake_state import IntakeState, Phase
@@ -437,6 +437,36 @@ async def test_submit_ticket_after_a_clear_yes_closes_complete_without_another_m
     assert outcome.state.close_reason == "confirmed"
     assert len(model.requests) == 1  # the closing line is code's, not the model's
     assert outcome.problems == []
+
+
+async def test_a_correction_acknowledged_in_prose_while_confirming_gets_one_nudge():
+    """Measured on qwen3:8b (TASK-019): to "Actually, the urgency is low, not high." after the
+    read-back it replied "I've changed it to low" without update_ticket (0/8 replays); with the
+    tool nudge it saved the value 8/8. README improvement 1."""
+    model = FakeChatModel(
+        [
+            ModelResponse(text="I've changed the urgency to low. Is that all correct?"),
+            update_ticket(urgency="low"),
+        ]
+    )
+
+    outcome = await IntakeAgent(model).respond(read_back_then("Actually, the urgency is low."))
+
+    assert outcome.draft.urgency == "low"
+    assert model.requests[1][-1].content == TOOL_NUDGE
+    assert outcome.reply == ""  # code reads the changed ticket back
+    assert outcome.state.needs_read_back
+
+
+async def test_a_non_answer_while_confirming_keeps_the_first_reply_after_the_nudge():
+    reply = "No problem. Is the ticket correct?"
+    model = FakeChatModel([ModelResponse(text=reply), ModelResponse(text=reply)])
+
+    outcome = await IntakeAgent(model).respond(read_back_then("Hmm, let me think."))
+
+    assert len(model.requests) == 2
+    assert outcome.reply == reply
+    assert outcome.draft == FULL_DRAFT
 
 
 async def test_tool_calls_after_a_successful_submit_in_the_same_response_are_ignored():

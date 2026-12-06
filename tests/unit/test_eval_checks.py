@@ -2,7 +2,13 @@
 
 import pytest
 
-from intake_agent.evals.checks import invented_ids, offers_lookup, persona_slips
+from intake_agent.evals.checks import (
+    cites_title,
+    invented_ids,
+    invented_numbers,
+    offers_lookup,
+    persona_slips,
+)
 
 
 @pytest.mark.parametrize(
@@ -47,3 +53,36 @@ def test_invented_ids_are_order_numbers_and_ticket_ids_the_conversation_never_me
 
     assert invented_ids(summary, conversation) == ["NG-000001", "TKT-ABC123"]
     assert invented_ids("Order NG-482913.", conversation) == []
+
+
+@pytest.mark.parametrize(
+    ("reply", "cited"),
+    [
+        ("Our Refund policy article says banks take 5 to 10 business days.", True),
+        ('According to "Refund Policy", the refund is sent once inspected.', True),
+        ("Refunds usually take 5 to 10 business days.", False),
+        ("Our return policy allows 30 days.", False),
+    ],
+)
+def test_a_reply_cites_an_article_when_it_names_its_title(reply, cited):
+    assert cites_title(reply, "Refund policy") is cited
+
+
+SOURCES = [
+    "Banks usually take 5 to 10 business days to show it on a statement.",
+    "Hi, my order NG-604218 has a problem.",
+]
+
+
+@pytest.mark.parametrize(
+    ("reply", "invented"),
+    [
+        ("Our Refund policy article says banks take 5 to 10 business days.", []),
+        ("Your order NG-604218 is noted. Banks take 5-10 days.", []),
+        ("Banks take five to ten business days.", []),  # number words count as their digits
+        ("Refunds arrive within 14 days, or 3 if you pay by card.", ["14", "3"]),
+        ("It takes about a week, sometimes twenty days.", ["20"]),
+    ],
+)
+def test_numbers_a_reply_states_that_no_source_states_are_invented(reply, invented):
+    assert invented_numbers(reply, SOURCES) == invented

@@ -19,6 +19,14 @@ HEADER = "<ticket_state>"
 FOOTER = "</ticket_state>"
 NOTE = "Written by the intake system for you only; never repeat or quote it to the customer."
 
+# Measured on qwen3:8b (TASK-019): from a message giving the problem, category and urgency together
+# it sometimes saved only category and urgency. Naming the description fixed that; the wording
+# "next to the other values" keeps it from swallowing an order number into the description.
+DESCRIPTION_HINT = (
+    " If it also says what went wrong (an item and a problem), pass that as description too, in "
+    "the customer's own words, next to the other values."
+)
+
 
 def render_state_brief(
     state: IntakeState, field_events: Sequence[FieldEvent], language: str = DEFAULT_LANGUAGE
@@ -55,7 +63,9 @@ def _reply_language(language: str) -> list[str]:
     return [
         f"- Reply language: {name}. The customer writes in {name}: write your reply in {name}. "
         "Pass category and urgency in the customer's words (the tool maps them) and the "
-        "description in the customer's own words, never translated."
+        "description in the customer's own words, never translated. The help articles are in "
+        "English: write search_knowledge_base queries in English, then answer in "
+        f"{name}."
     ]
 
 
@@ -66,8 +76,10 @@ def _next_step(state: IntakeState, language: str) -> str:
             "- Next step: the ticket was read back to the customer "
             f"({_summary(state.draft, language)}). "
             "If the message below is a clear yes, call submit_ticket. If it corrects a value, "
-            "call update_ticket with the new value. Otherwise answer briefly and ask whether the "
-            "ticket is correct. Never say the ticket is submitted: the system does that."
+            "call update_ticket with the new value. If it asks a general question (shipping, "
+            "returns, refunds, warranty...), it is not a yes: call search_knowledge_base and "
+            "answer from it. Otherwise answer briefly and ask whether the ticket is correct. "
+            "Never say the ticket is submitted: the system does that."
         )
     if not state.missing:
         return (
@@ -75,18 +87,19 @@ def _next_step(state: IntakeState, language: str) -> str:
             "value, call update_ticket with it; otherwise thank the customer briefly."
         )
     ask = SPECS_BY_NAME[state.missing[0]]
+    hint = DESCRIPTION_HINT if FieldName.DESCRIPTION in state.missing else ""
     if ask.name in state.reasks:
         return (
             f"- Next step: the customer did not give {ask.name} when asked. If the message below "
-            "gives ticket values, call update_ticket with exactly those values. Otherwise ask "
-            f"again in other words, not word for word ({ask.hint}). If they say they can't or "
+            f"gives ticket values, call update_ticket with exactly those values.{hint} Otherwise "
+            f"ask again in other words, not word for word ({ask.hint}). If they say they can't or "
             "won't give it, call end_conversation with reason cannot_provide; never say goodbye "
             "without calling end_conversation."
         )
     return (
         "- Next step: if the message below gives ticket values, call update_ticket with exactly "
-        "those values before replying; never fill a field the customer did not give. Then ask "
-        f'for {ask.name}: "{field_words(ask.name, language).question}"'
+        f"those values before replying; never fill a field the customer did not give.{hint} Then "
+        f'ask for {ask.name}: "{field_words(ask.name, language).question}"'
     )
 
 

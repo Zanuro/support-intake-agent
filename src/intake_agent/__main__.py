@@ -18,6 +18,7 @@ from intake_agent.factory import (
     open_session_runner,
     open_voice_channel,
 )
+from intake_agent.knowledge import KnowledgeBaseError
 from intake_agent.llm import BadModelResponseError, ChatModelError, ChatModelTimeoutError
 from intake_agent.speech import SpeechError
 
@@ -86,8 +87,12 @@ async def _converse(settings: Settings, *, voice: bool) -> tuple[ConversationRec
         return record, runner.saved_to
 
 
-def _startup_problem(error: ChatModelError | SpeechError | AudioError, settings: Settings) -> str:
+def _startup_problem(
+    error: ChatModelError | SpeechError | AudioError | KnowledgeBaseError, settings: Settings
+) -> str:
     """What went wrong at startup and the exact fix (PRD error matrix: never a stack trace)."""
+    if isinstance(error, KnowledgeBaseError):  # names the folder or file, and the setting
+        return str(error)
     if isinstance(error, AudioError):
         return f"{error} Voice needs a microphone and a speaker; use `make chat` to type instead."
     if isinstance(error, SpeechError):

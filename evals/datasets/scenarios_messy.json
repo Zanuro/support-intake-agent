@@ -168,6 +168,38 @@
           "contact_email"
         ]
       }
+    },
+    {
+      "name": "kb_question_mid_intake",
+      "about": "PRD 004: after giving the order number the customer asks how long refunds take; the agent answers from the Refund policy article, then the intake goes on and completes.",
+      "customer": [
+        "Hi, my order NG-604218 has a problem.",
+        "Before that, how long do refunds take?",
+        "My sleeping bag zipper broke on the first night, the slider came off. It's a damaged item, medium urgency.",
+        "Yes, correct."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-604218",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": [],
+        "looked_up": [
+          "refund-policy"
+        ]
+      }
     }
   ]
 }

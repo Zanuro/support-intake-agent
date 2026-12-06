@@ -378,3 +378,30 @@ def test_turns_the_hosted_model_was_rate_limited_on_never_close_failed_or_use_up
     assert not state.closed
     assert state.model_failures == 2  # neither counted nor reset by a rate-limited turn
     assert state.attempts_left(FieldName.ORDER_NUMBER) == 3
+
+
+def question_turn(state, said="How long do refunds take?"):
+    """A turn in which the model answered a knowledge-base question (PRD 004)."""
+    return state.begin_turn(said).end_turn(call_cap_hit=False, answered_question=True)
+
+
+def test_questions_answered_from_the_knowledge_base_do_not_use_up_the_asked_fields_attempts():
+    state = IntakeState()
+    for _ in range(5):
+        state = question_turn(state)
+
+    assert not state.closed
+    assert state.attempts_left(FieldName.ORDER_NUMBER) == 3
+    assert state.customer_turns == 5  # the turn cap still bounds a conversation of questions
+
+
+def test_a_question_turn_that_also_had_a_value_refused_still_counts_as_a_re_ask():
+    state, _ = (
+        IntakeState()
+        .begin_turn("NG-12, and how long do refunds take?")
+        .update(propose(order_number="NG-12"))
+    )
+
+    state = state.end_turn(call_cap_hit=False, answered_question=True)
+
+    assert state.attempts_left(FieldName.ORDER_NUMBER) == 2

@@ -39,6 +39,9 @@ class Expected(BaseModel):
     # The conversation language at the end (PRD 003); every reply written in it must not read
     # as another language (judged by the same deterministic detector, not by wording).
     language: Language | None = None
+    # Knowledge-base articles some search must have returned (PRD 004). Whether the model searches
+    # is model behaviour, like calling update_ticket; what the search returned is stored by code.
+    looked_up: list[str] = []
 
 
 class Scenario(BaseModel):
@@ -150,6 +153,13 @@ def _flow_mismatches(record: ConversationRecord, expected: Expected) -> list[str
         f"{name}: {earlier!r} was never accepted before the correction"
         for name, earlier in expected.corrected.items()
         if earlier not in _accepted_values(record, name)
+    ]
+    returned = [a for lookup in record.kb_lookups for a in lookup.article_ids]
+    shown = ", ".join(dict.fromkeys(returned)) or "nothing"
+    found += [
+        f"kb_lookups: no search returned {article!r} (found: {shown})"
+        for article in expected.looked_up
+        if article not in returned
     ]
     turns = customer_turns(record)
     if expected.max_customer_turns is not None and turns > expected.max_customer_turns:

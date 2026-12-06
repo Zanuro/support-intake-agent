@@ -1,11 +1,28 @@
 """Settings from the environment (`INTAKE_` prefix) and an optional `.env` file."""
 
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+# The repository root (src/intake_agent/config.py → ../..): read-only content shipped with the code,
+# such as the knowledge base, is found from here whatever the working directory.
+REPO_ROOT = Path(__file__).resolve().parents[2]
+KNOWLEDGE_FOLDER = "knowledge_base"
+
+
+def default_knowledge_dir(roots: Sequence[Path]) -> Path:
+    """The knowledge base in the first root that has one, else where the first root would have it
+    (so the startup error names that place). Roots: the repository (run from source), then the
+    working directory (the Vercel function root, when the package is installed elsewhere)."""
+    for root in roots:
+        if (root / KNOWLEDGE_FOLDER).is_dir():
+            return root / KNOWLEDGE_FOLDER
+    return roots[0] / KNOWLEDGE_FOLDER
+
 
 # kokoro-onnx v1.0 release files: int8 is ~90 MB and twice as fast as full precision (~330 MB).
 KokoroModelFile = Literal["kokoro-v1.0.int8.onnx", "kokoro-v1.0.fp16.onnx", "kokoro-v1.0.onnx"]
@@ -21,6 +38,10 @@ class Settings(BaseSettings):
     # Where a conversation is saved when data_dir can't be written (PRD error matrix).
     fallback_data_dir: Path = Path(tempfile.gettempdir()) / "support-intake-agent" / "conversations"
     max_llm_calls_per_turn: int = 3
+    # Articles for search_knowledge_base (PRD 004).
+    knowledge_dir: Path = Field(
+        default_factory=lambda: default_knowledge_dir([REPO_ROOT, Path.cwd()])
+    )
     # Which ChatModel adapter the factory builds (PRD 002 ADR-H): the local Ollama server, or any
     # OpenAI-compatible endpoint (Groq by default) for the hosted demo.
     llm_provider: Literal["ollama", "openai_compatible"] = "ollama"

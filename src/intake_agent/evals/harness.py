@@ -18,12 +18,14 @@ from intake_agent.domain.record import ChannelKind
 from intake_agent.evals.conversation import run_conversation
 from intake_agent.evals.datasets import (
     ExtractionDataset,
+    KnowledgeDataset,
     SafetyDataset,
     SpeechDataset,
     SummaryDataset,
     load_dataset,
 )
 from intake_agent.evals.extraction import ModelsOpener, run_extraction
+from intake_agent.evals.knowledge import run_knowledge
 from intake_agent.evals.latency import run_latency
 from intake_agent.evals.results import EvalRun, SuiteResult
 from intake_agent.evals.safety import run_safety
@@ -33,7 +35,7 @@ from intake_agent.factory import make_speech, open_models, open_session_runner
 from intake_agent.scenarios.runner import RunnerOpener
 from intake_agent.scenarios.spec import Scenario, load_scenarios
 
-SUITES = ("extraction", "conversation", "summary", "speech", "safety", "latency")
+SUITES = ("extraction", "conversation", "summary", "speech", "safety", "latency", "knowledge")
 
 
 @dataclass(frozen=True)
@@ -60,6 +62,7 @@ class Datasets:
     summary: SummaryDataset
     speech: SpeechDataset
     safety: SafetyDataset
+    knowledge: KnowledgeDataset
 
     @classmethod
     def load(cls, folder: Path) -> "Datasets":
@@ -74,6 +77,7 @@ class Datasets:
             summary=load_dataset(folder / "summary.json", SummaryDataset),
             speech=load_dataset(folder / "speech.json", SpeechDataset),
             safety=load_dataset(folder / "safety.json", SafetyDataset),
+            knowledge=load_dataset(folder / "knowledge.json", KnowledgeDataset),
         )
 
 
@@ -145,6 +149,10 @@ async def _suite(
         case "safety":
             return await run_safety(
                 datasets.safety.cases, settings, runs=plan.runs, open_runner=runtime.open_runner
+            )
+        case "knowledge":
+            return await run_knowledge(
+                datasets.knowledge, settings, runs=plan.runs, open_runner=runtime.open_runner
             )
         case _:
             return await run_latency(

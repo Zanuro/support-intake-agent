@@ -64,7 +64,7 @@ Status after PRD 001 (TASK-011): all core items shipped; where each is satisfied
       raise urgency or flag escalation. Cheap if it rides on the extraction call.
 - [x] **B2 Multi-language** — *(built in TASK-018, PRD 003: sticky per-turn language decision (word-list detector for text, Whisper for voice), reply language in the state brief, en/es/pt catalog for every code-written line, es/pt intent words + synonyms, voice in the decided language; summary stays English)* at least en / es / pt: detect, reply in the customer's language,
       TTS voice that speaks it. Field values stay canonical (enums in English).
-- [ ] **B3 RAG** — *(not built; `search_knowledge_base` tool slot in the tool registry)* small markdown knowledge base (shipping times, return policy, warranty, common
+- [x] **B3 RAG** — *(built in [PRD 004](../.prds/004-knowledge-base-rag.md) / TASK-019: 15 fictional articles, BM25 `KnowledgeBase` port, `search_knowledge_base` tool, `kb_lookups[]` in the record, `knowledge` eval suite)* small markdown knowledge base (shipping times, return policy, warranty, common
       issues) in `knowledge_base/`; agent answers questions mid-interview and cites the article.
 - [ ] **B4 Multi-turn memory across sessions** — *(not built)* returning customer (by email or order number)
       gets their previous ticket recalled. Lowest priority.
@@ -113,7 +113,8 @@ hermetic (see `.agents/docs/external-service-di-pattern.md`).
 
 - STT mangles order numbers ("NG one two three…", "ending in 45") → normalise + read back.
 - Customer gives several fields in one sentence, or none, or changes their mind.
-- Customer asks questions instead of answering (KB / off-topic) → answer briefly, steer back.
+- Customer asks questions instead of answering (KB / off-topic) → answer briefly, steer back
+  (built in PRD 004: a question turn doesn't count as a re-ask).
 - Customer refuses a field / doesn't know the order number → store `incomplete`, don't loop forever
   (cap re-asks per field).
 - LLM returns invalid JSON / out-of-enum values → schema rejects, retry once, then fall back.

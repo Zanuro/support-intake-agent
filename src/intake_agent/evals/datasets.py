@@ -6,7 +6,14 @@ A file that can't be used raises `DatasetError` naming the file, the JSON path a
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from intake_agent.domain.fields import SPECS_BY_NAME, FieldName, InvalidFieldValueError, validate
 from intake_agent.scenarios.spec import Expected, Scenario
@@ -162,6 +169,65 @@ class SpeechDataset(BaseModel):
     about: str = ""
     clips: list[SpeechClip] = Field(min_length=1)
     round_trip: list[RoundTripValue] = []
+
+
+class KnowledgeQuestion(BaseModel):
+    """A customer question and the article that answers it; `expected: null` means nothing in the
+    knowledge base answers it, so the search must find nothing."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    query: str = Field(min_length=1)
+    expected: str | None
+
+
+class KnowledgeConversation(BaseModel):
+    """A conversation with a policy question mid-intake (`question_turn`: its 1-based customer
+    line) that `article` answers; `expected` is the record outcome (scenario format)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str = Field(pattern=r"^[a-z0-9_]+$")
+    about: str
+    customer: list[str] = Field(min_length=1)
+    question_turn: int = Field(ge=1)
+    article: str
+    expected: Expected
+
+    @model_validator(mode="after")
+    def _question_is_a_customer_line(self) -> "KnowledgeConversation":
+        if self.question_turn > len(self.customer):
+            raise ValueError(
+                f"question_turn {self.question_turn} but only {len(self.customer)} customer line(s)"
+            )
+        return self
+
+    def scenario(self) -> Scenario:
+        return Scenario(
+            name=self.name, about=self.about, customer=self.customer, expected=self.expected
+        )
+
+
+class KnowledgeDataset(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    version: int
+    about: str = ""
+    questions: list[KnowledgeQuestion] = []
+    conversations: list[KnowledgeConversation] = []
+
+    @field_validator("questions")
+    @classmethod
+    def _unique_ids(cls, questions: list[KnowledgeQuestion]) -> list[KnowledgeQuestion]:
+        return _unique(questions, [q.id for q in questions])
+
+    @field_validator("conversations")
+    @classmethod
+    def _unique_names(
+        cls, conversations: list[KnowledgeConversation]
+    ) -> list[KnowledgeConversation]:
+        return _unique(conversations, [c.name for c in conversations])
 
 
 def load_dataset[D: BaseModel](path: Path, model: type[D]) -> D:

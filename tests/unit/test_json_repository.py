@@ -16,7 +16,8 @@ from intake_agent.storage import JsonFileConversationRepository, StorageError
 
 STARTED = datetime(2026, 12, 5, 23, 59, tzinfo=UTC)
 
-# The schema v1 contract (ADR-E). Changing this set after PRD 001 ships needs a version bump.
+# The schema v1 contract (ADR-E). Renaming or changing the meaning of a field needs a version
+# bump; an additive field with a default (old v1 records still load) does not.
 V1_TOP_LEVEL_FIELDS = {
     "schema_version",
     "conversation_id",
@@ -30,6 +31,7 @@ V1_TOP_LEVEL_FIELDS = {
     "draft",
     "missing_fields",
     "field_events",
+    "kb_lookups",  # additive, PRD 004
     "turns",
     "summary",
     "summary_error",
@@ -68,6 +70,13 @@ async def test_record_is_written_as_schema_v1_json_under_its_start_date(tmp_path
     assert set(raw) == V1_TOP_LEVEL_FIELDS
     assert raw["schema_version"] == "1"
     assert ConversationRecord.model_validate(raw) == make_record("c-1")
+
+
+def test_a_v1_record_written_before_kb_lookups_existed_still_loads():
+    raw = json.loads(make_record("c-1").model_dump_json())
+    del raw["kb_lookups"]
+
+    assert ConversationRecord.model_validate(raw).kb_lookups == []
 
 
 async def test_draft_and_ticket_are_written_with_the_v1_ticket_field_set(tmp_path):

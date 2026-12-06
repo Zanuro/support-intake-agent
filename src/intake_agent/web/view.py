@@ -1,10 +1,11 @@
 """What the page shows of a conversation (pure): the ticket in customer words, what is missing,
-the status and, once confirmed, the ticket id."""
+the status, the articles the latest answer came from and, once confirmed, the ticket id."""
 
 from pydantic import BaseModel
 
 from intake_agent.domain.fields import FIELD_SPECS, SPECS_BY_NAME, FieldName
 from intake_agent.domain.intake_state import CloseReason, ConversationStatus, Phase
+from intake_agent.domain.record import ConversationRecord, Speaker
 from intake_agent.session import SessionSnapshot
 
 
@@ -24,6 +25,9 @@ class SessionView(BaseModel):
     missing: list[str]  # labels of the required fields still missing, in asking order
     ticket_id: str | None
     language: str  # the conversation's language (en / es / pt): the page speaks replies in it
+    # Titles of the knowledge-base articles searched on the latest customer turn (PRD 004): the
+    # page shows "Sources: …" under that turn's reply.
+    sources: list[str] = []
 
 
 def session_view(snapshot: SessionSnapshot) -> SessionView:
@@ -46,4 +50,16 @@ def session_view(snapshot: SessionSnapshot) -> SessionView:
         missing=[SPECS_BY_NAME[field].label for field in state.missing],
         ticket_id=record.ticket.ticket_id if record.ticket else None,
         language=record.language,
+        sources=_latest_sources(record),
     )
+
+
+def _latest_sources(record: ConversationRecord) -> list[str]:
+    customer_turns = [turn.index for turn in record.turns if turn.role is Speaker.CUSTOMER]
+    if not customer_turns:
+        return []
+    latest = customer_turns[-1]
+    titles = (
+        title for lookup in record.kb_lookups if lookup.turn == latest for title in lookup.titles
+    )
+    return list(dict.fromkeys(titles))

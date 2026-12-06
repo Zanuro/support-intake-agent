@@ -51,9 +51,10 @@ class WavFileAudio:
         except InvalidAudioError as exc:  # names the file and the expected format
             raise RecordingFailedError(str(exc)) from exc
 
-    async def play(self, audio: Audio) -> None:
+    async def play(self, audio: Audio, stop: asyncio.Event | None = None) -> bool:
+        finished = True
         if self._speaker is not None:
-            await self._speaker.play(audio)
+            finished = await self._speaker.play(audio, stop)
         if self._output_dir is not None:
             self._replies += 1
             path = self._output_dir / f"reply-{self._replies:03d}.wav"
@@ -61,6 +62,7 @@ class WavFileAudio:
                 await asyncio.to_thread(_save, path, audio)
             except OSError as exc:
                 raise PlaybackFailedError(f"Cannot write the reply to {path}: {exc}") from exc
+        return finished
 
 
 def _utterance_files(folder: Path) -> list[Path]:

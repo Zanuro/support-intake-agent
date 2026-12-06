@@ -7,7 +7,7 @@ import pytest
 from pydantic import ValidationError
 
 from intake_agent.config import Settings
-from intake_agent.factory import make_speech
+from intake_agent.factory import make_speech, whisper_device
 from intake_agent.speech.fake import FakeSpeechToText, FakeTextToSpeech
 
 HEAVY_MODULES = {"faster_whisper", "ctranslate2", "kokoro_onnx", "onnxruntime", "av"}
@@ -79,3 +79,23 @@ def test_an_invalid_speech_setting_is_refused_naming_it(monkeypatch, name, value
 
     with pytest.raises(ValidationError, match=name.removeprefix("INTAKE_").lower()):
         Settings(_env_file=None)
+
+
+@pytest.mark.parametrize(
+    ("setting", "system", "machine", "device"),
+    [
+        ("auto", "Darwin", "arm64", "mps"),  # Apple Silicon: the GPU, cpu if it fails
+        ("auto", "Linux", "x86_64", "cpu"),  # Docker, CI
+        ("auto", "Darwin", "x86_64", "cpu"),  # Intel Mac: no Metal backend in CTranslate2
+        ("cpu", "Darwin", "arm64", "cpu"),
+        ("mps", "Linux", "aarch64", "mps"),  # asked for explicitly: tried, cpu if it fails
+    ],
+)
+def test_the_whisper_device_is_the_apple_gpu_when_auto_on_apple_silicon(
+    setting, system, machine, device
+):
+    assert whisper_device(setting, system=system, machine=machine) == device
+
+
+def test_whisper_picks_its_device_itself_by_default():
+    assert Settings(_env_file=None).stt_device == "auto"

@@ -17,10 +17,12 @@ from intake_agent.audio.port import (
     RecordingFailedError,
 )
 from intake_agent.speech import Audio
+from intake_agent.speech.port import SAMPLE_WIDTH_BYTES
 
 RECORD_SAMPLE_RATE = 16_000  # what Whisper works at: no resampling needed
 MONO = 1
 SAMPLE_FORMAT = "int16"  # the speech port's 16-bit PCM
+PLAY_BLOCK_S = 0.05  # playback is written in blocks this long: barge-in is heard within one
 BLOCKED_AFTER_S = 0.3  # a shorter all-zero recording is just a quick double press of Enter
 MIC_BLOCKED_FIX = (
     "The microphone recorded nothing but digital silence, so the system is blocking it. Fix: "
@@ -43,6 +45,7 @@ class OutputStream(Protocol):
     def __enter__(self) -> Self: ...
     def __exit__(self, *exc_info: object) -> None: ...
     def write(self, data: Buffer) -> object: ...
+    def abort(self) -> None: ...
 
 
 class SoundDeviceLib(Protocol):
@@ -68,12 +71,26 @@ def _blocked(recorded: Audio) -> bool:
     return recorded.duration_s >= BLOCKED_AFTER_S and not recorded.pcm.strip(b"\x00")
 
 
-def _play(sd: SoundDeviceLib, audio: Audio) -> None:
-    """Blocking: write all samples; leaving the stream waits until they have been played."""
+def _play(sd: SoundDeviceLib, audio: Audio, stopped: threading.Event) -> bool:
+    """Blocking: write the samples in short blocks (a write waits until the device has room), so
+    `stopped` is seen within a block; then abort, dropping what is queued. Leaving the stream
+    after the last block waits until it has been played. True when played in full."""
+    block = round(audio.sample_rate * PLAY_BLOCK_S) * SAMPLE_WIDTH_BYTES
     with sd.RawOutputStream(
         samplerate=audio.sample_rate, channels=MONO, dtype=SAMPLE_FORMAT
     ) as stream:
-        stream.write(audio.pcm)
+        for start in range(0, len(audio.pcm), block):
+            if stopped.is_set():
+                stream.abort()
+                return False
+            stream.write(audio.pcm[start : start + block])
+    return True
+
+
+async def _relay(stop: asyncio.Event, stopped: threading.Event) -> None:
+    """The event loop's stop signal, passed on to the playback thread."""
+    await stop.wait()
+    stopped.set()
 
 
 def _open_input(sd: SoundDeviceLib, callback: InputCallback) -> InputStream:
@@ -122,13 +139,20 @@ class SoundDeviceAudio:
             raise MicrophoneBlockedError(MIC_BLOCKED_FIX)
         return recorded
 
-    async def play(self, audio: Audio) -> None:
-        """Play to the default speaker and return when it has been heard."""
+    async def play(self, audio: Audio, stop: asyncio.Event | None = None) -> bool:
+        """Play to the default speaker and return when it has been heard, or as soon as `stop`
+        is set (False)."""
         sd = self._lib()
+        stopped = threading.Event()
+        relay = asyncio.create_task(_relay(stop, stopped)) if stop is not None else None
         try:
-            await asyncio.to_thread(_play, sd, audio)
+            return await asyncio.to_thread(_play, sd, audio, stopped)
         except sd.PortAudioError as exc:
             raise PlaybackFailedError(f"Playing the reply failed: {exc}") from exc
+        finally:
+            stopped.set()  # cancelled (Ctrl-C): the playback thread stops too
+            if relay is not None:
+                relay.cancel()
 
     def _check_devices(self) -> None:
         sd = self._lib()

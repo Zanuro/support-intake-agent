@@ -40,6 +40,11 @@ class Keys:
         return line
 
 
+def all_said(tts):
+    """Everything the voice said, in order (a line is spoken sentence by sentence, TASK-032)."""
+    return " ".join(text for text, _ in tts.spoken)
+
+
 def heard(text, *, confidence=0.9, language="en", low=False):
     return Transcript(
         text=text, language=language, duration_s=3.0, confidence=confidence, low_confidence=low
@@ -110,8 +115,8 @@ async def test_hearing_nothing_asks_the_customer_to_say_it_again_and_records_the
     said = await receive(channel)
 
     assert said.text == "yes"
-    [(asked_again, _)] = tts.spoken
-    assert "didn't catch that" in asked_again
+    asked_again = all_said(tts)
+    assert asked_again == "Sorry, I didn't catch that. Please press Enter and say it again."
     assert asked_again in output.getvalue()  # shown as well as said
     assert [(p.stage, p.kind) for p in channel.take_problems()] == [("stt", "empty_transcript")]
     assert channel.take_problems() == []  # each problem is handed over once
@@ -131,6 +136,20 @@ async def test_a_doubtful_transcript_is_not_trusted_and_the_customer_is_asked_ag
     [problem] = channel.take_problems()
     assert (problem.stage, problem.kind) == ("stt", "low_confidence")
     assert "0.22" in problem.message
+
+
+async def test_recognition_moving_from_the_gpu_to_cpu_is_recorded_and_the_words_are_used():
+    moved = heard("yes").model_copy(
+        update={"device_fallback": "Whisper recognition on mps failed (MPS kernel failed)"}
+    )
+    channel, _ = make_channel(keys=Keys(ENTER, ENTER), stt=FakeSpeechToText([moved]))
+
+    said = await receive(channel)
+
+    assert said.text == "yes"
+    assert [(p.stage, p.kind, p.failure) for p in channel.take_problems()] == [
+        ("stt", "device_fallback", True)
+    ]
 
 
 async def test_a_recogniser_failure_asks_again_and_records_its_kind():
@@ -158,7 +177,7 @@ async def test_after_repeated_misses_the_customer_is_offered_typing_and_can_type
 
     said = await receive(channel)
 
-    first, second = (text for text, _ in tts.spoken)
+    first, second = all_said(tts).split(" Sorry, ")
     assert "didn't catch that" in first and "type" not in first
     assert "type" in second
     assert said == Utterance(text="NG-482913")
@@ -199,9 +218,10 @@ async def test_the_channel_asks_again_in_the_conversation_language():
     await asyncio.wait_for(channel.send("Gracias.", "pt"), timeout=5)
     await receive(channel)
 
-    first, second = tts.spoken[1:]
-    assert first == ("Desculpe, não entendi. Aperte Enter e diga de novo.", "pt")
-    assert second[0].startswith("Desculpe, ainda não entendi.") and second[1] == "pt"
+    assert {language for _, language in tts.spoken} == {"pt"}
+    first, second = all_said(tts).removeprefix("Gracias. ").split(" Desculpe, ")
+    assert first == "Desculpe, não entendi. Aperte Enter e diga de novo."
+    assert second.startswith("ainda não entendi.")
     assert "Desculpe, não entendi." in output.getvalue()
 
 
@@ -262,8 +282,8 @@ async def test_a_blocked_microphone_shows_the_fix_and_offers_typing():
 
     assert said == Utterance(text="NG-482913")
     assert "allow the terminal" in output.getvalue()  # the fix, on screen
-    [(asked, _)] = tts.spoken  # one apology, not two
-    assert "type" in asked
+    asked = all_said(tts)
+    assert asked.count("Sorry") == 1 and "type" in asked  # one apology, not two
     assert [(p.stage, p.kind) for p in channel.take_problems()] == [("audio", "mic_blocked")]
 
 
@@ -403,3 +423,144 @@ async def test_after_the_length_limit_the_next_line_typed_is_not_lost():
     said = await receive(channel)
 
     assert said == Utterance(text="NG-482913")
+
+
+# --- sentence by sentence, barge-in (TASK-032) --------------------------------------------------
+
+
+class Timeline:
+    """One list of what happened, in order, shared by the voice and the speaker below."""
+
+    def __init__(self):
+        self.events = []
+
+
+class LoggingVoice(FakeTextToSpeech):
+    def __init__(self, timeline, failures=()):
+        super().__init__(failures)
+        self._timeline = timeline
+
+    async def synthesize(self, text, language=None):
+        self._timeline.events.append(f"synth {text}")
+        await asyncio.sleep(0.01)  # synthesis takes a moment
+        return await super().synthesize(text, language)
+
+
+class LoggingSpeaker(FakeAudio):
+    def __init__(self, timeline, *, play_s=0.05, recordings=()):
+        super().__init__(recordings, play_s=play_s)
+        self._timeline = timeline
+
+    async def play(self, audio, stop=None):
+        self._timeline.events.append("play start")
+        finished = await super().play(audio, stop)
+        self._timeline.events.append("play end" if finished else "play stopped")
+        return finished
+
+
+async def test_a_reply_is_spoken_sentence_by_sentence_the_next_made_while_one_plays():
+    timeline = Timeline()
+    tts, audio = LoggingVoice(timeline), LoggingSpeaker(timeline)
+    channel, output = make_channel(keys=Keys(), tts=tts, audio=audio)
+
+    await asyncio.wait_for(channel.send("Thanks, noted. What went wrong?"), timeout=5)
+
+    assert "agent> Thanks, noted. What went wrong?" in output.getvalue()  # printed at once
+    assert timeline.events == [
+        "synth Thanks, noted.",
+        "play start",
+        "synth What went wrong?",  # while the first sentence plays
+        "play end",
+        "play start",
+        "play end",
+    ]
+
+
+class FailsOnQuestions(LoggingVoice):
+    async def synthesize(self, text, language=None):
+        if text.endswith("?"):
+            raise SynthesisFailedError("phonemiser crashed")
+        return await super().synthesize(text, language)
+
+
+async def test_when_a_later_sentence_cannot_be_synthesised_the_rest_stays_on_screen():
+    timeline = Timeline()
+    tts, audio = FailsOnQuestions(timeline), LoggingSpeaker(timeline)
+    channel, output = make_channel(keys=Keys(), tts=tts, audio=audio)
+
+    await asyncio.wait_for(channel.send("Thanks, noted. What went wrong?"), timeout=5)
+
+    assert timeline.events.count("play end") == 1  # the first sentence was heard
+    assert "voice" in output.getvalue().split("What went wrong?")[1]  # a note: text only now
+    assert [(p.stage, p.kind) for p in channel.take_problems()] == [("tts", "synthesis_failed")]
+
+
+async def test_pressing_enter_while_the_agent_speaks_stops_it_and_starts_recording():
+    timeline = Timeline()
+    keys = TerminalKeys()
+    stt = FakeSpeechToText([heard("it is NG-482913")])
+    tts = LoggingVoice(timeline)
+    audio = LoggingSpeaker(timeline, play_s=5, recordings=[SPEECH])
+    channel, output = make_channel(
+        keys=keys, stt=stt, tts=tts, audio=audio, options=VoiceOptions(barge_in=True)
+    )
+
+    speaking = asyncio.create_task(channel.send("Could you tell me your order number? Thanks."))
+    await asyncio.sleep(0.05)
+    keys.type(ENTER)  # barge-in
+    await asyncio.wait_for(speaking, timeout=1)  # stopped at once, not after 5 s
+    [problem] = channel.take_problems()
+    turn = asyncio.create_task(channel.receive())
+    await asyncio.sleep(0.01)
+    keys.type(ENTER)  # stop recording, as usual
+    said = await asyncio.wait_for(turn, timeout=5)
+
+    assert timeline.events[0] == "synth Could you tell me your order number?"
+    assert timeline.events.count("play start") == 1  # the rest of the reply is not spoken
+    assert "play stopped" in timeline.events
+    assert (problem.stage, problem.kind, problem.failure) == ("audio", "reply_interrupted", False)
+    assert "Could you" not in problem.message  # numbers only, no words
+    assert said.text == "it is NG-482913"
+    assert output.getvalue().count("Press Enter to talk") == 0  # it is already listening
+
+
+async def test_after_a_barge_in_further_replies_of_that_turn_are_shown_but_not_spoken():
+    keys = TerminalKeys()
+    tts = FakeTextToSpeech()
+    audio = FakeAudio([SPEECH], play_s=5)
+    channel, output = make_channel(
+        keys=keys, tts=tts, audio=audio, options=VoiceOptions(barge_in=True)
+    )
+
+    speaking = asyncio.create_task(channel.send("One moment."))
+    await asyncio.sleep(0.02)
+    keys.type(ENTER)
+    await asyncio.wait_for(speaking, timeout=1)
+    await asyncio.wait_for(channel.send("Here is more."), timeout=1)
+
+    assert "agent> Here is more." in output.getvalue()
+    assert [text for text, _ in tts.spoken] == ["One moment."]
+
+
+async def test_a_line_typed_while_the_agent_speaks_is_taken_as_the_answer():
+    keys = TerminalKeys()
+    channel, _ = make_channel(
+        keys=keys, audio=FakeAudio(play_s=5), options=VoiceOptions(barge_in=True)
+    )
+
+    speaking = asyncio.create_task(channel.send("What is your order number?"))
+    await asyncio.sleep(0.02)
+    keys.type("NG-482913\n")
+    await asyncio.wait_for(speaking, timeout=1)
+
+    assert await receive(channel) == Utterance(text="NG-482913")
+
+
+async def test_without_barge_in_a_reply_is_always_played_to_the_end():
+    audio = FakeAudio([SPEECH], play_s=0.05)
+    channel, _ = make_channel(keys=Keys(ENTER, ENTER), audio=audio)  # file-driven: no keyboard
+
+    await asyncio.wait_for(channel.send("What is your order number?"), timeout=5)
+
+    assert audio.stopped == 0
+    assert channel.take_problems() == []

@@ -71,7 +71,9 @@ class Settings(BaseSettings):
     # Speech (ADR-C): local models, weights downloaded into speech_cache_dir on first use.
     speech_cache_dir: Path = Path.home() / ".cache" / "intake-agent"
     stt_model: str = "small"  # faster-whisper size: tiny | base | small | medium
-    stt_device: str = "cpu"  # "mps" is ~4x faster on Apple Silicon (experimental in CTranslate2)
+    # "auto": the Apple GPU (mps) on Apple Silicon, cpu elsewhere; any failure on the GPU falls
+    # back to cpu (TASK-032). Or "cpu" / "mps" by hand.
+    stt_device: str = "auto"
     stt_compute_type: str = "int8"
     # A transcript below this confidence is flagged low (the voice channel asks again).
     stt_min_confidence: float = Field(default=0.4, ge=0.0, le=1.0)

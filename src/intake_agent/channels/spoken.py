@@ -47,3 +47,13 @@ def _spell_email(email: str, words: dict[str, str]) -> str:
 def _parts(text: str) -> list[str]:
     local, _, domain = text.partition("@")
     return [*_EMAIL_PART.findall(local), "@", *_EMAIL_PART.findall(domain)]
+
+
+# A sentence ends at . ! ? (or …) followed by white space. Spelled emails use "; " inside, so an
+# address never splits; "N G, 4 8 2 9 1 3" has no full stop inside either.
+_SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
+
+
+def sentences(text: str) -> list[str]:
+    """The spoken reply in sentences: the voice says the first while the rest is synthesised."""
+    return [part for part in _SENTENCE_END.split(text.strip()) if part]

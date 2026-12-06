@@ -59,6 +59,7 @@ class AudioIO(Protocol):
         file-driven source ran out). Raises `AudioError`."""
         ...
 
-    async def play(self, audio: Audio) -> None:
-        """Play the audio to the end. Raises `PlaybackFailedError`."""
+    async def play(self, audio: Audio, stop: asyncio.Event | None = None) -> bool:
+        """Play the audio to the end, or until `stop` is set (barge-in: what is still queued is
+        dropped at once). True when it was played in full. Raises `PlaybackFailedError`."""
         ...

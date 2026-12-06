@@ -1,10 +1,15 @@
-"""SpeechToText on faster-whisper (ADR-C): Whisper via CTranslate2, int8 on CPU by default.
+"""SpeechToText on faster-whisper (ADR-C): Whisper via CTranslate2, on the Apple GPU (`mps`)
+when there is one, else int8 on CPU.
 
 The vendor model is built by an injected loader, on first use, inside a worker thread; the module
 imports `faster_whisper` only inside `load_whisper_model`, so importing this file stays light.
+CTranslate2's Metal backend is experimental: with a `fallback_load`, any failure to load or to
+recognise on the GPU moves recognition to the cpu for good (the same audio is tried again), and
+the next transcript says so (`device_fallback`), so the conversation record keeps it.
 """
 
 import asyncio
+import logging
 import threading
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -21,6 +26,8 @@ from intake_agent.speech.port import (
     TranscriptionFailedError,
 )
 from intake_agent.speech.transcripts import Segment, build_transcript
+
+log = logging.getLogger("intake_agent.speech")
 
 PCM_FULL_SCALE = 32768.0
 WHISPER_SAMPLE_RATE = 16_000
@@ -61,12 +68,19 @@ class FasterWhisperSpeechToText:
         model: str,
         cache_dir: Path,
         min_confidence: float,
+        device: str = "cpu",
+        fallback_load: Callable[[], WhisperEngine] | None = None,
     ) -> None:
+        """`load` builds the model on `device`; `fallback_load` (on cpu) takes over if it fails."""
         self._load = load
         self._model_name = model
         self._cache_dir = cache_dir
         self._min_confidence = min_confidence
+        self._device = device
+        self._fallback_load = fallback_load
         self._engine: WhisperEngine | None = None
+        self._on_cpu = device == "cpu"
+        self._fallback_note: str | None = None  # why the cpu took over, until a transcript says it
         self._lock = threading.Lock()
 
     @property
@@ -79,25 +93,29 @@ class FasterWhisperSpeechToText:
     def _transcribe(self, audio: Audio) -> Transcript:
         if is_silent(audio):  # Whisper tends to hallucinate "Thank you." on silence
             return Transcript.empty(audio.duration_s)
+        samples = _samples(audio)
         engine = self._loaded()
-        try:  # faster-whisper decodes lazily: errors surface while the segments are read
-            raw_segments, info = engine.transcribe(
-                _samples(audio), beam_size=BEAM_SIZE, vad_filter=True
-            )
-            segments = [
-                Segment(s.text, s.start, s.end, s.avg_logprob, s.no_speech_prob)
-                for s in raw_segments
-            ]
+        try:
+            segments, language = _recognise(engine, samples)
         except (RuntimeError, ValueError) as exc:
-            raise TranscriptionFailedError(
-                f"Speech recognition ({self.model_id}) failed: {exc}"
-            ) from exc
-        return build_transcript(
+            engine = self._fall_back(f"recognition on {self._device} failed ({exc})")
+            if engine is None:
+                raise TranscriptionFailedError(
+                    f"Speech recognition ({self.model_id}) failed: {exc}"
+                ) from exc
+            try:
+                segments, language = _recognise(engine, samples)
+            except (RuntimeError, ValueError) as cpu_exc:
+                raise TranscriptionFailedError(
+                    f"Speech recognition ({self.model_id}) failed on cpu too: {cpu_exc}"
+                ) from cpu_exc
+        transcript = build_transcript(
             segments,
-            language=info.language,
+            language=language,
             duration_s=audio.duration_s,
             min_confidence=self._min_confidence,
         )
+        return transcript.model_copy(update={"device_fallback": self._take_fallback_note()})
 
     async def check_ready(self) -> None:
         """Startup check: load the model now (downloading it on first use), not mid-conversation."""
@@ -106,12 +124,41 @@ class FasterWhisperSpeechToText:
     def _loaded(self) -> WhisperEngine:
         with self._lock:
             if self._engine is None:
-                self._engine = self._load_translated()
+                try:
+                    self._engine = self._load_translated(self._load)
+                except SpeechModelUnavailableError as exc:
+                    if self._fallback_load is None:
+                        raise
+                    self._engine = self._cpu_engine(
+                        self._fallback_load, f"loading on {self._device} failed ({exc})"
+                    )
             return self._engine
 
-    def _load_translated(self) -> WhisperEngine:
+    def _fall_back(self, why: str) -> WhisperEngine | None:
+        """The cpu model in place of the GPU one; None when there is nothing to fall back to."""
+        with self._lock:
+            if self._fallback_load is None or self._on_cpu:
+                return None
+            self._engine = self._cpu_engine(self._fallback_load, why)
+            return self._engine
+
+    def _cpu_engine(self, load: Callable[[], WhisperEngine], why: str) -> WhisperEngine:
+        """Load the cpu model (the caller holds the lock) and remember why for the next
+        transcript."""
+        log.warning("Whisper %s %s; recognising on cpu from now on", self._model_name, why)
+        engine = self._load_translated(load)
+        self._on_cpu = True
+        self._fallback_note = f"Whisper {why}; recognising on cpu from now on"
+        return engine
+
+    def _take_fallback_note(self) -> str | None:
+        with self._lock:
+            note, self._fallback_note = self._fallback_note, None
+            return note
+
+    def _load_translated(self, load: Callable[[], WhisperEngine]) -> WhisperEngine:
         try:
-            return self._load()
+            return load()
         except ImportError as exc:  # broken install, missing native library
             raise SpeechModelUnavailableError(
                 f"faster-whisper (for model {self._model_name}) could not be imported ({exc}). "
@@ -139,6 +186,16 @@ class FasterWhisperSpeechToText:
             "and start again to download it afresh, or check INTAKE_STT_DEVICE / "
             "INTAKE_STT_COMPUTE_TYPE."
         )
+
+
+def _recognise(engine: WhisperEngine, samples: NDArray[np.float32]) -> tuple[list[Segment], str]:
+    """Segments and detected language. faster-whisper decodes lazily: errors surface while the
+    segments are read, so they are read here."""
+    raw_segments, info = engine.transcribe(samples, beam_size=BEAM_SIZE, vad_filter=True)
+    segments = [
+        Segment(s.text, s.start, s.end, s.avg_logprob, s.no_speech_prob) for s in raw_segments
+    ]
+    return segments, info.language
 
 
 def _samples(audio: Audio) -> NDArray[np.float32]:

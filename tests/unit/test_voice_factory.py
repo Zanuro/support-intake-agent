@@ -59,7 +59,12 @@ def test_push_to_talk_limits_come_from_the_environment(monkeypatch):
 
     options = voice_options(Settings(_env_file=None))
 
-    assert options == VoiceOptions(max_record_s=12.5, misses_before_typing=3)
+    assert options == VoiceOptions(max_record_s=12.5, misses_before_typing=3, barge_in=True)
+
+
+def test_barge_in_needs_a_keyboard_so_wav_file_input_plays_replies_to_the_end(tmp_path):
+    assert voice_options(Settings(_env_file=None)).barge_in is True
+    assert voice_options(Settings(_env_file=None, voice_input_dir=tmp_path)).barge_in is False
 
 
 async def test_the_voice_channel_can_print_to_a_given_stream_instead_of_the_terminal(tmp_path):

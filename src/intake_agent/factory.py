@@ -1,6 +1,7 @@
 """Composition root: the only place that reads settings and picks adapters."""
 
 import asyncio
+import platform
 import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -45,6 +46,7 @@ from intake_agent.session import SessionRunner
 from intake_agent.speech import SpeechError, SpeechToText, TextToSpeech
 from intake_agent.speech.fake import FakeSpeechToText, FakeTextToSpeech
 from intake_agent.storage import ConversationRepository, JsonFileConversationRepository
+from intake_agent.warm_up import warm_up_chat, warm_up_speech
 
 
 class StartupError(Exception):
@@ -259,11 +261,16 @@ def _postgres_memory_store(
 
 
 @asynccontextmanager
-async def open_session_runner(settings: Settings) -> AsyncGenerator[SessionRunner]:
+async def open_session_runner(
+    settings: Settings, *, warm_up: bool = False
+) -> AsyncGenerator[SessionRunner]:
+    """`warm_up`: send the chat model one tiny request first (voice, TASK-032)."""
     # Before the models: a local problem fails fast. Reading the files runs off the event loop.
     knowledge = await asyncio.to_thread(load_knowledge_base, settings)
     memory = make_memory(settings)
     async with open_models(settings) as models:
+        if warm_up:
+            await warm_up_chat(models.chat)
         yield make_session_runner(
             settings,
             models,
@@ -325,17 +332,20 @@ def make_speech(settings: Settings) -> Speech:
 
     whisper_dir = settings.speech_cache_dir / "whisper"
     kokoro_dir = settings.speech_cache_dir / "kokoro"
+    device = whisper_device(settings.stt_device)
+    load = partial(
+        load_whisper_model, settings.stt_model, device, settings.stt_compute_type, whisper_dir
+    )
+    on_cpu = partial(
+        load_whisper_model, settings.stt_model, "cpu", settings.stt_compute_type, whisper_dir
+    )
     stt = FasterWhisperSpeechToText(
-        partial(
-            load_whisper_model,
-            settings.stt_model,
-            settings.stt_device,
-            settings.stt_compute_type,
-            whisper_dir,
-        ),
+        load,
         model=settings.stt_model,
         cache_dir=whisper_dir,
         min_confidence=settings.stt_min_confidence,
+        device=device,
+        fallback_load=None if device == "cpu" else on_cpu,
     )
     tts = KokoroTextToSpeech(
         partial(load_kokoro_model, settings.tts_model, kokoro_dir),
@@ -345,6 +355,17 @@ def make_speech(settings: Settings) -> Speech:
         voices_by_language=settings.tts_voices,
     )
     return Speech(stt=stt, tts=tts)
+
+
+def whisper_device(setting: str, *, system: str | None = None, machine: str | None = None) -> str:
+    """The device Whisper loads on: `auto` is the Apple GPU (`mps`, CTranslate2's Metal backend)
+    on Apple Silicon and the cpu elsewhere; anything else is used as given. Any other device than
+    the cpu gets the cpu as fallback (see `FasterWhisperSpeechToText`)."""
+    if setting != "auto":
+        return setting
+    system = platform.system() if system is None else system
+    machine = platform.machine() if machine is None else machine
+    return "mps" if (system, machine) == ("Darwin", "arm64") else "cpu"
 
 
 def make_audio(settings: Settings) -> AudioIO:
@@ -369,6 +390,7 @@ async def open_voice_channel(settings: Settings, output: TextIO | None = None) -
         await audio.check_ready()
         await speech.stt.check_ready()
         await speech.tts.check_ready()
+        await warm_up_speech(speech.stt, speech.tts)  # the first turn isn't the slow one
     except (AudioError, SpeechError) as exc:
         raise StartupError(exc) from exc
     file_driven = settings.voice_input_dir is not None
@@ -386,4 +408,5 @@ def voice_options(settings: Settings) -> VoiceOptions:
     return VoiceOptions(
         max_record_s=settings.voice_max_record_s,
         misses_before_typing=settings.voice_misses_before_typing,
+        barge_in=settings.voice_input_dir is None,  # Enter while it speaks: the keyboard is there
     )

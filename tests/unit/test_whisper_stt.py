@@ -156,3 +156,78 @@ async def test_a_model_that_cannot_be_loaded_is_unavailable_with_the_fix(load_er
     assert caught.value.kind is SpeechErrorKind.MODEL_UNAVAILABLE
     assert "small" in str(caught.value)
     assert fix in str(caught.value)
+
+
+# --- GPU (Apple mps) with a cpu fallback (TASK-032) --------------------------------------------
+
+HEARD = [StandInSegment(" My order is NG482913.", 0.0, 2.0, math.log(0.9), 0.01)]
+
+
+def on_gpu(primary, fallback: StandInWhisper | None = None) -> FasterWhisperSpeechToText:
+    """An adapter whose model loads on mps (`primary`: a stand-in, or the error loading raises),
+    with a cpu fallback when `fallback` is given."""
+
+    def load():
+        if isinstance(primary, Exception):
+            raise primary
+        return primary
+
+    return FasterWhisperSpeechToText(
+        load,
+        model="small",
+        cache_dir=Path("/cache/whisper"),
+        min_confidence=0.4,
+        device="mps",
+        fallback_load=(lambda: fallback) if fallback is not None else None,
+    )
+
+
+async def test_a_model_that_cannot_load_on_the_gpu_is_loaded_on_cpu_and_the_switch_is_noted():
+    cpu = StandInWhisper(HEARD)
+    stt = on_gpu(RuntimeError("Metal device not found"), fallback=cpu)
+
+    await stt.check_ready()
+    first = await stt.transcribe(SPEECH)
+    second = await stt.transcribe(SPEECH)
+
+    assert first.text == "My order is NG482913."
+    assert first.device_fallback is not None
+    assert "mps" in first.device_fallback and "Metal device not found" in first.device_fallback
+    assert second.device_fallback is None  # said once
+    assert len(cpu.calls) == 2
+
+
+async def test_a_recognition_failure_on_the_gpu_is_retried_on_cpu_with_the_same_audio():
+    gpu = StandInWhisper(HEARD, fails_with=RuntimeError("MPS kernel failed"))
+    cpu = StandInWhisper(HEARD)
+    stt = on_gpu(gpu, fallback=cpu)
+
+    transcript = await stt.transcribe(SPEECH)
+    await stt.transcribe(SPEECH)
+
+    assert transcript.text == "My order is NG482913."
+    assert "MPS kernel failed" in (transcript.device_fallback or "")
+    assert len(gpu.calls) == 1  # never tried again once it failed
+    assert len(cpu.calls) == 2
+    assert np.array_equal(gpu.calls[0][0], cpu.calls[0][0])
+
+
+async def test_a_failure_on_cpu_after_the_fallback_is_a_transcription_failure():
+    gpu = StandInWhisper(HEARD, fails_with=RuntimeError("MPS kernel failed"))
+    cpu = StandInWhisper(HEARD, fails_with=RuntimeError("out of memory"))
+
+    with pytest.raises(TranscriptionFailedError, match="out of memory"):
+        await on_gpu(gpu, fallback=cpu).transcribe(SPEECH)
+
+
+async def test_without_a_fallback_a_gpu_failure_is_a_transcription_failure():
+    gpu = StandInWhisper(HEARD, fails_with=RuntimeError("MPS kernel failed"))
+
+    with pytest.raises(TranscriptionFailedError, match="MPS kernel failed"):
+        await on_gpu(gpu).transcribe(SPEECH)
+
+
+async def test_on_cpu_from_the_start_nothing_is_noted():
+    transcript = await adapter(StandInWhisper(HEARD)).transcribe(SPEECH)
+
+    assert transcript.device_fallback is None

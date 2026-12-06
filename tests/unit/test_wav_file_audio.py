@@ -85,3 +85,13 @@ async def test_an_unwritable_reply_folder_is_a_playback_failure(tmp_path):
 
     with pytest.raises(PlaybackFailedError, match="replies-is-a-file"):
         await asyncio.wait_for(WavFileAudio(tmp_path, output_dir=not_a_dir).play(ONE), 5)
+
+
+async def test_a_stop_reaches_the_speaker_and_its_answer_comes_back(tmp_path):
+    write_wav(tmp_path / "01.wav", ONE)
+    speaker = FakeAudio(play_s=5)
+    audio = WavFileAudio(tmp_path, speaker=speaker)
+    stop = asyncio.Event()
+    stop.set()
+
+    assert await asyncio.wait_for(audio.play(TWO, stop), timeout=5) is False

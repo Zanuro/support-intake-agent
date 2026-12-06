@@ -170,7 +170,12 @@ browser (public/index.html + app.js)                 Vercel Python function api/
   apology line.
 - **Capacity:** Groq's free tier allows ~7 000 input tokens/min for `qwen/qwen3.8-27b`; one model call
   is ~1.6–2k input tokens and a turn takes 1–2 calls, so the demo comfortably serves **about one
-  conversation at a time**. More traffic gets "Sorry, I'm getting a lot of requests right now…".
+  conversation at a time**. There is also a **daily cap of 200 000 tokens** (TPD, rolling) for the
+  model: a full conversation spends ~15–20k tokens (chat turns + summary), so **about 10
+  conversations a day**, shared with anything else using the same key. Over either limit the page
+  says "Sorry, I'm getting a lot of requests right now…" (seen live on 2026-12-06 after a day of
+  scenario runs: `tokens per day (TPD): Limit 200000, Used 199886`). Transcription has its own,
+  separate quota and kept working.
 - **Bundle:** `pyproject.toml` + `uv.lock` without the `local` extra (Vercel installs with uv);
   `.vercelignore` keeps tests, docs, evals and data out; the function is 8.5 MB.
 - **Secrets:** `INTAKE_LLM_API_KEY` and `INTAKE_SESSION_SECRET` are sensitive (encrypted) Vercel
@@ -384,6 +389,13 @@ Found by the TASK-011 review walk and not fixed yet (its two blocking findings w
   10–15 s Retry-After, over the 10 s retry bound, so the customer gets the rate-limit apology; the
   summary call isn't retried and falls back to the code-built summary. Matters for the public demo
   (TASK-015): a paid tier, a smaller prompt, or retrying the summary after the goodbye.
+  Seen live on the web demo (TASK-015): a conversation started right after another got the apology
+  on 3 turns in a row, and since rate-limited turns count toward the 3-turns-down rule it closed
+  `failed` (`model_failure`) with no ticket. Later the same day the cause was Groq's **daily** cap
+  (200 000 tokens/day, shared with the scenario runs on the same key), so every turn got the apology
+  for minutes at a time. For the web, not counting `rate_limited` toward that close (the customer can
+  simply resend) would be kinder, and a separate key (or a paid tier) for the public demo would keep
+  test runs from using up its day.
 - **qwen3.8-27b on the confirmation step** (TASK-013): it often answers "yes" to the read-back
   without calling `submit_ticket`; code then reads back again (safe, but the customer has to say yes
   twice). See improvement 1.

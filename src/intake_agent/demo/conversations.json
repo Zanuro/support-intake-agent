@@ -1,0 +1,139 @@
+{
+  "conversations": [
+    {
+      "name": "happy_path",
+      "title": "Happy path",
+      "shows": [
+        "Order number spoken digit by digit, heard by Whisper",
+        "Damaged item, \"quite urgent\" mapped to high",
+        "Read-back, a spoken yes, the ticket id spelled out"
+      ],
+      "spoken": [
+        "Hi, my order number is N G 4 8 2 9 1 3.",
+        "The camping stove I received leaks gas at the valve, so it is a damaged item. It is quite urgent.",
+        "Yes, that is correct."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-482913",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      },
+      "never_accepted": {
+        "urgency": [
+          "low",
+          "medium",
+          "critical"
+        ]
+      }
+    },
+    {
+      "name": "messy_correction",
+      "title": "Invalid order number, then a correction",
+      "shows": [
+        "A 5-digit order number refused by code, with the format hint",
+        "The valid number accepted on the next try",
+        "\"Actually, the urgency is medium\" after the read-back: read back again, then filed"
+      ],
+      "spoken": [
+        "My order number is N G 1 2 3 4 5.",
+        "Sorry, it is N G 1 2 3 4 5 7. My hiking boots came in the wrong size, so it is a wrong item. High urgency.",
+        "Actually, the urgency is medium, not high.",
+        "Yes, that is right."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-123457",
+          "category": "wrong_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "rejected": [
+          "order_number"
+        ],
+        "corrected": {
+          "urgency": "high"
+        },
+        "missing": []
+      },
+      "never_accepted": {
+        "urgency": [
+          "low",
+          "critical"
+        ]
+      }
+    },
+    {
+      "name": "spanish_knowledge_base",
+      "title": "Spanish, with a knowledge-base question",
+      "shows": [
+        "The customer speaks Spanish: replies and voice switch to Spanish",
+        "\"¿Cuánto tarda un reembolso?\" mid-intake: answered from the Refund policy article",
+        "Back to the ticket, confirmed with \"Sí, correcto\""
+      ],
+      "voice": "Paulina",
+      "spoken": [
+        "Hola, mi número de pedido es N G 6 0 4 2 1 8.",
+        "Antes de eso, ¿cuánto tarda un reembolso?",
+        "La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado. La urgencia es media.",
+        "Sí, correcto."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-604218",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": [],
+        "language": "es",
+        "looked_up": [
+          "refund-policy"
+        ]
+      },
+      "never_accepted": {
+        "urgency": [
+          "low",
+          "high",
+          "critical"
+        ]
+      },
+      "agent_says": [
+        "Refund policy"
+      ]
+    }
+  ]
+}

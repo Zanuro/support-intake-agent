@@ -25,6 +25,7 @@ fixtures
 *.wav
 *.mp3
 *.mp4
+!public/demo/*.mp4
 Dockerfile
 compose.yaml
 .dockerignore

@@ -84,8 +84,16 @@ class Settings(BaseSettings):
     # as the hosted chat model (INTAKE_LLM_BASE_URL / INTAKE_LLM_API_KEY): Groq Whisper.
     stt_hosted_model: str = "whisper-large-v3-turbo"
     stt_timeout_s: float = Field(default=30.0, gt=0)
-    # Per-client soft limit on conversation requests, per serverless instance (best effort).
+    # Per-client limits (TASK-033): conversation requests per minute, and conversation starts per
+    # UTC day. Counted in this instance's memory, or (rate_limit_store=postgres) in the memory
+    # database (memory_database_url) so every serverless instance shares them.
     web_requests_per_minute: int = Field(default=20, ge=1)
+    web_starts_per_day: int = Field(default=20, ge=1)
+    rate_limit_store: Literal["memory", "postgres"] = "memory"
+    # HMAC key of the hashed client addresses; empty = session_secret.
+    rate_limit_secret: SecretStr | None = None
+    # A store slower than this fails open to the per-instance limit (logged at WARNING).
+    rate_limit_timeout_s: float = Field(default=1.5, gt=0)
 
     # Memory across sessions (PRD 005): off (default: tests, evals, scenarios start blank), files
     # (memory_dir; `make chat` / `make voice` pass it), postgres (Neon via Vercel: the web demo,
@@ -136,6 +144,7 @@ class Settings(BaseSettings):
         "llm_api_key",
         "session_secret",
         "memory_secret",
+        "rate_limit_secret",
         "memory_rest_url",
         "memory_rest_token",
         "memory_database_url",

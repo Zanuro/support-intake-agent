@@ -68,14 +68,16 @@ test-e2e: ## Browser end-to-end tests of the web page on a local offline server 
 test-live: ## Smoke test of the deployed demo: loads the page and /api/health only (no conversation turns)
 	uv run pytest tests/e2e -q -m live
 
-test-postgres: ## Postgres memory store against a throwaway Postgres in Docker (TASK-024)
-	docker rm -f intake-memory-pg >/dev/null 2>&1 || true
-	docker run -d --rm --name intake-memory-pg -e POSTGRES_USER=intake -e POSTGRES_PASSWORD=intake \
-		-e POSTGRES_DB=memory -p 55432:5432 postgres:17-alpine >/dev/null
-	until docker exec intake-memory-pg pg_isready -U intake -q; do sleep 1; done
-	INTAKE_TEST_DATABASE_URL=postgresql://intake:intake@127.0.0.1:55432/memory \
-		uv run pytest tests/unit/test_memory_postgres.py -q; status=$$?; \
-		docker rm -f intake-memory-pg >/dev/null; exit $$status
+PG_CONTAINER ?= intake-memory-pg
+PG_PORT ?= 55432
+test-postgres: ## Postgres stores (memory, rate limit, stats) against a throwaway Postgres in Docker (TASK-024, 033; PG_CONTAINER= PG_PORT=)
+	docker rm -f $(PG_CONTAINER) >/dev/null 2>&1 || true
+	docker run -d --rm --name $(PG_CONTAINER) -e POSTGRES_USER=intake -e POSTGRES_PASSWORD=intake \
+		-e POSTGRES_DB=memory -p $(PG_PORT):5432 postgres:17-alpine >/dev/null
+	until docker exec $(PG_CONTAINER) pg_isready -U intake -q; do sleep 1; done
+	INTAKE_TEST_DATABASE_URL=postgresql://intake:intake@127.0.0.1:$(PG_PORT)/memory \
+		uv run pytest tests/unit/test_memory_postgres.py tests/unit/test_web_postgres_stores.py -q; status=$$?; \
+		docker rm -f $(PG_CONTAINER) >/dev/null; exit $$status
 
 docker-test: ## Green gate (check + unit tests) inside a clean container
 	docker compose run --rm --build test

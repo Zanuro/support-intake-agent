@@ -368,3 +368,54 @@ def test_postgres_memory_without_its_database_url_makes_the_demo_unavailable_nam
 
     assert health.status_code == 503
     assert any("DATABASE_URL" in p for p in health.json()["problems"])
+
+
+def test_the_rate_limit_is_kept_in_this_instance_unless_switched_to_postgres():
+    from intake_agent.web.composition import app_from_settings
+
+    health = TestClient(app_from_settings(offline_settings())).get("/api/health").json()
+
+    assert health["rate_limit"] == "memory"
+
+
+def test_the_daily_cap_on_conversation_starts_comes_from_the_settings():
+    from intake_agent.web.composition import app_from_settings
+
+    client = TestClient(app_from_settings(offline_settings(web_starts_per_day=1)))
+
+    assert client.post("/api/start").status_code == 200
+    refused = client.post("/api/start")
+    assert refused.status_code == 429 and int(refused.headers["retry-after"]) > 0
+
+
+def test_a_postgres_rate_limit_without_a_database_url_makes_the_demo_unavailable_naming_it():
+    from intake_agent.web.composition import app_from_settings
+
+    settings = offline_settings(rate_limit_store="postgres", session_secret=SecretStr(SECRET))
+    client = TestClient(app_from_settings(settings))
+
+    health = client.get("/api/health")
+
+    assert health.status_code == 503
+    assert any(
+        "INTAKE_RATE_LIMIT_STORE" in p and "DATABASE_URL" in p for p in health.json()["problems"]
+    )
+
+
+def test_a_postgres_rate_limit_that_cannot_connect_fails_open(caplog):
+    """The database is down: the request goes on, checked by this instance's limiter."""
+    from intake_agent.web.composition import app_from_settings
+
+    settings = offline_settings(
+        rate_limit_store="postgres",
+        memory_database_url=SecretStr("postgresql://intake:pw-not-shown@127.0.0.1:1/x"),
+        rate_limit_timeout_s=1.0,
+        session_secret=SecretStr(SECRET),
+    )
+    client = TestClient(app_from_settings(settings))
+
+    response = client.post("/api/start")
+
+    assert response.status_code == 200
+    assert client.get("/api/health").json()["rate_limit"] == "postgres"
+    assert "rate limit store unavailable" in caplog.text and "pw-not-shown" not in caplog.text

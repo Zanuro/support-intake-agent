@@ -31,6 +31,7 @@ from intake_agent.web.errors import (
     RequestRefusedError,
     install_error_handlers,
 )
+from intake_agent.web.ratelimit import LimitDecision
 from intake_agent.web.view import SessionView, session_view
 
 log = logging.getLogger("intake_agent.web")
@@ -60,12 +61,13 @@ class Health(BaseModel):
     # The model that answers when the chat model is rate limited (TASK-022); null = none.
     chat_fallback_model: str | None = None
     problems: list[str] = []  # what to fix, when not ok
-    memory: str = "off"  # memory across sessions (PRD 005): off, files or upstash
+    memory: str = "off"  # memory across sessions (PRD 005): off, files, postgres or upstash
+    rate_limit: str = "memory"  # where the per-client limits are counted (TASK-033)
 
 
 class RequestLimiter(Protocol):
-    def retry_after(self, client: str) -> float | None:
-        """Count a request: None when allowed, else seconds until it would be."""
+    async def check(self, client: str, *, starting: bool = False) -> LimitDecision:
+        """Count a conversation request (`starting`: one that opens a conversation)."""
         ...
 
 
@@ -77,7 +79,7 @@ class WebServices:
     recogniser: RecordingToText
     secret: SecretStr
     clock: Clock
-    limiter: RequestLimiter  # per-client soft limit on conversation requests
+    limiter: RequestLimiter  # per-client limits on conversation requests (TASK-033: shared)
     health: Callable[[], Awaitable[Health]]
     # Configuration problems (e.g. no session secret in hosted mode): conversations are refused
     # with a 503 line, /api/health lists them for the owner.
@@ -127,8 +129,9 @@ def create_app(services: WebServices) -> FastAPI:
     install_error_handlers(app)
     api = _Conversations(services)
     limited = [Depends(api.available), Depends(api.within_limit)]
+    starting = [Depends(api.available), Depends(api.within_start_limit)]
     app.add_api_route("/api/health", api.health, methods=["GET"])
-    app.add_api_route("/api/start", api.start, methods=["POST"], dependencies=limited)
+    app.add_api_route("/api/start", api.start, methods=["POST"], dependencies=starting)
     app.add_api_route("/api/turn", api.turn, methods=["POST"], dependencies=limited)
     app.add_api_route("/api/end", api.end, methods=["POST"], dependencies=limited)
     app.add_api_route("/api/transcribe", api.transcribe, methods=["POST"], dependencies=limited)
@@ -145,10 +148,17 @@ class _Conversations:
         if self._services.problems:
             raise RequestRefusedError(HTTP_UNAVAILABLE, "unavailable", UNAVAILABLE)
 
-    def within_limit(self, request: Request) -> None:
-        wait = self._services.limiter.retry_after(client_address(request))
-        if wait is not None:
-            headers = {"Retry-After": str(math.ceil(wait))}
+    async def within_limit(self, request: Request) -> None:
+        await self._limit(request, starting=False)
+
+    async def within_start_limit(self, request: Request) -> None:
+        """A conversation start also counts against the client's daily cap of starts."""
+        await self._limit(request, starting=True)
+
+    async def _limit(self, request: Request, *, starting: bool) -> None:
+        decision = await self._services.limiter.check(client_address(request), starting=starting)
+        if decision.retry_after is not None:
+            headers = {"Retry-After": str(math.ceil(decision.retry_after))}
             raise RequestRefusedError(
                 HTTP_TOO_MANY_REQUESTS, "too_many_requests", TOO_MANY_REQUESTS, headers
             )

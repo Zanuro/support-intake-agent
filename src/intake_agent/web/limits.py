@@ -1,8 +1,8 @@
 """Per-client soft request limit: a sliding window kept in this process's memory.
 
 Best effort by design (PRD 002 contract 4): every serverless instance counts on its own and forgets
-on a cold start, so it slows down one busy client, it is not a quota. The hard limit is the hosted
-model's own (its 429 becomes the apology line).
+on a cold start, so it slows down one busy client, it is not a quota. Since TASK-033 it is the
+fallback of the shared limit (`ratelimit.SharedRateLimiter`) while that limit's store is down.
 """
 
 from collections import deque

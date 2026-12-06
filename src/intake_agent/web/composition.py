@@ -39,6 +39,8 @@ from intake_agent.speech.hosted_stt import OpenAICompatibleSpeechToText
 from intake_agent.storage import InMemoryConversationRepository
 from intake_agent.web.app import Health, WebServices, create_app
 from intake_agent.web.limits import SlidingWindowLimiter
+from intake_agent.web.postgres_stores import PostgresRateLimitStore
+from intake_agent.web.ratelimit import InMemoryRateLimitStore, RateLimitStore, SharedRateLimiter
 
 log = logging.getLogger("intake_agent.web")
 
@@ -46,6 +48,10 @@ PUBLIC_DIR = Path("public")  # the page, relative to the repo root (`make web` r
 NO_SECRET = "INTAKE_SESSION_SECRET is not set. Fix: set it to `openssl rand -hex 32`."
 NO_KEY = "INTAKE_LLM_API_KEY is not set. Fix: set it to the hosted endpoint's API key."
 NO_STT = "none (no INTAKE_LLM_API_KEY for transcription)"
+NO_LIMIT_DATABASE = (
+    "INTAKE_RATE_LIMIT_STORE=postgres needs a database. Fix: set DATABASE_URL (the Neon "
+    "integration sets it), POSTGRES_URL or INTAKE_MEMORY_DATABASE_URL."
+)
 
 
 def app_from_environment(load: Callable[[], Settings] = Settings) -> FastAPI:
@@ -95,7 +101,9 @@ def services_from_settings(
 ) -> WebServices:
     knowledge, knowledge_problems = _knowledge(settings)
     memory, memory_problems = _memory(settings, transport)
-    problems = _config_problems(settings) + knowledge_problems + memory_problems
+    limit_store, limit_problems = _rate_limit_store(settings)
+    problems = _config_problems(settings) + knowledge_problems + memory_problems + limit_problems
+    secret = _session_secret(settings)
     recogniser = _recogniser(settings, transport)
     # The instance's memory of which models are over their daily quota: every request's models
     # share it, so a capped model is skipped until its cap ends, not asked again per request.
@@ -128,15 +136,24 @@ def services_from_settings(
             chat_fallback_model=_chat_fallback_model(settings),
             problems=found,
             memory=settings.memory if memory is not None else "off",
+            rate_limit=settings.rate_limit_store,
         )
 
     return WebServices(
         open_runner=open_runner,
         recogniser=recogniser if recogniser is not None else FakeSpeechToText(),
-        secret=_session_secret(settings),
+        secret=secret,
         clock=SystemClock(),
-        limiter=SlidingWindowLimiter(
-            settings.web_requests_per_minute, timedelta(minutes=1), SystemClock()
+        limiter=SharedRateLimiter(
+            limit_store,
+            secret=settings.rate_limit_secret or secret,
+            per_minute=settings.web_requests_per_minute,
+            starts_per_day=settings.web_starts_per_day,
+            clock=SystemClock(),
+            fallback=SlidingWindowLimiter(
+                settings.web_requests_per_minute, timedelta(minutes=1), SystemClock()
+            ),
+            timeout_s=settings.rate_limit_timeout_s,
         ),
         health=health,
         problems=tuple(problems),
@@ -166,6 +183,21 @@ def _memory(
     except StartupError as exc:
         log.error("cannot start the web demo: %s", exc)
         return None, [str(exc)]
+
+
+def _rate_limit_store(settings: Settings) -> tuple[RateLimitStore, list[str]]:
+    """Where the per-client limits are counted (TASK-033): this instance's memory, or Postgres
+    (the memory database) shared by every instance. Postgres without a URL is a startup problem
+    named in /api/health; a database that fails later fails open, request by request."""
+    if settings.rate_limit_store == "memory":
+        return InMemoryRateLimitStore(), []
+    if settings.memory_database_url is None:
+        log.error("cannot start the web demo: %s", NO_LIMIT_DATABASE)
+        return InMemoryRateLimitStore(), [NO_LIMIT_DATABASE]
+    store = PostgresRateLimitStore(
+        settings.memory_database_url, timeout_s=settings.rate_limit_timeout_s
+    )
+    return store, []
 
 
 def _config_problems(settings: Settings) -> list[str]:

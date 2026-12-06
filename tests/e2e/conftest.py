@@ -32,6 +32,7 @@ OFFLINE_ENV = {
     "INTAKE_MEMORY": "off",
     "INTAKE_LLM_API_KEY": "",
     "INTAKE_WEB_REQUESTS_PER_MINUTE": "10000",  # the 429 test has its own server
+    "INTAKE_WEB_STARTS_PER_DAY": "10000",  # every test starts conversations from 127.0.0.1
     "INTAKE_LOG_LEVEL": "INFO",
 }
 # Variables a developer's shell may carry that would point a server at real services.

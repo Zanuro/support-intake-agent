@@ -240,3 +240,23 @@ def test_an_unexpected_recall_or_link_is_a_mismatch():
 
     assert "recall: recalled c-0, expected nothing" in found
     assert "linked: linked to TKT-2H5MV2, expected no link" in found
+
+
+ISSUE_SAID = Turn(
+    index=2, role=Speaker.AGENT, text='I see … ticket TKT-2H5MV2, "The tent pole snapped".', at=AT
+)
+
+
+def test_the_earlier_issue_must_be_said_only_when_the_scenario_expects_it():
+    """TASK-024 safer recall, measured (TASK-030): the issue line needs the matching email."""
+    said = remembered(linked=True, said=ISSUE_SAID)
+    quiet = remembered(linked=True)
+
+    assert mismatches(said, expecting(issue_said=True)) == []
+    assert mismatches(quiet, expecting(issue_said=False)) == []
+    assert mismatches(quiet, expecting(issue_said=True)) == [
+        "recall: the earlier issue was never said, expected it (email matched)"
+    ]
+    assert mismatches(said, expecting(issue_said=False)) == [
+        "recall: the earlier issue was said, expected it kept back (no matching email)"
+    ]

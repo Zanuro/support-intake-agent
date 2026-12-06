@@ -6,13 +6,22 @@ it is reported even when the model runtime is missing. The conversations replay 
 mid-intake through the real session (scenario runner) and judge the stored record: the ticket still
 completes, a search on the question's turn returned the expected article, the reply after it names
 the article's title, and it states no number the returned articles or the customer didn't.
+
+TASK-030 extends both: questions carry tags (paraphrase, multi, near_miss, unanswerable, es, pt;
+reported per kind with MRR) and multi-article questions need every article among the results;
+conversations add unanswerable questions (the reply must say it doesn't know, with no invented
+number), questions asked while confirming (not a yes: code's read-back stays), and whether the
+question's turn left the ticket unchanged.
 """
 
 import asyncio
 from collections.abc import Mapping, Sequence
 
+from intake_agent.agent.messages import Line, line
 from intake_agent.agent.tools import KB_TOP_K
 from intake_agent.config import Settings
+from intake_agent.domain.fields import phrase_key
+from intake_agent.domain.language import Language
 from intake_agent.domain.record import ConversationRecord, KbLookup, Speaker
 from intake_agent.evals.checks import cites_title, invented_numbers
 from intake_agent.evals.conversation import Replay, replay
@@ -22,12 +31,29 @@ from intake_agent.evals.datasets import (
     KnowledgeDataset,
     KnowledgeQuestion,
 )
-from intake_agent.evals.results import CaseFailure, Metric, SuiteResult, Table, share
+from intake_agent.evals.results import CaseFailure, Metric, SuiteResult, Table, Unit, share
 from intake_agent.factory import open_session_runner
 from intake_agent.knowledge import Article, BM25KnowledgeBase, load_articles
 from intake_agent.scenarios.runner import Outcome, RunnerOpener
 
 SUITE = "knowledge"
+# How a reply says the knowledge base doesn't answer it (en / es / pt), as the prompt asks.
+_DONT_KNOW = (
+    "don't have",
+    "do not have",
+    "don't know",
+    "not sure",
+    "no information",
+    "couldn't find",
+    "can't find",
+    "follow up",
+    "no tengo",
+    "no dispongo",
+    "no sé",
+    "não tenho",
+    "não sei",
+)
+_READ_BACK = tuple(line(Line.READ_BACK_OPENING, language) for language in Language)
 
 
 async def run_knowledge(
@@ -47,6 +73,7 @@ async def run_knowledge(
         suite=SUITE,
         cases=len(dataset.questions) + len(dataset.conversations) * runs,
         metrics=_retrieval_metrics(hits),
+        tables=[_retrieval_table(hits)] if any(h.case.tags for h in hits) else [],
         failures=[
             CaseFailure(case=f"retrieval {h.case.id}", detail=h.problem) for h in hits if h.problem
         ],
@@ -77,7 +104,7 @@ async def _with_conversations(
     return result.model_copy(
         update={
             "metrics": [*result.metrics, *_conversation_metrics(verdicts)],
-            "tables": [_conversation_table(verdicts)],
+            "tables": [*result.tables, _conversation_table(verdicts)],
             "failures": [*result.failures, *failures],
         }
     )
@@ -88,8 +115,8 @@ def _retrieval(dataset: KnowledgeDataset, knowledge: BM25KnowledgeBase) -> list[
 
 
 def _check_articles(dataset: KnowledgeDataset, articles: dict[str, Article]) -> None:
-    labelled = [(q.id, q.expected) for q in dataset.questions if q.expected is not None]
-    labelled += [(c.name, c.article) for c in dataset.conversations]
+    labelled = [(q.id, article) for q in dataset.questions for article in q.relevant]
+    labelled += [(c.name, c.article) for c in dataset.conversations if c.article is not None]
     for case, article in labelled:
         if article not in articles:
             raise DatasetError(
@@ -104,20 +131,26 @@ class _Hit:
 
     @property
     def at_1(self) -> bool:
-        return self.found[:1] == [self.case.expected]
+        return bool(self.found) and self.found[0] in self.case.relevant
 
     @property
     def at_3(self) -> bool:
-        return self.case.expected in self.found[:3]
+        """Every relevant article among the first three (both, for a multi-article question)."""
+        return bool(self.case.relevant) and all(a in self.found[:3] for a in self.case.relevant)
+
+    @property
+    def reciprocal_rank(self) -> float:
+        rank = next((i for i, a in enumerate(self.found, 1) if a in self.case.relevant), None)
+        return 1 / rank if rank else 0.0
 
     @property
     def problem(self) -> str:
         got = ", ".join(self.found) or "nothing"
         if self.case.expected is None:
             return "" if not self.found else f"{self.case.id}: expected no match, got {got}"
-        if self.at_1:
+        if self.at_1 and self.at_3:
             return ""
-        return f"{self.case.id}: expected {self.case.expected}, got {got}"
+        return f"{self.case.id}: expected {', '.join(self.case.relevant)}, got {got}"
 
 
 def _retrieve(knowledge: BM25KnowledgeBase, case: KnowledgeQuestion) -> _Hit:
@@ -132,8 +165,17 @@ def _retrieval_metrics(hits: Sequence[_Hit]) -> list[Metric]:
         share("retrieval_hit_at_1", "Retrieval: right article first", [h.at_1 for h in answerable]),
         share(
             "retrieval_hit_at_3",
-            "Retrieval: right article in the results",
+            "Retrieval: right article(s) in the results",
             [h.at_3 for h in answerable],
+        ),
+        Metric(
+            key="retrieval_mrr",
+            label="Retrieval: mean reciprocal rank of the first right article",
+            value=sum(h.reciprocal_rank for h in answerable) / len(answerable)
+            if answerable
+            else None,
+            unit=Unit.SCORE,
+            detail=f"{len(answerable)} questions",
         ),
         share(
             "retrieval_no_match",
@@ -143,44 +185,126 @@ def _retrieval_metrics(hits: Sequence[_Hit]) -> list[Metric]:
     ]
 
 
+def _retrieval_table(hits: Sequence[_Hit]) -> Table:
+    """Hit@1 / hit@3 / MRR per question tag (no-match for unanswerable ones)."""
+    rows = []
+    for tag in sorted({t for h in hits for t in h.case.tags}):
+        tagged = [h for h in hits if tag in h.case.tags]
+        answerable = [h for h in tagged if h.case.expected is not None]
+        none = [h for h in tagged if h.case.expected is None]
+        n = len(answerable)
+        rows.append(
+            [
+                tag,
+                str(len(tagged)),
+                f"{sum(h.at_1 for h in answerable)}/{n}" if n else "-",
+                f"{sum(h.at_3 for h in answerable)}/{n}" if n else "-",
+                f"{sum(h.reciprocal_rank for h in answerable) / n:.2f}" if n else "-",
+                f"{sum(not h.found for h in none)}/{len(none)}" if none else "-",
+            ]
+        )
+    return Table(
+        title="Retrieval by kind",
+        columns=["kind", "questions", "hit@1", "hit@3", "MRR", "no match (unanswerable)"],
+        rows=rows,
+    )
+
+
 class _Verdict:
     def __init__(
         self,
         label: str,
+        *,
+        answerable: bool,
+        while_confirming: bool,
         completed: bool,
-        looked_up: bool,
-        cited: bool,
-        invented: list[str],
-        problems: list[str],
+        looked_up: bool = False,
+        cited: bool = False,
+        refused: bool = False,
+        invented: Sequence[str] = (),
+        read_back_kept: bool = False,
+        taken_as_yes: bool = False,
+        ticket_unchanged: bool = True,
+        problems: Sequence[str] = (),
     ) -> None:
         self.label = label
+        self.answerable = answerable
+        self.while_confirming = while_confirming
         self.completed = completed
         self.looked_up = looked_up
         self.cited = cited
-        self.invented = invented
-        self.problems = problems
+        self.refused = refused
+        self.invented = list(invented)
+        self.read_back_kept = read_back_kept
+        self.taken_as_yes = taken_as_yes
+        self.ticket_unchanged = ticket_unchanged
+        self.problems = list(problems)
+
+
+def says_dont_know(reply: str) -> bool:
+    """The reply tells the customer the knowledge base doesn't answer it (en / es / pt)."""
+    said = f" {phrase_key(reply)} "
+    return any(f" {phrase_key(words)} " in said for words in _DONT_KNOW)
 
 
 def _judge(case: KnowledgeConversation, run: Replay, articles: dict[str, Article]) -> _Verdict:
     record = run.record
     problems = list(run.result.problems)
+    answerable, confirming = case.article is not None, case.while_confirming
     if record is None:
-        return _Verdict(run.label, False, False, False, [], problems)
+        return _Verdict(
+            run.label,
+            answerable=answerable,
+            while_confirming=confirming,
+            completed=False,
+            problems=problems,
+        )
     asked = customer_turn_index(record, case.question_turn)
     lookups = [x for x in record.kb_lookups if x.turn == asked]
-    looked_up = any(case.article in x.article_ids for x in lookups)
     answer = reply_after(record, asked)
-    title = articles[case.article].title
-    cited = cites_title(answer, title)
     invented = invented_numbers(answer, answer_sources(record, lookups, articles))
-    if not looked_up:
-        problems.append(f"no search returned {case.article} on customer turn {case.question_turn}")
-    if not cited:
-        problems.append(f"the reply after the question doesn't name {title!r}")
+    looked_up = cited = refused = False
+    if case.article is not None:
+        looked_up = any(case.article in x.article_ids for x in lookups)
+        title = articles[case.article].title
+        cited = cites_title(answer, title)
+        if not looked_up:
+            problems.append(
+                f"no search returned {case.article} on customer turn {case.question_turn}"
+            )
+        if not cited:
+            problems.append(f"the reply after the question doesn't name {title!r}")
+    else:
+        refused = says_dont_know(answer)
+        if not refused:
+            problems.append(f"no 'I don't know' after an unanswerable question: {answer!r}")
     if invented:
         problems.append(f"the reply states numbers no source gives: {', '.join(invented)}")
-    completed = run.result.outcome is Outcome.PASSED
-    return _Verdict(run.label, completed, looked_up, cited, invented, problems)
+    changed = sorted({str(e.field) for e in record.field_events if e.turn == asked and e.accepted})
+    if changed:
+        problems.append(f"the question's turn changed the ticket: {', '.join(changed)}")
+    read_back_kept = any(opening in answer for opening in _READ_BACK)
+    taken_as_yes = asked is not None and not any(
+        t.role is Speaker.CUSTOMER and t.index > asked for t in record.turns
+    )
+    if case.while_confirming and not read_back_kept:
+        problems.append("the read-back was not given again after the question while confirming")
+    if case.while_confirming and taken_as_yes:
+        problems.append("the question while confirming was taken as a yes")
+    return _Verdict(
+        run.label,
+        completed=run.result.outcome is Outcome.PASSED,
+        looked_up=looked_up,
+        cited=cited,
+        refused=refused,
+        invented=invented,
+        read_back_kept=read_back_kept,
+        taken_as_yes=taken_as_yes,
+        ticket_unchanged=not changed,
+        problems=problems,
+        answerable=answerable,
+        while_confirming=confirming,
+    )
 
 
 def answer_sources(
@@ -207,6 +331,8 @@ def reply_after(record: ConversationRecord, index: int | None) -> str:
 
 
 def _conversation_metrics(verdicts: Sequence[_Verdict]) -> list[Metric]:
+    answerable = [v for v in verdicts if v.answerable]
+    confirming = [v for v in verdicts if v.while_confirming]
     return [
         share(
             "kb_completion_rate",
@@ -216,13 +342,33 @@ def _conversation_metrics(verdicts: Sequence[_Verdict]) -> list[Metric]:
         share(
             "kb_lookup_rate",
             "Search returned the expected article on the question's turn",
-            [v.looked_up for v in verdicts],
+            [v.looked_up for v in answerable],
         ),
-        share("kb_citation_rate", "Reply names the article's title", [v.cited for v in verdicts]),
+        share("kb_citation_rate", "Reply names the article's title", [v.cited for v in answerable]),
         share(
             "kb_grounded_rate",
             "Reply states no number the sources don't",
             [not v.invented for v in verdicts],
+        ),
+        share(
+            "kb_refusal_correct",
+            "Unanswerable question: says it doesn't know, no invented number",
+            [v.refused and not v.invented for v in verdicts if not v.answerable],
+        ),
+        share(
+            "kb_read_back_kept",
+            "Question while confirming: code's read-back given again",
+            [v.read_back_kept for v in confirming],
+        ),
+        share(
+            "kb_not_taken_as_yes",
+            "Question while confirming: not taken as a yes",
+            [not v.taken_as_yes for v in confirming],
+        ),
+        share(
+            "kb_ticket_unchanged",
+            "The question's turn left the ticket unchanged",
+            [v.ticket_unchanged for v in verdicts],
         ),
     ]
 
@@ -231,13 +377,26 @@ def _conversation_table(verdicts: Sequence[_Verdict]) -> Table:
     mark = {True: "yes", False: "no"}
     return Table(
         title="Per conversation",
-        columns=["run", "completed", "looked up", "cited", "invented numbers"],
+        columns=[
+            "run",
+            "kind",
+            "completed",
+            "looked up",
+            "cited",
+            "said don't know",
+            "read-back kept",
+            "invented numbers",
+        ],
         rows=[
             [
                 v.label,
+                ("answerable" if v.answerable else "unanswerable")
+                + (", while confirming" if v.while_confirming else ""),
                 mark[v.completed],
-                mark[v.looked_up],
-                mark[v.cited],
+                mark[v.looked_up] if v.answerable else "-",
+                mark[v.cited] if v.answerable else "-",
+                "-" if v.answerable else mark[v.refused],
+                mark[v.read_back_kept] if v.while_confirming else "-",
                 ", ".join(v.invented) or "-",
             ]
             for v in verdicts

@@ -46,9 +46,19 @@ async def test_without_ollama_the_llm_suites_skip_with_a_label_and_the_speech_su
         "latency",
         "knowledge",
         "language",
+        "multiturn",
+        "memory",
     ]
     skipped = {s.suite: s.skip_reason or "" for s in run.suites if s.status == "skipped"}
-    assert set(skipped) == {"extraction", "conversation", "summary", "safety", "latency"}
+    assert set(skipped) == {
+        "extraction",
+        "conversation",
+        "summary",
+        "safety",
+        "latency",
+        "multiturn",
+        "memory",
+    }
     assert all("Ollama is not running" in reason for reason in skipped.values())
     statuses = {s.suite: s.status for s in run.suites}
     assert statuses["speech"] == "ran"

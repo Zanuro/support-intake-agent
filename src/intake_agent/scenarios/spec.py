@@ -46,6 +46,9 @@ class Expected(BaseModel):
     # the customer (False: nothing recalled); the record was linked to it (False: no link).
     recalled: bool | None = None
     linked: bool | None = None
+    # TASK-024 safer recall (measured in TASK-030): the earlier issue line was said to the customer
+    # (True: the email matched), or never said (False: order number only or another email).
+    issue_said: bool | None = None
 
 
 class EarlierConversation(BaseModel):
@@ -137,6 +140,13 @@ def _memory_mismatches(record: ConversationRecord, expected: Expected) -> list[s
         said = [t.text for t in record.turns if t.role is Speaker.AGENT]
         if not any(contacts[0].ticket_id in text for text in said):
             found.append(f"recall: no agent turn names ticket {contacts[0].ticket_id}")
+    said_issue = issue_said(record)
+    if expected.issue_said is True and not said_issue:
+        found.append("recall: the earlier issue was never said, expected it (email matched)")
+    if expected.issue_said is False and said_issue:
+        found.append(
+            "recall: the earlier issue was said, expected it kept back (no matching email)"
+        )
     linked = record.related_ticket_ids or record.previous_conversation_ids
     if expected.linked is True and not linked:
         found.append("linked: no related ticket, expected the earlier one")
@@ -144,6 +154,14 @@ def _memory_mismatches(record: ConversationRecord, expected: Expected) -> list[s
         shown = ", ".join(record.related_ticket_ids or record.previous_conversation_ids)
         found.append(f"linked: linked to {shown}, expected no link")
     return found
+
+
+def issue_said(record: ConversationRecord) -> bool:
+    """Some agent turn says a recalled contact's issue line (verbatim, as code's line quotes it)."""
+    contacts = record.recall.contacts if record.recall is not None else []
+    issues = [c.issue for c in contacts if c.issue]
+    said = [t.text for t in record.turns if t.role is Speaker.AGENT]
+    return any(issue in text for issue in issues for text in said)
 
 
 def _language_mismatches(record: ConversationRecord, language: Language | None) -> list[str]:

@@ -20,6 +20,7 @@ from intake_agent.evals.datasets import (
     ExtractionDataset,
     KnowledgeDataset,
     LanguageDataset,
+    MultiturnDataset,
     SafetyDataset,
     SpeechDataset,
     SummaryDataset,
@@ -29,6 +30,8 @@ from intake_agent.evals.extraction import ModelsOpener, run_extraction
 from intake_agent.evals.knowledge import run_knowledge
 from intake_agent.evals.language import run_language
 from intake_agent.evals.latency import run_latency
+from intake_agent.evals.memory import run_memory
+from intake_agent.evals.multiturn import run_multiturn
 from intake_agent.evals.results import EvalRun, SuiteResult
 from intake_agent.evals.safety import run_safety
 from intake_agent.evals.speech import SpeechMaker, run_speech
@@ -46,6 +49,8 @@ SUITES = (
     "latency",
     "knowledge",
     "language",
+    "multiturn",
+    "memory",
 )
 
 
@@ -77,6 +82,8 @@ class Datasets:
     knowledge: KnowledgeDataset
     language: LanguageDataset
     multilingual: list[Scenario]  # the es / pt scenarios (TASK-018), judged by the language suite
+    multiturn: MultiturnDataset  # long conversations (TASK-030)
+    memory: list[Scenario]  # two-conversation memory scenarios (PRD 005, measured in TASK-030)
 
     @classmethod
     def load(cls, folder: Path) -> "Datasets":
@@ -94,6 +101,8 @@ class Datasets:
             knowledge=load_dataset(folder / "knowledge.json", KnowledgeDataset),
             language=load_dataset(folder / "language.json", LanguageDataset),
             multilingual=load_scenarios(folder / "scenarios_multilingual.json"),
+            multiturn=load_dataset(folder / "multiturn.json", MultiturnDataset),
+            memory=load_scenarios(folder / "scenarios_memory.json"),
         )
 
 
@@ -182,6 +191,17 @@ async def _suite(
                 open_runner=runtime.open_runner,
                 make_speech=runtime.make_speech,
                 say_command=runtime.say_command,
+            )
+        case "multiturn":
+            return await run_multiturn(
+                datasets.multiturn.scenarios,
+                settings,
+                runs=plan.runs,
+                open_runner=runtime.open_runner,
+            )
+        case "memory":
+            return await run_memory(
+                datasets.memory, settings, runs=plan.runs, open_runner=runtime.open_runner
             )
         case _:
             return await run_latency(

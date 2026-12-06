@@ -135,8 +135,13 @@ _PAGE = """<!doctype html>
        page and it shows up; nothing else to change. -->
   <section id="walkthrough" class="demo-section" hidden>
     <h2>Walkthrough of the live site</h2>
-    <video controls preload="metadata" width="1280" height="720">
+    <p>A browser recording of <a href="/">the live chat</a> on the hosted open-weight model:
+      an invalid order number re-asked, a knowledge-base question answered with its source, a
+      correction after the read-back, the ticket filed; then a returning customer with the same
+      order number and email hears the earlier ticket and the new record is linked to it.</p>
+    <video controls preload="metadata" width="1280" height="800">
       <source src="{walkthrough}" type="video/mp4">
+      Your browser can't play this video: <a href="{walkthrough}">download the MP4</a>.
     </video>
   </section>
 

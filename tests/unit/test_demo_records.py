@@ -62,3 +62,15 @@ def test_the_committed_video_and_poster_exist_and_the_video_is_small():
 
     assert (SITE / POSTER).stat().st_size > 0
     assert 0 < video.stat().st_size <= MAX_VIDEO_BYTES
+
+
+def test_the_live_walkthrough_is_committed_small_and_described_on_the_page():
+    """TASK-029: a browser recording of the live site (1280x800), shown in the page's slot."""
+    from intake_agent.demo.page import WALKTHROUGH
+
+    page = (SITE / "index.html").read_text(encoding="utf-8")
+
+    assert 0 < (SITE / WALKTHROUGH).stat().st_size <= MAX_VIDEO_BYTES
+    assert f'<source src="{WALKTHROUGH}"' in page
+    assert 'width="1280" height="800"' in page  # the recording's own size: no letterboxing
+    assert "returning customer" in page.split('id="walkthrough"')[1].split("</section>")[0]

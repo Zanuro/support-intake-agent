@@ -230,3 +230,20 @@ async def test_a_step_cancelled_during_the_summary_saves_the_closed_record_then_
     assert (stored.status, stored.close_reason) == ("abandoned", "customer_left")
     assert stored.summary is not None and stored.summary.generated_by == "fallback"
     assert stored.ended_at is not None
+
+
+async def test_the_offline_fake_holds_a_conversation_with_a_fresh_model_every_turn():
+    """`INTAKE_USE_FAKES=true` web conversations: every request builds a new unscripted Fake,
+    which must ask for the next missing field from the conversation, not from its own memory."""
+    clock, repository = FakeClock(START), InMemoryConversationRepository()
+    step = await fresh_runner([], repository, clock).start(ChannelKind.TEXT)
+    said = ["NG-12", "NG-123456", DESCRIPTION, "broken", "asap", "yes"]
+    for utterance in said:
+        step = await fresh_runner([], repository, clock).step(
+            over_the_wire(step.snapshot), utterance
+        )
+
+    record = step.snapshot.record
+    assert (record.status, record.close_reason) == ("complete", "confirmed")
+    assert record.ticket is not None and record.ticket.order_number == "NG-123456"
+    assert record.ticket.description == DESCRIPTION

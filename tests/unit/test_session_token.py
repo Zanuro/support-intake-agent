@@ -44,7 +44,7 @@ async def every_snapshot_of_a_conversation():
     """Snapshots after every step of one conversation that touches every part of the snapshot:
     rejected values, a read-back, a correction, errors and the fallback store, a ticket, the
     summary."""
-    model = FakeChatModel()  # the unscripted Fake keeps the field it asked for between turns
+    model = FakeChatModel()  # unscripted: asks for the field the state brief says is missing
     runner = SessionRunner(
         agent=IntakeAgent(model),
         repository=InMemoryConversationRepository(fail_with=StorageError("read-only")),

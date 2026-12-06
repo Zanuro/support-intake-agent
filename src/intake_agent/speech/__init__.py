@@ -6,6 +6,8 @@ The real adapters import their vendor libraries lazily, so importing this packag
 from intake_agent.speech.port import (
     Audio,
     InvalidAudioError,
+    RecordedAudio,
+    RecordingToText,
     SpeechError,
     SpeechErrorKind,
     SpeechModelUnavailableError,
@@ -19,6 +21,8 @@ from intake_agent.speech.port import (
 __all__ = [
     "Audio",
     "InvalidAudioError",
+    "RecordedAudio",
+    "RecordingToText",
     "SpeechError",
     "SpeechErrorKind",
     "SpeechModelUnavailableError",

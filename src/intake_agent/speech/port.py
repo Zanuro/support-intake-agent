@@ -71,6 +71,16 @@ class Audio:
         return len(self.pcm) / SAMPLE_WIDTH_BYTES / self.sample_rate
 
 
+@dataclass(frozen=True)
+class RecordedAudio:
+    """A recording in a container format (e.g. a browser's `audio/webm` or `audio/mp4`), passed
+    to a hosted recogniser as is: the server never decodes it."""
+
+    data: bytes
+    content_type: str  # e.g. "audio/webm"
+    filename: str  # e.g. "turn.webm": some endpoints read the format from the extension
+
+
 class Transcript(BaseModel):
     """What the recogniser heard in one utterance."""
 
@@ -106,6 +116,17 @@ class SpeechToText(Protocol):
 
     async def check_ready(self) -> None:
         """Startup check: load the model now; raises `SpeechModelUnavailableError` with the fix."""
+        ...
+
+
+class RecordingToText(Protocol):
+    """A recogniser that takes encoded recordings (the web demo's microphone clips)."""
+
+    @property
+    def model_id(self) -> str: ...
+
+    async def transcribe_file(self, recording: RecordedAudio) -> Transcript:
+        """What was said; empty for silence. Raises `SpeechError`."""
         ...
 
 

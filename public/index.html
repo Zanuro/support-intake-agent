@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nimbus Gear support intake</title>
+  <meta name="description" content="Live demo of a voice and text support-intake agent on an open-weight model.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">&#9729;</span>
+      <div>
+        <h1>Nimbus Gear support intake</h1>
+        <p class="tagline">
+          A support bot for a fictional outdoor-gear shop: it asks for your order number, what went
+          wrong, the kind of problem and how urgent it is, reads the ticket back and files it.
+          Runs on the open-weight model <strong id="model-name">…</strong>.
+          Conversations are not stored on the server: the record comes back to this page.
+        </p>
+      </div>
+    </div>
+    <nav class="header-links">
+      <a href="/demo/">Recorded demo</a>
+    </nav>
+  </header>
+
+  <div id="banner" class="banner" role="alert" hidden></div>
+
+  <main class="layout">
+    <section class="chat" aria-label="Conversation">
+      <div class="toolbar">
+        <button type="button" id="new-conversation" class="secondary">New conversation</button>
+        <button type="button" id="end-conversation" class="secondary" disabled>End conversation</button>
+        <label class="toggle">
+          <input type="checkbox" id="speak-replies">
+          <span>Speak replies</span>
+        </label>
+      </div>
+
+      <ol id="transcript" class="transcript" aria-live="polite"></ol>
+
+      <form id="composer" class="composer" autocomplete="off">
+        <label for="message" class="visually-hidden">Your message</label>
+        <textarea id="message" rows="1" maxlength="1000" placeholder="Type your answer…" disabled></textarea>
+        <button type="button" id="mic" class="mic" aria-pressed="false" disabled
+                title="Hold to talk (or tap to start and tap again to stop)">
+          <span aria-hidden="true">&#127908;</span><span class="visually-hidden">Hold to talk</span>
+        </button>
+        <button type="submit" id="send" class="primary" disabled>Send</button>
+      </form>
+      <p id="hint" class="hint">Hold the microphone to talk, or type. Try an order number like NG-123456.</p>
+    </section>
+
+    <aside class="panel" aria-label="Ticket">
+      <div class="panel-head">
+        <h2>Live ticket</h2>
+        <span id="status" class="status" data-status="none">not started</span>
+      </div>
+      <p id="phase" class="phase"></p>
+      <dl id="fields" class="fields"></dl>
+
+      <section id="outcome" class="outcome" hidden>
+        <h3>Outcome</h3>
+        <p id="ticket-id" class="ticket-id"></p>
+        <p id="summary" class="summary"></p>
+        <ul id="key-points" class="key-points"></ul>
+        <details class="record">
+          <summary>Full JSON record</summary>
+          <pre id="record-json"></pre>
+        </details>
+        <button type="button" id="download" class="secondary">Download JSON</button>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    Fictional shop, demo only. Please don't enter real personal data.
+  </footer>
+</body>
+</html>

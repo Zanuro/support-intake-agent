@@ -51,6 +51,16 @@ class Settings(BaseSettings):
     # Voice per reply language; env form "es=ef_dora,pt=pf_dora".
     tts_voices: Annotated[dict[str, str], NoDecode] = {"es": "ef_dora", "pt": "pf_dora"}
 
+    # Web demo (PRD 002): the HMAC key of the session token. Required unless use_fakes (offline
+    # dev then gets a random one per process); generate with `openssl rand -hex 32`.
+    session_secret: SecretStr | None = None
+    # Speech-to-text for the web page's microphone, on the same OpenAI-compatible endpoint and key
+    # as the hosted chat model (INTAKE_LLM_BASE_URL / INTAKE_LLM_API_KEY): Groq Whisper.
+    stt_hosted_model: str = "whisper-large-v3-turbo"
+    stt_timeout_s: float = Field(default=30.0, gt=0)
+    # Per-client soft limit on conversation requests, per serverless instance (best effort).
+    web_requests_per_minute: int = Field(default=20, ge=1)
+
     # Voice channel (ADR-D). An input folder of WAV files replaces the microphone (demos, checks).
     voice_input_dir: Path | None = None
     voice_output_dir: Path | None = None  # with an input folder: write replies here, don't play
@@ -58,7 +68,7 @@ class Settings(BaseSettings):
     # From this many unclear utterances in a row, the re-ask suggests typing instead.
     voice_misses_before_typing: int = Field(default=2, ge=1)
 
-    @field_validator("llm_reasoning_effort", "llm_api_key", mode="before")
+    @field_validator("llm_reasoning_effort", "llm_api_key", "session_secret", mode="before")
     @classmethod
     def _empty_means_unset(cls, value: object) -> object:
         """`INTAKE_LLM_REASONING_EFFORT=` (empty) → None: the parameter is not sent at all."""

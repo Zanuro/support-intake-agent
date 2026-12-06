@@ -1,5 +1,6 @@
 """Pure audio helpers: WAV files and a silence check (standard library only)."""
 
+import io
 import math
 import wave
 from array import array
@@ -15,11 +16,18 @@ SILENCE_RMS = 32
 
 
 def write_wav(path: Path, audio: Audio) -> None:
-    with wave.open(str(path), "wb") as wav:
+    path.write_bytes(wav_bytes(audio))
+
+
+def wav_bytes(audio: Audio) -> bytes:
+    """The audio as a 16-bit mono PCM WAV file, in memory (e.g. to upload it)."""
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wav:
         wav.setnchannels(MONO)
         wav.setsampwidth(SAMPLE_WIDTH_BYTES)
         wav.setframerate(audio.sample_rate)
         wav.writeframes(audio.pcm)
+    return buffer.getvalue()
 
 
 def read_wav(path: Path) -> Audio:

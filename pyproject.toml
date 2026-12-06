@@ -5,13 +5,21 @@ description = "Voice + text customer-support intake agent: interviews a customer
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "faster-whisper>=1.2.1",
+    "fastapi>=0.115",
     "httpx>=0.28",
-    "kokoro-onnx>=0.6.1",
-    "numpy>=2.0",
     "ollama>=0.6.5",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
+    "python-multipart>=0.0.20",
+]
+
+[project.optional-dependencies]
+# The local open-source speech stack and audio devices (`make voice`, `make test-integration`).
+# The hosted web demo (Vercel) installs without it (PRD 002 contract 5).
+local = [
+    "faster-whisper>=1.2.1",
+    "kokoro-onnx>=0.6.1",
+    "numpy>=2.0",
     "sounddevice>=0.5.6",
 ]
 
@@ -21,6 +29,7 @@ dev = [
     "pytest-asyncio>=0.24",
     "ruff>=0.8",
     "ty>=0.0.1a30",
+    "uvicorn>=0.32",
 ]
 
 [build-system]

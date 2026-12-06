@@ -85,6 +85,8 @@ class ChatModelErrorKind(StrEnum):
     TIMEOUT = "timeout"
     MODEL_NOT_FOUND = "model_not_found"
     BAD_RESPONSE = "bad_response"
+    RATE_LIMITED = "rate_limited"  # a hosted endpoint's request/token quota (HTTP 429)
+    AUTH_FAILED = "auth_failed"  # a hosted endpoint rejected the API key (HTTP 401/403)
 
 
 class ChatModelError(Exception):
@@ -115,3 +117,20 @@ class BadModelResponseError(ChatModelError):
     """The runtime answered, but with something unusable (server error, unreadable body)."""
 
     kind = ChatModelErrorKind.BAD_RESPONSE
+
+
+class RateLimitedError(ChatModelError):
+    """A hosted endpoint refused the call for now (quota per minute/day); `retry_after_s` is the
+    wait it asked for, when it said."""
+
+    kind = ChatModelErrorKind.RATE_LIMITED
+
+    def __init__(self, message: str, retry_after_s: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after_s = retry_after_s
+
+
+class ChatModelAuthError(ChatModelError):
+    """A hosted endpoint rejected the API key. The message names the setting, never the key."""
+
+    kind = ChatModelErrorKind.AUTH_FAILED

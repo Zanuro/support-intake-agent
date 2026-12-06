@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # kokoro-onnx v1.0 release files: int8 is ~90 MB and twice as fast as full precision (~330 MB).
@@ -14,17 +14,27 @@ KokoroModelFile = Literal["kokoro-v1.0.int8.onnx", "kokoro-v1.0.fp16.onnx", "kok
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="INTAKE_", env_file=".env", extra="ignore")
 
-    use_fakes: bool = True  # false = the real local LLM served by Ollama
+    use_fakes: bool = True  # false = the real LLM (llm_provider: local Ollama by default)
     # Log level on stderr. Warnings name only the failure kind; customer text is logged at DEBUG.
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "WARNING"
     data_dir: Path = Path("data/conversations")
     # Where a conversation is saved when data_dir can't be written (PRD error matrix).
     fallback_data_dir: Path = Path(tempfile.gettempdir()) / "support-intake-agent" / "conversations"
     max_llm_calls_per_turn: int = 3
+    # Which ChatModel adapter the factory builds (PRD 002 ADR-H): the local Ollama server, or any
+    # OpenAI-compatible endpoint (Groq by default) for the hosted demo.
+    llm_provider: Literal["ollama", "openai_compatible"] = "ollama"
     ollama_host: str = "http://localhost:11434"
-    llm_model: str = "qwen3:8b"
+    llm_base_url: str = "https://api.groq.com/openai/v1"  # openai_compatible only
+    llm_api_key: SecretStr | None = None  # openai_compatible only; never logged or shown
+    # openai_compatible only: "none" switches thinking off (qwen/qwen3.8-27b); empty = not sent
+    # (gpt-oss models accept only low | medium | high).
+    llm_reasoning_effort: str | None = "none"
+    llm_model: str = "qwen3:8b"  # hosted: e.g. qwen/qwen3.8-27b
     llm_timeout_s: float = Field(default=60.0, gt=0)  # per model request
     llm_retry_delay_s: float = Field(default=1.0, ge=0)  # pause before the one retry of a call
+    # A rate-limited call (HTTP 429) is retried after the server's Retry-After only up to this.
+    llm_max_retry_wait_s: float = Field(default=10.0, ge=0)
     llm_keep_alive: str | None = None  # how long Ollama keeps the model loaded, e.g. "30m"
     summary_model: str = "qwen3:8b"  # end-of-conversation summary (JSON-schema output)
     # Short on purpose: closing (also on Ctrl-C) waits at most this long, then uses the fallback.
@@ -47,6 +57,12 @@ class Settings(BaseSettings):
     voice_max_record_s: float = Field(default=30.0, gt=0)  # a recording stops by itself then
     # From this many unclear utterances in a row, the re-ask suggests typing instead.
     voice_misses_before_typing: int = Field(default=2, ge=1)
+
+    @field_validator("llm_reasoning_effort", "llm_api_key", mode="before")
+    @classmethod
+    def _empty_means_unset(cls, value: object) -> object:
+        """`INTAKE_LLM_REASONING_EFFORT=` (empty) → None: the parameter is not sent at all."""
+        return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("tts_voices", mode="before")
     @classmethod

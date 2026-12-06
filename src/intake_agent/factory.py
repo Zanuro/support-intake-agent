@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import TextIO
 
+import httpx
 from ollama import AsyncClient
 
 from intake_agent.agent import IntakeAgent, Summariser
@@ -25,6 +26,7 @@ from intake_agent.llm import (
     StructuredChatModel,
 )
 from intake_agent.llm.ollama_adapter import OllamaChatModel
+from intake_agent.llm.openai_compatible import OpenAICompatibleChatModel, provider_label
 from intake_agent.session import SessionRunner
 from intake_agent.speech import SpeechError, SpeechToText, TextToSpeech
 from intake_agent.speech.fake import FakeSpeechToText, FakeTextToSpeech
@@ -54,16 +56,42 @@ async def open_models(settings: Settings) -> AsyncGenerator[Models]:
     if settings.use_fakes:
         yield Models(chat=FakeChatModel(), summary=FakeChatModel())
         return
+    if settings.llm_provider == "openai_compatible":
+        async with _open_hosted_models(settings) as models:
+            yield models
+        return
     async with AsyncClient(host=settings.ollama_host, timeout=settings.llm_timeout_s) as client:
         keep_alive = settings.llm_keep_alive
         chat = OllamaChatModel(client, settings.llm_model, keep_alive=keep_alive)
         summary = OllamaChatModel(client, settings.summary_model, keep_alive=keep_alive)
-        try:
-            await chat.check_ready()
-            await summary.check_ready()
-        except ChatModelError as exc:
-            raise StartupError(exc) from exc
+        await _check_ready(chat, summary)
         yield Models(chat=chat, summary=summary)
+
+
+@asynccontextmanager
+async def _open_hosted_models(settings: Settings) -> AsyncGenerator[Models]:
+    """Chat and summary through one OpenAI-compatible endpoint (PRD 002 ADR-H)."""
+    async with httpx.AsyncClient(
+        base_url=settings.llm_base_url, timeout=settings.llm_timeout_s
+    ) as client:
+        hosted = partial(
+            OpenAICompatibleChatModel,
+            client,
+            api_key=settings.llm_api_key,
+            reasoning_effort=settings.llm_reasoning_effort,
+            provider=provider_label(settings.llm_base_url),
+        )
+        chat, summary = hosted(settings.llm_model), hosted(settings.summary_model)
+        await _check_ready(chat, summary)
+        yield Models(chat=chat, summary=summary)
+
+
+async def _check_ready(*models: OllamaChatModel | OpenAICompatibleChatModel) -> None:
+    try:
+        for model in models:
+            await model.check_ready()
+    except ChatModelError as exc:
+        raise StartupError(exc) from exc
 
 
 @asynccontextmanager
@@ -74,6 +102,7 @@ async def open_session_runner(settings: Settings) -> AsyncGenerator[SessionRunne
                 models.chat,
                 max_llm_calls=settings.max_llm_calls_per_turn,
                 retry_delay_s=settings.llm_retry_delay_s,
+                max_retry_wait_s=settings.llm_max_retry_wait_s,
             ),
             repository=JsonFileConversationRepository(settings.data_dir),
             clock=SystemClock(),

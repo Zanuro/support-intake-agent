@@ -27,11 +27,15 @@ from intake_agent.llm import (
     ChatModelError,
     ChatModelErrorKind,
     ModelResponse,
+    RateLimitedError,
     Role,
 )
 
 DEFAULT_MAX_LLM_CALLS = 3
+# The longest wait a rate-limited call's Retry-After may ask for before the one retry.
+DEFAULT_MAX_RETRY_WAIT_S = 10.0
 MODEL_FAILED_REPLY = "Sorry, I had a technical problem and missed that. Could you say it again?"
+RATE_LIMITED_REPLY = "Sorry, I'm getting a lot of requests right now, please try again in a moment."
 # A nudged tool call needs two more calls: the tool call and the reply.
 CALLS_NEEDED_AFTER_NUDGE = 2
 
@@ -57,10 +61,12 @@ class IntakeAgent:
         model: ChatModel,
         max_llm_calls: int = DEFAULT_MAX_LLM_CALLS,
         retry_delay_s: float = 0.0,
+        max_retry_wait_s: float = DEFAULT_MAX_RETRY_WAIT_S,
     ) -> None:
         self._model = model
         self._max_llm_calls = max_llm_calls
         self._retry_delay_s = retry_delay_s
+        self._max_retry_wait_s = max_retry_wait_s
 
     @property
     def model_id(self) -> str:
@@ -104,12 +110,21 @@ class IntakeAgent:
 
     async def _complete(self, turn: "_Turn", messages: list[ChatMessage]) -> ModelResponse:
         """One model call, retried once after a short pause when it fails (a retry does not
-        count against the per-turn call cap). A second failure is raised."""
+        count against the per-turn call cap). A rate-limited call waits what the server asked
+        for instead, unless that is longer than `max_retry_wait_s`: then it is not retried.
+        A second failure is raised."""
         try:
             return await self._model.complete(messages, TOOLS)
+        except RateLimitedError as exc:
+            wait = self._retry_delay_s if exc.retry_after_s is None else exc.retry_after_s
+            if wait > self._max_retry_wait_s:  # recorded once, when the turn gives up
+                note = f"{exc} (not retried: the server asked to wait {wait:g} s)"
+                raise RateLimitedError(note, retry_after_s=exc.retry_after_s) from exc
+            turn.problem(exc.kind, f"{exc} (retried)")
         except ChatModelError as exc:
             turn.problem(exc.kind, f"{exc} (retried)")
-        await asyncio.sleep(self._retry_delay_s)
+            wait = self._retry_delay_s
+        await asyncio.sleep(wait)
         return await self._model.complete(messages, TOOLS)
 
 
@@ -217,7 +232,8 @@ class _Turn:
         if self.field_results:
             return self.fallback(error.kind, str(error))
         self.problem(error.kind, str(error))
-        return self.outcome(MODEL_FAILED_REPLY)
+        limited = isinstance(error, RateLimitedError)
+        return self.outcome(RATE_LIMITED_REPLY if limited else MODEL_FAILED_REPLY)
 
     def fallback(self, kind: ProblemKind | ChatModelErrorKind, message: str) -> TurnOutcome:
         self.problem(kind, message)

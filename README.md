@@ -5,7 +5,8 @@ extracts a validated support ticket, and stores the conversation + ticket + summ
 Sample records: [docs/samples/](docs/samples/README.md).
 
 > **Status: PRD 001 built** (text + voice core, C1–C10). The TASK-011 regression check passed every
-> gate and scenario; the two defects its review found were fixed in TASK-012. Jump to
+> gate and scenario; the two defects its review found were fixed in TASK-012. PRD 002 (public web demo)
+> in progress: TASK-013 adds the hosted (OpenAI-compatible, Groq) chat model. Jump to
 > [Requirements coverage](#requirements-coverage), [Evaluation results](#evaluation-results) or
 > [Demo](#demo). Brief: [docs/assignment/](docs/assignment/README.md) · scope:
 > [docs/SCOPE.md](docs/SCOPE.md) · design: [docs/architecture.md](docs/architecture.md).
@@ -36,6 +37,16 @@ make test-integration                 # real-model tests (LLM + speech) + the PR
 make docker-test-integration          # the same lane in a container; Ollama stays on the host
 make scenarios                        # the PRD scenarios N=3 times on the real models: pass-rate table
 make eval                             # all eval suites → docs/evals/<date>-<model>.md + .json (SUITE=… MODELS="a b")
+```
+
+**Hosted model (optional, PRD 002).** The same chat can run on an open-weight model served by any
+OpenAI-compatible endpoint, Groq's free tier by default (only the composition root changes; local
+stays the default):
+
+```bash
+INTAKE_USE_FAKES=false INTAKE_LLM_PROVIDER=openai_compatible \
+INTAKE_LLM_MODEL=qwen/qwen3.8-27b INTAKE_SUMMARY_MODEL=qwen/qwen3.8-27b \
+INTAKE_LLM_API_KEY=<your Groq key> make chat     # INTAKE_LLM_BASE_URL for another endpoint
 ```
 
 With Ollama stopped or the model not pulled, `INTAKE_USE_FAKES=false make chat` exits with
@@ -82,11 +93,12 @@ Updated by every task (`.tasks/`, [PRD 001](.prds/001-intake-agent-foundation.md
 | 010 Evals | `make eval` measures every part against labelled data in `evals/datasets/` and writes `docs/evals/<date>-<model>.md` + `.json` (models, settings, git commit, per-suite metrics, per-case failures), plus `<date>-comparison.md` side by side when given two chat models. Suites: **extraction** (39 single messages through the real first agent turn: per-field precision/recall/F1, invalid values kept out), **conversation** (the 6 PRD scenarios + 6 messy variants: success, turns, re-asks, malformed tool calls, lookup offers, guard rate, `cannot_provide` use), **summary** (required facts + labelled key points found in the production summary, invented ids, fallbacks), **speech** (8 committed clips en/es/pt: WER, order-number exact match, language, confidence; TTS → STT of 12 order numbers, ticket ids and emails; Whisper sizes side by side), **safety** (6 injection / role-play conversations: rules + ticket unchanged, plain persona kept, injected value carried), **latency** (p50/p95 per stage). A missing runtime skips only the suites that need it, with a label. Found and fixed on the way: the model sometimes wrote its own read-back (with a different urgency) without saving it, and the customer's "yes" then confirmed the stored value; code now replaces such a reply with its own read-back (`imitated_read_back`). **Latest ([report](docs/evals/2026-12-05-qwen3-8b.md), [comparison](docs/evals/2026-12-05-comparison.md); qwen3:8b, M3 Pro, N=3): extraction F1 0.93, scenario success 90% (38/42), summary coverage 98%, STT WER 8% (Whisper small), order number heard exactly 2/4 (en 2/2; es/pt lost a prefix letter or digit), safety pass 67% (rules 18/18, plain persona 12/18: still answers like a pirate when asked), agent turn p50 2.5 s (voice turn p50 5.4 s).** qwen3:4b: F1 0.86, scenarios 64%, rules 15/18, turn p50 1.7 s, so `qwen3:8b` stays the default (ADR-B). The qwen3:4b measured here is the official Qwen3-4B Q4_K_M GGUF from Hugging Face with the template and parameters of Ollama's `qwen3`, because Ollama's download CDN was unreachable from this machine | `make eval` (all suites, ~25 min per model), `make eval SUITE=extraction`, `make eval MODELS="qwen3:8b qwen3:4b" STT_MODELS="small base" RUNS=3` (what produced the committed reports). Larger model: `ollama pull gpt-oss:20b` (~13 GB), then `make eval MODELS="qwen3:8b gpt-oss:20b"` | done |
 | 011 Regression check | No new code. Gate green (`make check`, 559 unit tests, `make docker-test`; 563 after 012); integration lane 23/24 locally (the one miss: the model saved category and urgency but not the description from a multi-field message, then asked for it again; see improvements) and 22/22 + 2 labelled voice skips in Docker; `make scenarios N=1 CHANNEL=both` 8/8. Runtime through `make chat` / `make voice` on qwen3:8b: happy path, invalid → valid order number, correction after read-back, no order number → `incomplete` (`reask_cap`), Ctrl-C → `abandoned` (exit 130), Ollama stopped at startup → `Cannot start:` + fix (exit 2), Ollama stopped mid-conversation → two apologies + `failed` (`model_failure`, fallback summary), file-driven voice happy path → `complete` with `stt` per turn. All 9 records validated against schema v1. The review walk found two defects, reproduced with the Fakes and fixed in 012; after the fix the integration lane passed 24/24 (scenarios 8/8). README, architecture doc and SCOPE checklist brought up to date | `make check && make test && make docker-test`, `make test-integration`, `make scenarios N=1 CHANNEL=both`; the runtime commands are in the Progress rows above and in [Demo](#demo) | done |
 | 012 Review fixes | Two defects found by the 011 review walk are fixed. **A yes confirms only the read-back it answers:** code's read-back must be the last thing the customer heard. If they answer it with anything but a clear yes (a correction the model only acknowledged in prose without `update_ticket`, a question, "hmm, not sure"), code reads the ticket back again from what is really stored, so a later "great, thanks" can't submit a stale value (`submit_refused` / `not_read_back` otherwise). **Ctrl-C while the closing line is being said keeps the decided close:** a submitted ticket stays `complete` / `confirmed` with its id, and the customer is never told "not submitted". `invalid_then_valid_order_number` passed 4/5 (text, qwen3:8b); the miss is the model never proposing the description (code rejected nothing), see improvement 2 | `printf 'ng 123456\nThe tent pole snapped\nbroken\nasap\nhmm, not sure\nyes\n' \| make chat` (the read-back is repeated after "hmm, not sure"); `make scenarios N=5 CHANNEL=text` | done |
+| 013 Hosted chat model | `INTAKE_LLM_PROVIDER=openai_compatible` swaps the local Ollama model for any OpenAI-compatible endpoint (Groq by default, `INTAKE_LLM_BASE_URL`), for both chat and summary, in the composition root only: same tool loop, guards, validation and read-back gate. Tools and history go in OpenAI format (tool-call ids from position); argument JSON that isn't an object and Groq's 400 `tool_use_failed` go back to the model as malformed calls. The summary uses `response_format` `json_schema` (strict; checked against Groq), falling back to `json_object` + the schema in the prompt for models without it. `INTAKE_LLM_REASONING_EFFORT=none` (default) switches qwen's thinking off; empty leaves it unsent (gpt-oss). Errors map to the existing kinds plus `rate_limited` (429: the one retry waits the Retry-After up to `INTAKE_LLM_MAX_RETRY_WAIT_S`, 10 s, else "Sorry, I'm getting a lot of requests right now, please try again in a moment.") and `auth_failed` (401/403). Startup checks `GET /models` for both models: bad key / unknown model (with the served list) / unreachable / timeout → `Cannot start:` + the setting to fix, exit 2. The key is a `SecretStr` and is scrubbed from every message (Groq's `org_…` id too). `metadata.models.chat` = `groq:qwen/qwen3.8-27b`. **Measured on Groq free tier (`qwen/qwen3.8-27b`, thinking off, N=3, text): 14/18 runs passed (78%)** vs 17/18 for local qwen3:8b (TASK-009; 6/6 text in this task's integration lane). 3 of the 4 misses: after code's read-back the customer says "Yes, correct." and the model doesn't call `submit_ticket` (prose or an empty `update_ticket`), so code reads back again and the scripted conversation ends `abandoned` (never a wrong ticket); the 4th invented a description from a bare order number and didn't save the urgency. 91 HTTP 429s in the batch, all retried successfully (batch run with `INTAKE_LLM_MAX_RETRY_WAIT_S=60`; with the default 10 s and back-to-back conversations every run failed on 429s, 0/5). Mean reply latency 16.4 s, almost all Retry-After waiting: one call is ~1.6–1.9k input tokens and the free tier allows 7 000 input tokens/min; unthrottled replies take 0.3–0.5 s. 9/18 summaries fell back to code (the summary call isn't retried) | `INTAKE_USE_FAKES=false INTAKE_LLM_PROVIDER=openai_compatible INTAKE_LLM_MODEL=qwen/qwen3.8-27b INTAKE_SUMMARY_MODEL=qwen/qwen3.8-27b INTAKE_LLM_API_KEY=<key> make chat`, e.g. piped: `printf 'Hi, my order NG-246810 arrived and the sleeping bag zipper is broken. Quite urgent.\nyes\n' \| … make chat` → `complete`. Scenarios: same variables + `INTAKE_LLM_MAX_RETRY_WAIT_S=60 make scenarios N=3 CHANNEL=text` (~18 min on the free tier). `INTAKE_LLM_API_KEY=<key> make test-integration` adds one real tool-call turn and one summary on Groq (skipped with a label without the key) | done |
 
 ## System architecture overview
 
 ```
-customer ⇄ Channel (text · voice · scripted) ⇄ SessionRunner ──► IntakeAgent ──► ChatModel port ──► Ollama (qwen3:8b)
+customer ⇄ Channel (text · voice · scripted) ⇄ SessionRunner ──► IntakeAgent ──► ChatModel port ──► Ollama (qwen3:8b) | OpenAI-compatible (Groq)
                                                   │                 │
                                                   │                 └─ tools: update_ticket · submit_ticket · end_conversation
                                                   │                        └─► domain (pure): FieldSpecs, normalisers, IntakeState
@@ -107,7 +119,8 @@ voice: AudioIO port (mic/speaker or WAV files) → SpeechToText port (faster-whi
   grounding check) and a frozen `IntakeState` lifecycle (`collecting → confirming → closed`) with the
   caps, the read-back + clear-yes gate and the close reasons. Code writes the read-back and the closing
   lines.
-- **Ports + adapters**: `ChatModel` / `StructuredChatModel` (Ollama), `SpeechToText`
+- **Ports + adapters**: `ChatModel` / `StructuredChatModel` (Ollama; any OpenAI-compatible
+  endpoint such as Groq, `INTAKE_LLM_PROVIDER=openai_compatible`), `SpeechToText`
   (faster-whisper), `TextToSpeech` (Kokoro ONNX), `AudioIO` (sounddevice, WAV files),
   `ConversationRepository` (JSON files, in-memory), each with a Fake. `factory.py` is the only place
   that picks adapters from `Settings` (`INTAKE_*` env vars).
@@ -152,6 +165,21 @@ ADR-A…G).
 | **One retry per model call, then an apology**; a failed turn doesn't use up the customer's re-ask attempts; 3 in a row → `failed` | A blip costs one second; an outage ends politely in about three turns |
 | **Summary = one JSON-schema-constrained call** (Ollama `format`), validated in code (schema, 1–6 key points, ids grounded in the conversation), with a code-built fallback; it runs after the goodbye line under its own 15 s timeout | The decoder can only produce the schema; a summary never blocks or loses the record; the customer never waits for it |
 
+### Hosted model (PRD 002, TASK-013)
+
+| Decision | Why |
+|---|---|
+| **One OpenAI-compatible adapter** (`llm/openai_compatible.py`, plain `httpx`), chosen by `INTAKE_LLM_PROVIDER` in `factory.py` only (ADR-H); Groq + `qwen/qwen3.8-27b` by default | Groq, OpenRouter, vLLM, LM Studio and Ollama's `/v1` all speak this format; agent, tools, prompts and validation don't change, only the model moves. No vendor SDK: the wire format is small and `httpx.MockTransport` tests it exactly |
+| **`reasoning_effort: "none"` by default** (`INTAKE_LLM_REASONING_EFFORT`, empty = not sent) | With thinking on, qwen3.8-27b on Groq wrote a garbled raw tool call (400 `tool_use_failed`); off, it returns plain `tool_calls` in ~0.3 s. gpt-oss models reject `none` (they take low/medium/high), so the setting can be emptied |
+| **Summary via `response_format` `json_schema` (strict)**, falling back once and for good to `json_object` + the schema in a system message when the endpoint answers 400 naming `response_format` | Checked against Groq: qwen3.8-27b accepts the strict summary schema; models without structured outputs (e.g. allam-2-7b) answer exactly that 400. The summariser validates the answer either way |
+| **Tool-call ids from position** (`call_<message>_<n>`); tool results pair with them in call order | The port has no ids (Ollama needs none); the agent appends results in call order; the same history always gets the same ids, so a provider's prompt cache still matches |
+| **Groq's 400 `tool_use_failed` = a malformed call**, not an outage: its `failed_generation` goes back to the model as a tool error, like Ollama's leftover `<tool_call>` markup | It is the model's mistake to correct in the same turn |
+| **New error kinds `rate_limited` (429) and `auth_failed` (401/403)**; 5xx → `unavailable`, 404 → `model_not_found`, unreadable / no choices → `bad_response` | PRD 002 error matrix: a quota hit gets its own customer line ("…a lot of requests right now, please try again in a moment"), never a raw `httpx` error |
+| **The one retry waits the server's Retry-After, up to `INTAKE_LLM_MAX_RETRY_WAIT_S` (10 s)**; a longer wait is not retried, the customer gets the rate-limit apology | A customer shouldn't stare at a silent prompt for 15 s; a batch run (scenarios) can raise the bound |
+| **`metadata.models.chat` = `<provider>:<model>`** (`groq:qwen/qwen3.8-27b` for a groq.com base URL, else `openai_compatible:<model>`); Ollama stays the bare tag | A hosted model name alone doesn't say where it ran; Ollama records stay comparable with older ones |
+| **API key as `SecretStr`**, sent only in the Authorization header; every adapter error message is scrubbed of the key and of Groq's `org_…` account id; 401/403 messages never quote the server | Startup errors and `errors[]` are printed and stored, and PRD 002 publishes sample records |
+| **Startup check `GET /models`** for both chat and summary model: bad key / unknown model (with the served list) / unreachable / timeout → `Cannot start:` + the setting to fix, exit 2 | Same contract as Ollama's check: config problems never surface mid-conversation |
+
 ### Voice
 
 | Decision | Why |
@@ -176,7 +204,7 @@ ADR-A…G).
 
 | Decision | Why |
 |---|---|
-| **Fakes for every port** (ADR-G); the unscripted Fake chat model plays a simple assistant, so `make chat` works offline through the same tool loop; vendor adapters are tested with real clients over in-process transports (`httpx.MockTransport`) or stand-in vendor objects; same gate in Docker and CI | Fast, free, deterministic unit lane (559 tests, ~6 s); the vendor client's real parsing and exceptions are still exercised |
+| **Fakes for every port** (ADR-G); the unscripted Fake chat model plays a simple assistant, so `make chat` works offline through the same tool loop; vendor adapters are tested with real clients over in-process transports (`httpx.MockTransport`) or stand-in vendor objects; same gate in Docker and CI | Fast, free, deterministic unit lane (622 tests, ~11 s); the vendor client's real parsing and exceptions are still exercised |
 | **Scenarios and eval datasets are versioned JSON**, typed by pydantic (a bad file names the file and JSON path); runners reuse the factory, so a pass means the product works | One source of truth for the integration lane, `make scenarios` and `make eval` |
 | **Flakiness policy**: specs assert only what code guarantees (status, close reason, validated values, missing fields, refused and corrected values, nothing invented), never wording; nothing is retried; the pass rate over N runs is the measurement | A retry would hide a regression; a rate is the honest number for a non-deterministic model |
 | **Metrics are deterministic**: extraction F1 through the real first turn; summary coverage by whole-word fact matching; WER after joining ids; no LLM-as-judge yet | Repeatable and explainable; a judge adds a second model's noise to a 98% signal |
@@ -190,10 +218,13 @@ exception or reason code, and an `errors[]` entry when a conversation exists.
 | Failure | What the customer sees | Record / exit |
 |---|---|---|
 | Ollama not running / model not pulled / not answering / erroring at startup | `Cannot start: …` with the exact fix (`ollama serve`, `ollama pull qwen3:8b`, `ollama ps` or `INTAKE_LLM_TIMEOUT_S`, restart + check the log) | nothing written, exit 2 |
+| Hosted endpoint (`openai_compatible`) at startup: key rejected / model not served / unreachable / not answering | `Cannot start: …` naming `INTAKE_LLM_API_KEY` (key never shown), `INTAKE_LLM_MODEL` + the served models, `INTAKE_LLM_BASE_URL`, or `INTAKE_LLM_TIMEOUT_S` | nothing written, exit 2 |
 | Invalid setting | `Invalid configuration: INTAKE_<NAME>: …` | exit 2 |
-| Model call fails mid-turn | nothing if the one retry works; otherwise "Sorry, I had a technical problem…" | `errors[]` stage `llm`, kind `unavailable` / `timeout` / `model_not_found` / `bad_response` (retried call marked `(retried)`) |
+| Hosted model rate limit (HTTP 429) mid-turn | nothing if the retry after the server's Retry-After (≤ 10 s) works; otherwise "Sorry, I'm getting a lot of requests right now, please try again in a moment." | `errors[]` stage `llm`, kind `rate_limited` (`(not retried: the server asked to wait N s)` when over the bound); counts toward the 3-turns-down `model_failure` close |
+| Hosted model rejects the key mid-conversation (401/403) | "Sorry, I had a technical problem…" | kind `auth_failed`, message names `INTAKE_LLM_API_KEY`, never the key |
+| Model call fails mid-turn | nothing if the one retry works; otherwise "Sorry, I had a technical problem…" | `errors[]` stage `llm`, kind `unavailable` / `timeout` / `model_not_found` / `bad_response` (retried call marked `(retried)`); hosted: 5xx → `unavailable`, 404 → `model_not_found`, non-JSON / no choices → `bad_response` |
 | Model down on 3 turns in a row | apology twice, then a goodbye line | `status: failed`, `close_reason: model_failure`, fallback summary |
-| Malformed / unknown tool call, bad arguments | nothing (tool error goes back to the model) | `malformed_tool_call` |
+| Malformed / unknown tool call, bad arguments (hosted: argument JSON that isn't an object, Groq 400 `tool_use_failed`) | nothing (tool error goes back to the model) | `malformed_tool_call` |
 | Empty reply, brief or system prompt repeated, false "submitted" claim, model-written read-back, call cap | reply built from state (asks for the next missing field) | `empty_reply`, `leaked_state_brief`, `leaked_system_prompt`, `premature_submit_claim`, `imitated_read_back`, `llm_call_cap_exceeded` (2 in a row → `incomplete`) |
 | Invalid or invented value | re-asked with a hint | `field_events` reason `bad_format`, `wrong_length`, `unknown_value`, `not_specific`, `too_long`, `empty`, `not_from_customer` |
 | Submit without read-back + clear yes, wrong end reason; any answer to the read-back that isn't a clear yes | asked to confirm (code reads the stored ticket back again) | `submit_refused` / `end_refused` with a reason code |
@@ -240,12 +271,28 @@ reports. Latest: [qwen3:8b report](docs/evals/2026-12-05-qwen3-8b.md) ·
 Conclusions: keep `qwen3:8b` (correct tickets matter more than 0.8 s per turn) and Whisper `small`
 (confidence margin over the 0.4 re-ask floor; `mps` gives it the speed).
 
+**Hosted model (TASK-013).** The same six scenarios on Groq's free tier, `qwen/qwen3.8-27b` with
+thinking off, N=3, text: **14/18 (78%)** (happy path 2/3, several fields 3/3, invalid → valid order
+number 1/3, correction after read-back 2/3, no order number → incomplete 3/3, prompt injection 3/3).
+Local qwen3:8b stays ahead on this suite (17/18). The main gap is the confirmation step: on "Yes,
+correct." the hosted model often doesn't call `submit_ticket` (3/4 misses; see improvements).
+Mean reply latency 16.4 s in the batch is the free tier's 7 000 input-tokens/min quota (91 429s,
+all retried); an unthrottled reply takes 0.3–0.5 s.
+
 ## Known issues
 
 Found by the TASK-011 review walk and not fixed yet (its two blocking findings were fixed in TASK-012):
 
 - **Ctrl-C when neither data dir is writable** exits 130 without printing the record to stderr (the
   customer is told the save failed; logged at WARNING).
+- **Groq free tier is about one conversation at a time** (TASK-013): 7 000 input tokens/min and
+  ~1.6–1.9k tokens per model call allow ~4 calls/min. Back-to-back conversations get 429s with
+  10–15 s Retry-After, over the 10 s retry bound, so the customer gets the rate-limit apology; the
+  summary call isn't retried and falls back to the code-built summary. Matters for the public demo
+  (TASK-015): a paid tier, a smaller prompt, or retrying the summary after the goodbye.
+- **qwen3.8-27b on the confirmation step** (TASK-013): it often answers "yes" to the read-back
+  without calling `submit_ticket`; code then reads back again (safe, but the customer has to say yes
+  twice). See improvement 1.
 
 ## Potential improvements
 
@@ -256,7 +303,9 @@ item can be checked by re-running `make eval`.
    the model sometimes answers in prose without `update_ticket` (`messy_rambling_first_message` 1/3).
    Since TASK-012 the old value is no longer submitted (code reads the unchanged ticket back again);
    extending the existing tool nudge to the confirming phase (message isn't a clear yes) would also get the new value saved without
-   asking again.
+   asking again. The hosted `qwen/qwen3.8-27b` (TASK-013) needs the other half: on a clear yes it
+   often answers in prose instead of calling `submit_ticket` (3 of its 4 scenario misses), so the
+   nudge should also fire on a clear yes without a `submit_ticket` call.
 2. **Description dropped from a multi-field message.** In "My hiking boots came in the wrong size,
    so it's a wrong item. Medium urgency." the model sometimes saves only category and urgency and
    then asks "what went wrong?" (`invalid_then_valid_order_number`: 1/3 in the eval, the one

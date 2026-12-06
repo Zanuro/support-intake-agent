@@ -364,3 +364,17 @@ def test_a_plain_yes_that_does_not_answer_a_read_back_confirms_nothing():
     stale = read_back_state().begin_turn("what happens next?").end_turn(call_cap_hit=False)
     assert not stale.begin_turn("yes").confirmed_by_reply
     assert not complete_state(utterance="yes").confirmed_by_reply  # never read back
+
+
+def busy_model_turn(state, said="NG-123456"):
+    return state.begin_turn(said).end_turn(call_cap_hit=False, model_busy=True)
+
+
+def test_turns_the_hosted_model_was_rate_limited_on_never_close_failed_or_use_up_re_asks():
+    state = failed_model_turn(failed_model_turn(IntakeState()))
+    for _ in range(5):  # a busy quota is not an outage: the customer can just send it again
+        state = busy_model_turn(state)
+
+    assert not state.closed
+    assert state.model_failures == 2  # neither counted nor reset by a rate-limited turn
+    assert state.attempts_left(FieldName.ORDER_NUMBER) == 3

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup chat voice web scenarios eval check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
+.PHONY: help setup chat voice web deploy scenarios eval check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -16,6 +16,9 @@ voice: ## Push-to-talk voice conversation (real local models: Ollama, Whisper, K
 PORT ?= 8000
 web: ## Web demo on http://localhost:8000 (offline Fakes by default; hosted: see README Hosting)
 	uv run uvicorn --factory intake_agent.web.composition:local_app --port $(PORT) --reload --reload-dir src
+
+deploy: ## Deploy the committed HEAD to Vercel production (git-free export; see README Hosting)
+	./scripts/deploy.sh
 
 N ?= 3
 CHANNEL ?= both

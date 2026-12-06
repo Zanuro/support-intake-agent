@@ -268,7 +268,7 @@ async def test_rate_limited_again_on_the_retry_asks_to_try_again_in_a_moment():
     outcome = await IntakeAgent(model).respond(said(TicketDraft(), "my order is NG-123456"))
 
     assert outcome.reply == RATE_LIMIT_REPLY
-    assert outcome.model_failed
+    assert outcome.model_busy and not outcome.model_failed  # a quota, not an outage
     assert [p.kind for p in outcome.problems] == ["rate_limited", "rate_limited"]
 
 
@@ -305,7 +305,7 @@ async def test_rate_limited_call_asking_for_a_longer_wait_than_allowed_is_not_re
 
     assert len(model.requests) == 1
     assert outcome.reply == RATE_LIMIT_REPLY
-    assert outcome.model_failed
+    assert outcome.model_busy and not outcome.model_failed  # a quota, not an outage
     [problem] = outcome.problems
     assert problem.kind == "rate_limited"
     assert "not retried" in problem.message and "60 s" in problem.message

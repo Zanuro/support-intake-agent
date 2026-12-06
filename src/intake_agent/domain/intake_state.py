@@ -230,11 +230,19 @@ class IntakeState(BaseModel):
             )
         return self._close(CloseReason.CONFIRMED)
 
-    def end_turn(self, *, call_cap_hit: bool, model_failed: bool = False) -> "IntakeState":
-        """Settle the phase after the customer's turn; caps may close the conversation."""
+    def end_turn(
+        self, *, call_cap_hit: bool, model_failed: bool = False, model_busy: bool = False
+    ) -> "IntakeState":
+        """Settle the phase after the customer's turn; caps may close the conversation.
+
+        `model_busy`: a hosted model refused the turn on its quota (rate limited). Not an outage,
+        so it neither counts towards nor resets `model_failures`, and it isn't a re-ask."""
         if self.closed:
             return self
-        model_failures = self.model_failures + 1 if model_failed else 0
+        if model_busy:
+            model_failures = self.model_failures
+        else:
+            model_failures = self.model_failures + 1 if model_failed else 0
         if model_failures >= self.caps.max_model_failures:
             return self.model_copy(update={"model_failures": model_failures})._close(
                 CloseReason.MODEL_FAILURE
@@ -242,7 +250,7 @@ class IntakeState(BaseModel):
         rejected = any(not r.accepted for r in self.turn_results)
         if not self.missing and not rejected:
             state = self.model_copy(update={"phase": Phase.CONFIRMING})
-        elif model_failed:  # the model, not the customer, is why nothing was accepted
+        elif model_failed or model_busy:  # the model, not the customer, is why nothing was accepted
             state = self
         else:
             state = self._count_reask()

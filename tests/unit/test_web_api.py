@@ -39,10 +39,12 @@ class Runners:
     """Builds a fresh runner per request, as a serverless function does. `scripts` are the chat
     model responses of each request in order; once used up, the unscripted (offline) Fake."""
 
-    def __init__(self, *scripts, clock=None):
+    def __init__(self, *scripts, clock=None, memory=None):
         self.scripts = list(scripts)
         self.clock = clock or FakeClock(NOW)
         self.built = 0
+        self.memory = memory
+        self.ids = SequentialIds()  # with memory: every conversation needs its own id
 
     @asynccontextmanager
     async def open(self):
@@ -52,9 +54,10 @@ class Runners:
             agent=IntakeAgent(FakeChatModel(script), retry_delay_s=0),
             repository=InMemoryConversationRepository(),
             clock=self.clock,
-            ids=SequentialIds(),
+            ids=self.ids if self.memory is not None else SequentialIds(),
             ticket_ids=SequentialIds(prefix="TKT"),
             summariser=Summariser(FakeChatModel(), timeout_s=5),
+            memory=self.memory,
         )
 
 
@@ -74,7 +77,15 @@ OFFLINE = Health(ok=True, mode="offline", chat_model="fake-scripted", stt_model=
 
 
 def client_for(
-    runners=None, *, stt=None, clock=None, limiter=None, health=OFFLINE, problems=(), bot_check=None
+    runners=None,
+    *,
+    stt=None,
+    clock=None,
+    limiter=None,
+    health=OFFLINE,
+    problems=(),
+    bot_check=None,
+    stats=None,
 ):
     async def check_health():
         return health
@@ -88,6 +99,7 @@ def client_for(
         health=check_health,
         problems=problems,
         bot_check=bot_check or NoBotCheck(),
+        stats=stats,
     )
     return TestClient(create_app(services), raise_server_exceptions=False)
 

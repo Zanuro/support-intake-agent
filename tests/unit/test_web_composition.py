@@ -474,3 +474,60 @@ def test_only_one_turnstile_key_makes_the_demo_unavailable_naming_both():
     assert health.status_code == 503
     problem = " ".join(health.json()["problems"])
     assert "INTAKE_TURNSTILE_SITE_KEY" in problem and "INTAKE_TURNSTILE_SECRET" in problem
+
+
+def test_stats_are_off_by_default_and_health_says_so():
+    from intake_agent.web.composition import app_from_settings
+
+    client = TestClient(app_from_settings(offline_settings()))
+
+    assert client.get("/api/health").json()["stats"] == "off"
+    assert client.get("/api/stats").json() == {"enabled": False, "days": []}
+
+
+def test_postgres_stats_without_a_database_url_make_the_demo_unavailable_naming_it():
+    from intake_agent.web.composition import app_from_settings
+
+    client = TestClient(app_from_settings(offline_settings(stats="postgres")))
+
+    health = client.get("/api/health")
+
+    assert health.status_code == 503
+    assert any("INTAKE_STATS" in p and "DATABASE_URL" in p for p in health.json()["problems"])
+
+
+def test_postgres_stats_that_cannot_connect_never_fail_a_conversation(caplog):
+    from intake_agent.web.composition import app_from_settings
+
+    settings = offline_settings(
+        stats="postgres",
+        memory_database_url=SecretStr("postgresql://intake:pw-not-shown@127.0.0.1:1/x"),
+        rate_limit_timeout_s=1.0,
+    )
+    client = TestClient(app_from_settings(settings))
+
+    start = client.post("/api/start")
+    stats = client.get("/api/stats")
+
+    assert start.status_code == 200
+    assert "stats write failed" in caplog.text and "pw-not-shown" not in caplog.text
+    assert stats.status_code == 503 and stats.json()["error"] == "stats_unavailable"
+    assert client.get("/api/health").json()["stats"] == "postgres"
+
+
+def test_sentry_reporting_starts_only_with_a_dsn_read_from_sentry_dsn(monkeypatch):
+    from intake_agent.web.composition import app_from_environment
+
+    started: list[tuple[str | None, str | None]] = []
+
+    def report(dsn, environment):
+        started.append((dsn.get_secret_value() if dsn else None, environment))
+        return dsn is not None
+
+    monkeypatch.setenv("SENTRY_DSN", "https://public@sentry.example/1")
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    app_from_environment(lambda: Settings(_env_file=None), report=report)
+    monkeypatch.delenv("SENTRY_DSN")
+    app_from_environment(lambda: Settings(_env_file=None), report=report)
+
+    assert started == [("https://public@sentry.example/1", "production"), (None, "production")]

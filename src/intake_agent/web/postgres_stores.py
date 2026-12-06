@@ -1,5 +1,5 @@
 """The web's operational stores in Postgres (TASK-033), in the same Neon database as memory:
-rate-limit counters shared by every serverless instance.
+rate-limit counters shared by every serverless instance, and daily aggregate counters (stats).
 
 Like the memory store (TASK-024): a short-lived connection per call (instances freeze between
 requests), no prepared statements (Neon's pooled URL), tables created on first use, and a failure
@@ -8,16 +8,19 @@ message with the error class and SQLSTATE only: the URL holds the password.
 
 import asyncio
 import re
-from collections.abc import Awaitable, Callable, Sequence
-from datetime import datetime
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from datetime import date, datetime
 
 import psycopg
 from psycopg import sql
 from pydantic import SecretStr
 
 from intake_agent.web.ratelimit import DEFAULT_TIMEOUT_S, Counter, RateLimitStoreError
+from intake_agent.web.stats import MetricCount, StatsStoreError
 
 RATE_LIMIT_TABLE = "intake_rate_limits"
+STATS_TABLE = "intake_stats_daily"
+STATS_KEEP_DAYS = 90
 _TABLE_NAME = re.compile(r"[a-z_][a-z0-9_]{0,62}")
 
 
@@ -104,6 +107,69 @@ class PostgresRateLimitStore:
         except _DatabaseError as exc:
             raise RateLimitStoreError(f"rate limit {exc}") from exc
         return [counts[counter.key] for counter in counters]
+
+
+class PostgresStatsStore:
+    """`(day, metric, count)`: one row per UTC day and metric name (code-defined names only, never
+    customer data). A write adds one request's counts in one upsert and drops days older than
+    `keep_days` in the same statement."""
+
+    def __init__(
+        self,
+        url: SecretStr,
+        *,
+        timeout_s: float = DEFAULT_TIMEOUT_S,
+        table: str = STATS_TABLE,
+        keep_days: int = STATS_KEEP_DAYS,
+    ) -> None:
+        self._table = _table(table)
+        self._keep_days = keep_days
+        schema = [
+            sql.SQL(
+                "CREATE TABLE IF NOT EXISTS {} (day date NOT NULL, metric text NOT NULL, "
+                "count bigint NOT NULL, PRIMARY KEY (day, metric))"
+            ).format(self._table)
+        ]
+        self._db = _Database(url, timeout_s, schema)
+
+    async def add(self, day: date, counts: Mapping[str, int]) -> None:
+        if not counts:
+            return
+        names = sorted(counts)  # one lock order: no deadlock between rows
+        values = sql.SQL(", ").join(sql.SQL("(%s, %s, %s)") for _ in names)
+        query = sql.SQL(
+            "WITH pruned AS (DELETE FROM {table} WHERE day < %s) "
+            "INSERT INTO {table} (day, metric, count) VALUES {values} "
+            "ON CONFLICT (day, metric) DO UPDATE SET count = {table}.count + EXCLUDED.count"
+        ).format(table=self._table, values=values)
+        params: list[object] = [date.fromordinal(day.toordinal() - self._keep_days)]
+        for name in names:
+            params += [day, name, counts[name]]
+
+        async def upsert(connection: psycopg.AsyncConnection) -> None:
+            await connection.execute(query, params)
+
+        try:
+            await self._db.run(upsert)
+        except _DatabaseError as exc:
+            raise StatsStoreError(f"stats {exc}") from exc
+
+    async def read(self, since: date) -> list[MetricCount]:
+        query = sql.SQL(
+            "SELECT day, metric, count FROM {} WHERE day >= %s ORDER BY day DESC, metric"
+        ).format(self._table)
+
+        async def select(connection: psycopg.AsyncConnection) -> list[MetricCount]:
+            cursor = await connection.execute(query, (since,))
+            return [
+                MetricCount(day=day, metric=str(name), count=int(count))
+                for day, name, count in await cursor.fetchall()
+            ]
+
+        try:
+            return await self._db.run(select)
+        except _DatabaseError as exc:
+            raise StatsStoreError(f"stats {exc}") from exc
 
 
 def _described(error: psycopg.Error) -> str:

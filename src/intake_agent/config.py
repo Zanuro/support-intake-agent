@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     use_fakes: bool = True  # false = the real LLM (llm_provider: local Ollama by default)
     # Log level on stderr. Warnings name only the failure kind; customer text is logged at DEBUG.
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "WARNING"
+    # Web (TASK-033): plain text lines, or one JSON object per line (Vercel). One summary line per
+    # API request is always logged, whatever the level.
+    log_format: Literal["text", "json"] = "text"
     data_dir: Path = Path("data/conversations")
     # Where a conversation is saved when data_dir can't be written (PRD error matrix).
     fallback_data_dir: Path = Path(tempfile.gettempdir()) / "support-intake-agent" / "conversations"
@@ -99,6 +102,19 @@ class Settings(BaseSettings):
     turnstile_site_key: str | None = None
     turnstile_secret: SecretStr | None = None
     turnstile_timeout_s: float = Field(default=3.0, gt=0)  # slower = Turnstile down: fail open
+    # Daily aggregate counters (TASK-033): off, or postgres (memory_database_url) for /api/stats.
+    stats: Literal["off", "postgres"] = "off"
+    # Optional error reporting (TASK-033): Sentry's own variable names; empty DSN = off.
+    sentry_dsn: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("sentry_dsn", "INTAKE_SENTRY_DSN", "SENTRY_DSN"),
+    )
+    sentry_environment: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "sentry_environment", "INTAKE_SENTRY_ENVIRONMENT", "SENTRY_ENVIRONMENT", "VERCEL_ENV"
+        ),
+    )
 
     # Memory across sessions (PRD 005): off (default: tests, evals, scenarios start blank), files
     # (memory_dir; `make chat` / `make voice` pass it), postgres (Neon via Vercel: the web demo,
@@ -152,6 +168,8 @@ class Settings(BaseSettings):
         "rate_limit_secret",
         "turnstile_site_key",
         "turnstile_secret",
+        "sentry_dsn",
+        "sentry_environment",
         "memory_rest_url",
         "memory_rest_token",
         "memory_database_url",

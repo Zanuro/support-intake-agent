@@ -15,6 +15,8 @@ from pydantic import BaseModel
 
 from intake_agent.session import SessionClosedError
 from intake_agent.session_token import InvalidSessionTokenError
+from intake_agent.web.error_reporting import report_unexpected
+from intake_agent.web.observe import note_refusal
 
 log = logging.getLogger("intake_agent.web")
 
@@ -78,30 +80,36 @@ async def _unexpected_errors(
         where = "".join(traceback.format_tb(exc.__traceback__))
         name, method, path = type(exc).__name__, request.method, request.url.path
         log.error("unexpected %s in %s %s\n%s", name, method, path, where)
+        report_unexpected(exc)  # Sentry, when SENTRY_DSN is set (scrubbed before it leaves)
+        note_refusal(request, "internal")
         return refused(HTTP_INTERNAL_ERROR, "internal", INTERNAL_LINE)
 
 
-async def _invalid_session(_: Request, exc: Exception) -> Response:
+async def _invalid_session(request: Request, exc: Exception) -> Response:
     reason = exc.reason if isinstance(exc, InvalidSessionTokenError) else type(exc).__name__
     log.info("refused a session token: %s", reason)
+    note_refusal(request, "invalid_session")
     return refused(HTTP_BAD_REQUEST, "invalid_session", SESSION_EXPIRED)
 
 
-async def _malformed(_: Request, exc: Exception) -> Response:
+async def _malformed(request: Request, exc: Exception) -> Response:
     """FastAPI's default 422 echoes the input (customer text); only the places go to the log."""
     errors = exc.errors() if isinstance(exc, RequestValidationError) else []
     where = sorted({".".join(str(part) for part in e["loc"]) for e in errors})
     log.info("refused a malformed request: %s", ", ".join(where))
+    note_refusal(request, "bad_request")
     return refused(HTTP_BAD_REQUEST, "bad_request", BAD_REQUEST)
 
 
-async def _closed(_: Request, exc: Exception) -> Response:
+async def _closed(request: Request, exc: Exception) -> Response:
     log.info("refused a turn: %s", exc)
+    note_refusal(request, "conversation_closed")
     return refused(HTTP_CONFLICT, "conversation_closed", CONVERSATION_CLOSED)
 
 
-async def _refused(_: Request, exc: Exception) -> Response:
+async def _refused(request: Request, exc: Exception) -> Response:
     if not isinstance(exc, RequestRefusedError):  # registered for RequestRefusedError only
         raise exc
     log.info("refused a request: %s", exc.error)
+    note_refusal(request, exc.error)
     return refused(exc.status, exc.error, exc.line, exc.headers)

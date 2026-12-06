@@ -39,9 +39,12 @@ from intake_agent.speech.hosted_stt import OpenAICompatibleSpeechToText
 from intake_agent.storage import InMemoryConversationRepository
 from intake_agent.web.app import Health, WebServices, create_app
 from intake_agent.web.bot_check import BotCheck, NoBotCheck, TurnstileCheck
+from intake_agent.web.error_reporting import init_error_reporting
 from intake_agent.web.limits import SlidingWindowLimiter
-from intake_agent.web.postgres_stores import PostgresRateLimitStore
+from intake_agent.web.observe import configure_logging
+from intake_agent.web.postgres_stores import PostgresRateLimitStore, PostgresStatsStore
 from intake_agent.web.ratelimit import InMemoryRateLimitStore, RateLimitStore, SharedRateLimiter
+from intake_agent.web.stats import StatsStore
 
 log = logging.getLogger("intake_agent.web")
 
@@ -53,15 +56,25 @@ NO_LIMIT_DATABASE = (
     "INTAKE_RATE_LIMIT_STORE=postgres needs a database. Fix: set DATABASE_URL (the Neon "
     "integration sets it), POSTGRES_URL or INTAKE_MEMORY_DATABASE_URL."
 )
+NO_STATS_DATABASE = (
+    "INTAKE_STATS=postgres needs a database. Fix: set DATABASE_URL (the Neon integration sets "
+    "it), POSTGRES_URL or INTAKE_MEMORY_DATABASE_URL, or INTAKE_STATS=off."
+)
 HALF_TURNSTILE = (
     "Bot protection needs both INTAKE_TURNSTILE_SITE_KEY and INTAKE_TURNSTILE_SECRET. Fix: set "
     "both (Cloudflare dashboard → Turnstile), or neither to switch it off."
 )
 
 
-def app_from_environment(load: Callable[[], Settings] = Settings) -> FastAPI:
+ReportingStarter = Callable[[SecretStr | None, str | None], bool]
+
+
+def app_from_environment(
+    load: Callable[[], Settings] = Settings, report: ReportingStarter = init_error_reporting
+) -> FastAPI:
     """Vercel's entry: settings from the environment. An invalid one doesn't crash the function:
-    the demo says it is unavailable and /api/health names the setting (never its value)."""
+    the demo says it is unavailable and /api/health names the setting (never its value).
+    `report` starts the optional error reporting (Sentry when SENTRY_DSN is set)."""
     try:
         settings = load()
     except ValidationError as exc:
@@ -69,7 +82,9 @@ def app_from_environment(load: Callable[[], Settings] = Settings) -> FastAPI:
         problem = f"Invalid setting(s): {', '.join(names)}. Fix the INTAKE_* environment variables."
         log.error("cannot start the web demo: invalid setting(s) %s", ", ".join(names))
         return create_app(_unavailable(problem))
-    logging.basicConfig(level=settings.log_level, format="%(levelname)s %(name)s: %(message)s")
+    configure_logging(settings.log_level, settings.log_format)
+    if report(settings.sentry_dsn, settings.sentry_environment):
+        log.info("error reporting to Sentry is on")
     return app_from_settings(settings)
 
 
@@ -108,12 +123,14 @@ def services_from_settings(
     memory, memory_problems = _memory(settings, transport)
     limit_store, limit_problems = _rate_limit_store(settings)
     bot_check, bot_problems = _bot_check(settings, transport)
+    stats, stats_problems = _stats_store(settings)
     problems = (
         _config_problems(settings)
         + knowledge_problems
         + memory_problems
         + limit_problems
         + bot_problems
+        + stats_problems
     )
     secret = _session_secret(settings)
     recogniser = _recogniser(settings, transport)
@@ -150,6 +167,7 @@ def services_from_settings(
             memory=settings.memory if memory is not None else "off",
             rate_limit=settings.rate_limit_store,
             turnstile_site_key=bot_check.site_key,
+            stats=settings.stats,
         )
 
     return WebServices(
@@ -171,6 +189,7 @@ def services_from_settings(
         health=health,
         problems=tuple(problems),
         bot_check=bot_check,
+        stats=stats,
     )
 
 
@@ -212,6 +231,19 @@ def _rate_limit_store(settings: Settings) -> tuple[RateLimitStore, list[str]]:
         settings.memory_database_url, timeout_s=settings.rate_limit_timeout_s
     )
     return store, []
+
+
+def _stats_store(settings: Settings) -> tuple[StatsStore | None, list[str]]:
+    """Daily aggregate counters in Postgres (the memory database) when INTAKE_STATS=postgres.
+    Writes share the rate limit's short timeout and fail open."""
+    if settings.stats == "off":
+        return None, []
+    if settings.memory_database_url is None:
+        log.error("cannot start the web demo: %s", NO_STATS_DATABASE)
+        return None, [NO_STATS_DATABASE]
+    return PostgresStatsStore(
+        settings.memory_database_url, timeout_s=settings.rate_limit_timeout_s
+    ), []
 
 
 def _bot_check(

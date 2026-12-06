@@ -4,6 +4,10 @@ it is meant to show (I/O edge: `say`, the speech models, the chat model, files).
 A run is one real conversation through the file-driven voice channel, as `make voice` holds it
 with `INTAKE_VOICE_INPUT_DIR` / `INTAKE_VOICE_OUTPUT_DIR`: the customer's lines spoken into WAV
 clips by macOS `say`, the replies spoken by Kokoro into WAV files. Nothing is edited afterwards.
+
+Every run has memory across sessions on (TASK-027): JSON files in its own `memory/` folder, blank,
+or for a returning customer a copy of the folder the earlier conversation's kept run left. So a
+discarded attempt's notes never reach another run, and each `make demo` starts blank.
 """
 
 import asyncio
@@ -12,8 +16,9 @@ import shutil
 from collections.abc import Awaitable, Callable
 from functools import partial
 from pathlib import Path
+from typing import Protocol
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, SecretStr
 
 from intake_agent.config import Settings
 from intake_agent.demo.spec import DemoConversation, judge
@@ -22,6 +27,10 @@ from intake_agent.domain.record import ConversationRecord
 from intake_agent.factory import open_session_runner, open_voice_channel
 from intake_agent.scenarios.clips import ClipGenerationError, say_clips
 from intake_agent.scenarios.runner import RecordNotSavedError
+
+# The demo's memory keys are hashed with their own secret, never one from `.env`: a kept run's
+# notes stay readable by a later `make demo ONLY=…` whatever the environment.
+DEMO_MEMORY_SECRET = SecretStr("intake-agent-demo-memory")
 
 
 class HeldRun(BaseModel):
@@ -33,6 +42,7 @@ class HeldRun(BaseModel):
     record_path: Path
     clips: list[Path]
     replies: list[Path]
+    memory_dir: Path | None = None  # the run's memory as it closed (TASK-027)
 
 
 class Accepted(BaseModel):
@@ -51,7 +61,12 @@ class NotRecordedError(Exception):
     """No attempt showed the conversation's outcome; the message names the last problems."""
 
 
-type Hold = Callable[[DemoConversation, Path], Awaitable[HeldRun]]
+class Hold(Protocol):
+    """Holds one run in `folder`, its memory starting as a copy of `memory_from` (else blank)."""
+
+    def __call__(
+        self, conversation: DemoConversation, folder: Path, *, memory_from: Path | None = None
+    ) -> Awaitable[HeldRun]: ...
 
 
 async def record_until_shown(
@@ -61,18 +76,22 @@ async def record_until_shown(
     attempts: int,
     hold: Hold,
     report: Callable[[str], None],
+    earlier: HeldRun | None = None,
 ) -> Accepted:
     """The first of up to `attempts` runs (each in `folder/attempt-N`) that shows what the
     conversation must show and whose audio pairs with its turns. A missing tool or model
-    (StartupError, ClipToolUnavailableError) is raised at once: retrying can't fix it."""
+    (StartupError, ClipToolUnavailableError) is raised at once: retrying can't fix it.
+    `earlier`: the kept run of the conversation this one `returns_after`; every attempt starts
+    from its memory and is judged against its record."""
     problems: list[str] = []
+    memory_from = earlier.memory_dir if earlier is not None else None
     for attempt in range(1, attempts + 1):
         try:
-            run = await hold(conversation, folder / f"attempt-{attempt}")
+            run = await hold(conversation, folder / f"attempt-{attempt}", memory_from=memory_from)
         except (ClipGenerationError, RecordNotSavedError) as exc:
             problems = [f"crashed: {type(exc).__name__}: {exc}"]
         else:
-            problems = judge(run.record, conversation)
+            problems = judge(run.record, conversation, earlier.record if earlier else None)
             try:
                 beats = pair_audio(run.record, run.clips, run.replies)
             except UnpairedAudioError as exc:
@@ -99,14 +118,21 @@ def voice_hold(settings: Settings) -> Hold:
 
 
 async def hold_by_voice(
-    conversation: DemoConversation, folder: Path, *, settings: Settings
+    conversation: DemoConversation,
+    folder: Path,
+    *,
+    settings: Settings,
+    memory_from: Path | None = None,
 ) -> HeldRun:
     """Speak the lines into `folder/clips`, hold the conversation, replies into
-    `folder/replies`, the record into `folder/records`. A folder left by an earlier
-    `make demo` is replaced. Raises StartupError / ClipToolUnavailableError when a tool or model
-    is missing, ClipGenerationError / RecordNotSavedError when this run broke."""
+    `folder/replies`, the record into `folder/records`, memory in `folder/memory` (a copy of
+    `memory_from`, else blank). A folder left by an earlier `make demo` is replaced. Raises
+    StartupError / ClipToolUnavailableError when a tool or model is missing,
+    ClipGenerationError / RecordNotSavedError when this run broke."""
     await asyncio.to_thread(_fresh, folder)
     clips_dir, replies_dir, records = folder / "clips", folder / "replies", folder / "records"
+    memory = folder / "memory"
+    await asyncio.to_thread(fresh_memory, memory, memory_from)
     clips = await say_clips(conversation.spoken, clips_dir, voice=conversation.voice)
     here = settings.model_copy(
         update={
@@ -114,6 +140,9 @@ async def hold_by_voice(
             "voice_output_dir": replies_dir,
             "data_dir": records,
             "fallback_data_dir": records,
+            "memory": "files",
+            "memory_dir": memory,
+            "memory_secret": DEMO_MEMORY_SECRET,
         }
     )
     channel = await open_voice_channel(here, output=io.StringIO())
@@ -129,6 +158,7 @@ async def hold_by_voice(
         record_path=Path(saved_to),
         clips=clips,
         replies=replies,
+        memory_dir=memory,
     )
 
 
@@ -136,3 +166,13 @@ def _fresh(folder: Path) -> None:
     if folder.exists():
         shutil.rmtree(folder)
     (folder / "clips").mkdir(parents=True)
+
+
+def fresh_memory(target: Path, source: Path | None) -> None:
+    """`target` as a blank memory folder, or as a copy of `source` (left untouched)."""
+    if target.exists():
+        shutil.rmtree(target)
+    if source is None:
+        target.mkdir(parents=True)
+    else:
+        shutil.copytree(source, target)

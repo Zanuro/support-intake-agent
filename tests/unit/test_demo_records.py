@@ -21,14 +21,21 @@ def test_every_demo_conversation_has_its_record_and_nothing_else_is_published():
     assert sorted(p.stem for p in RECORDS.glob("*.json")) == sorted(CONVERSATIONS)
 
 
+def stored(name: str) -> ConversationRecord:
+    return ConversationRecord.model_validate_json(
+        (RECORDS / f"{name}.json").read_text(encoding="utf-8")
+    )
+
+
 @pytest.mark.parametrize("name", sorted(CONVERSATIONS))
 def test_each_record_is_schema_v1_and_shows_what_its_conversation_is_meant_to(name):
-    text = (RECORDS / f"{name}.json").read_text(encoding="utf-8")
-    record = ConversationRecord.model_validate_json(text)
+    record = stored(name)
+    returns_after = CONVERSATIONS[name].returns_after
+    earlier = stored(returns_after) if returns_after else None  # the published earlier record
 
     assert record.schema_version == SCHEMA_VERSION
     assert record.channel == "voice" and record.summary is not None
-    assert judge(record, CONVERSATIONS[name]) == []
+    assert judge(record, CONVERSATIONS[name], earlier) == []
     assert record.ticket is not None
     assert record.ticket.model_dump(exclude={"ticket_id"}) == record.draft.model_dump()
     assert record.metadata.models["chat"] == "qwen3:8b"  # recorded on the local stack

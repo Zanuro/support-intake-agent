@@ -29,6 +29,8 @@ PANEL_LABELS: dict[FieldName, str] = {
     FieldName.CUSTOMER_NAME: "Name",
     FieldName.CONTACT_EMAIL: "Email",
 }
+EARLIER_TICKET = "Earlier ticket"  # memory across sessions (TASK-027), below the fields
+EARLIER_CONTACT = "Earlier contact"  # the same, when that conversation filed no ticket
 PANEL_VALUE_CHARS = 40  # a longer value (the description) is shortened with "…"
 # Video timing and caption size (scripts/make_demo.py draws 1280x720 frames with these).
 TITLE_SECONDS = 3.5  # a conversation's title card
@@ -56,7 +58,7 @@ class Panel(BaseModel):
 
     status: str
     rows: list[PanelRow]
-    notes: list[str]  # refused values, corrections, knowledge-base lookups of the turn answered
+    notes: list[str]  # refused values, corrections, lookups, memory, of the turn answered
     ticket_id: str | None
 
 
@@ -132,17 +134,52 @@ def panel_at(record: ConversationRecord, index: int) -> Panel:
         for lookup in record.kb_lookups
         if since < lookup.turn < index
     ]
+    earlier, memory_notes = _memory(record, index, since)
     last = index == record.turns[-1].index if record.turns else False
     return Panel(
         status=str(record.status) if last else IN_PROGRESS,
         rows=[
-            PanelRow(label=PANEL_LABELS[name], value=_shown(name, filled[name]))
-            for name in PANEL_LABELS
-            if name in filled
+            *(
+                PanelRow(label=PANEL_LABELS[name], value=_shown(name, filled[name]))
+                for name in PANEL_LABELS
+                if name in filled
+            ),
+            *earlier,
         ],
-        notes=notes,
+        notes=[*notes, *memory_notes],
         ticket_id=record.ticket.ticket_id if last and record.ticket is not None else None,
     )
+
+
+def _memory(record: ConversationRecord, index: int, since: int) -> tuple[list[PanelRow], list[str]]:
+    """From the agent turn that says the recall (`recall.asked_turn`): the earlier contact, and
+    once the customer's answer is read, whether the record was linked to it."""
+    recall = record.recall
+    if recall is None or recall.asked_turn is None or not recall.contacts:
+        return [], []
+    asked, answer = recall.asked_turn, recall.asked_turn + 1
+    if index < asked:
+        return [], []
+    contact = recall.contacts[0]
+    label = EARLIER_TICKET if contact.ticket_id else EARLIER_CONTACT
+    earlier = contact.ticket_id or "unfinished"
+    answered = index > answer
+    if answered and recall.same_issue:
+        value = f"{earlier} · linked, same issue"
+    else:
+        value = f"{earlier} · {_words(contact.category)}" if contact.category else earlier
+    notes = []
+    if index == asked:
+        matched = " (email matches)" if contact.email_matched else ""
+        what = f"earlier ticket {earlier}" if contact.ticket_id else "an unfinished earlier request"
+        notes.append(f"memory: recalled {what}{matched}")
+    if answered and since < answer and recall.same_issue is not None:
+        linked = ", ".join(record.related_ticket_ids or record.previous_conversation_ids)
+        notes.append(
+            f"same issue: linked to {linked}" if recall.same_issue else "something new: not linked"
+        )
+    row = PanelRow(label=label, value=textwrap.shorten(value, PANEL_VALUE_CHARS, placeholder="…"))
+    return [row], notes
 
 
 def _previous_agent_turn(record: ConversationRecord, index: int) -> int:

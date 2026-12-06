@@ -613,3 +613,17 @@
   urgency: "Actually, the urgency is high, not medium" acknowledged in prose. Fixed with a narrow code backstop
   (`stated_urgency`, confirming turns the model answered only). An earlier prose-only test pinned the old
   defensive read-back; updated to expect the saved correction.
+
+## TASK-027 — Recorded demo: returning customer (2026-12-06)
+- Fourth demo conversation shows B4 by voice: the happy-path customer calls back with the same order number
+  + email; code says the earlier ticket with its issue line, "Yes, it's the same stove" links the new ticket.
+- Memory per attempt (`<attempt>/memory`, blank, fixed demo secret); a `returns_after` conversation starts
+  each attempt from a copy of the earlier kept run's memory and is judged against that kept record. One
+  shared folder per run would have let discarded attempts' notes (same order number) be recalled instead.
+  `ONLY=happy_path` also redoes `returning_customer`.
+- Happy path now gives an email (the issue line is said only when the email matches, TASK-024).
+- Whisper (small) merged "hiker at example dot com" into "hikeretexample.com" and heard "4 8" as "4a"
+  after "it's me again" → probed variants in a scratch script: writing `hiker@example.com` for `say` and
+  grouping "N G, 4 8 2, 9 1 3" transcribe cleanly. Dry run through the scenarios CLI: text 2/2, voice 2/2.
+- `make demo`: all 4 kept on attempt 1; video 340 s (5.7 min), 6.3 MB; ~2.5 min wall.
+- Known: qwen3:8b reused the earlier ticket's description for the new ticket (same issue, so harmless).

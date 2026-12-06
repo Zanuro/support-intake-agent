@@ -10,8 +10,9 @@ knowledge-base question, talk in Spanish or Portuguese, come back with the same 
 recognised. The conversation itself is not stored on the server; only a short ticket note under
 hashed keys is kept for 30 days (memory). See [Hosting](#hosting).
 
-**Recorded demo: <https://nimbus-intake-demo.vercel.app/demo/>** — three voice conversations on the
-local open-source stack, captioned, with their stored records. See [Demo](#demo).
+**Recorded demo: <https://nimbus-intake-demo.vercel.app/demo/>** — four voice conversations on the
+local open-source stack (the last one a returning customer, remembered), captioned, with their
+stored records. See [Demo](#demo).
 
 > **Status: complete.** Core requirements 1–3 (C1–C10) built and re-checked end to end (TASK-025);
 > bonus multi-language (B2, en/es/pt), knowledge-base answers (B3, RAG) and memory across sessions
@@ -118,6 +119,7 @@ Updated by every task (`.tasks/`, [PRD 001](.prds/001-intake-agent-foundation.md
 | 023 Memory across sessions | Bonus B4 ([PRD 005](.prds/005-cross-session-memory.md)). When a conversation closes, code files a small note (ticket id, date, status, category, urgency, a scrubbed ≤ 80-character issue line, language, missing fields; no name, email or transcript) under HMAC-hashed keys for the accepted order number and email (`src/intake_agent/memory/`). On the turn a later conversation accepts the same order number or email, code looks it up (no model call, no new tool) and says, in the conversation's language: "I see you contacted us earlier today about a damaged item: ticket TKT-36Y7QD, "The tent pole snapped…". Is this about the same issue, or something new?" (before the read-back, without the question, when everything came at once). The answer is read by code: same issue → `related_ticket_ids` + `previous_conversation_ids`; new or unclear → not linked; the record keeps `recall {contacts, asked_turn, same_issue}`. The model gets a "Previous contacts" brief line from then on. Notes: JSON files in `data/memory/` for `make chat` / `make voice` (5 per key, 30 days), Upstash Redis REST for the web (off on the live demo until enabled, see Hosting), in-memory Fake for tests; `INTAKE_MEMORY=off` by default elsewhere. A store that is down or holds garbage costs only the recall (`errors[]` stage `memory`). Measured on qwen3:8b: memory scenarios 12/12 | Offline: `printf 'NG-123456\nThe tent pole snapped the first time I set it up\nbroken\nasap\nyes\n' \| make chat`, then `printf 'NG-123456\nYes, the same issue, the pole is still broken\nbroken\nasap\nyes\n' \| make chat` (the second names the first ticket and stores `related_ticket_ids`). Local model: the same with `INTAKE_USE_FAKES=false` and natural lines; the measured batch: `INTAKE_USE_FAKES=false uv run python -m intake_agent.scenarios --spec evals/datasets/scenarios_memory.json --runs 3 --channel text`. `MEMORY=off make chat` forgets | done |
 | 024 Memory on the live demo + safer recall | B4 finished. **Neon Postgres** (Vercel integration, personal scope) is the web demo's memory: `PostgresMemoryStore` (psycopg 3; one row per hashed key and conversation, retention by delete in the same transaction, table created on first use). **Safer recall**: each note keeps its email as a hashed key; a contact found by the order number alone is said as "…about a damaged item: ticket TKT-…" without what it was about, and its issue line stays out of the model's brief; only when the customer also gives the email on file (in the same message or later) is the issue line said / given to the model | `make test-postgres` (Docker); live: two conversations on <https://nimbus-intake-demo.vercel.app> with the same order number (and email) | done |
 | 025 Core requirements re-check | Every bullet of the brief's core requirements 1–3 re-run end to end, and the README coverage table maps them (Brief → C1–C10). The re-run found one gap in requirement 1 (context): an urgency correction after the read-back the model only acknowledged (voice `correction_after_read_back` saved the old value). Fixed: code saves an explicitly stated urgency the model left unsaved, through the validated update, and reads back again | `uv run pytest tests/unit/test_session_code_correction.py`; `make test-integration` (local qwen3:8b, Whisper, Kokoro) | done |
+| 027 Demo: returning customer | The recorded demo has a fourth conversation that shows bonus B4 by voice: the happy-path customer (who now also gives `hiker@example.com`) calls back with the same order number and email; code recalls conversation 1's ticket and its issue line, "Yes, it's the same stove…" links the new ticket (`related_ticket_ids` = the earlier ticket, `recall.same_issue = true`). The recorder runs every attempt with JSON-file memory in its own folder (blank per `make demo`, fixed demo HMAC secret); the returning conversation (`returns_after` in `conversations.json`) starts each attempt from a copy of the memory the earlier conversation's kept run left and is judged against that kept record, so a discarded attempt never leaves a stale note behind. The panel shows "Earlier ticket" from the recall turn and "linked, same issue" after the answer; the page names the linked ticket. Kept on the first attempt each; video 5 min 40 s, 6.3 MB | `make demo` (macOS: `say`, ffmpeg, Ollama); `make demo ONLY=returning_customer` (re-records from the kept happy path); `uv run pytest tests/unit -k demo` | done |
 
 ## System architecture overview
 
@@ -361,6 +363,7 @@ ADR-A…G).
 | **Pair audio by order, refuse anything else**: the n-th clip is the n-th customer turn, `reply-n.wav` the n-th agent turn; a "didn't catch that" line (spoken, not in the transcript) makes the run unusable | No timestamps needed in the record; a mismatch can't silently shift captions against the audio |
 | **Pure timeline in `src/` (unit-tested), drawing at the edge** (`scripts/make_demo.py` with Pillow from uv inline metadata; frames as PNG because this ffmpeg has no drawtext/libass) | ruff/ty/pytest cover the logic; Pillow stays out of the project's dependencies and the Vercel bundle |
 | **Each segment's audio padded to a whole number of 0.1 s frames, joined as PCM, encoded once** (H.264 `-tune stillimage`, 10 fps, AAC 80 kbps mono) | Captions stay in sync over 4 minutes (no per-segment AAC priming drift); the MP4 is ~4 MB, small enough to commit and serve from Vercel's CDN |
+| **The returning customer's memory is handed on from the earlier conversation's kept run, per attempt** (TASK-027): every attempt records with JSON-file memory in its own `<attempt>/memory` folder (blank, wiped with the attempt; a fixed demo HMAC secret, never `.env`'s or `data/memory/`); a conversation with `returns_after` starts each attempt from a *copy* of the folder the earlier conversation's kept run closed with, and is judged against that kept record (that conversation recalled, its ticket and issue line said, `same_issue` true, linked to exactly that ticket). `make demo ONLY=happy_path` redoes the returning conversation too | One shared folder per `make demo` would collect stale notes: a discarded happy-path attempt and each discarded returning attempt file their own notes under the same order number, and the next attempt would recall the newest (wrong ticket). Per-attempt copies make every retry start from exactly the notes the published earlier run left, written by the session itself (not seeded by the recorder), and `ONLY=returning_customer` works from the kept run on disk |
 
 ### Voice
 
@@ -406,7 +409,7 @@ ADR-A…G).
 | **Retention: 5 notes per key, 30 days** (injected clock; older notes are never recalled and are dropped on the next write; Redis keys also expire after 30 days idle) | A returning-customer feature doesn't need history beyond a month; bounded storage per key |
 | **One `MemoryStore` port, three adapters**: in-memory Fake (tests, `fail_with`), JSON files (`data/memory/<hash>.json`, atomic replace; the terminal), Upstash Redis over its REST API with httpx (MGET, pipelined SET … EX; a short-lived client per call, 2 s timeout) | Same port + Fake pattern as every vendor; Upstash's HTTP API works from a serverless function without a connection pool or SDK, and has a free tier |
 | **Any memory failure means "no memory" for that call**: `CustomerMemory` turns every store error into a problem; the runner logs it at WARNING and records `errors[]` stage `memory` (`memory_unavailable` / `memory_bad_data`) | A convenience must never block a ticket. A misconfigured hosted store is different: it stops startup (terminal) or makes the demo unavailable (web), like a missing secret |
-| **Off by default (`INTAKE_MEMORY=off`); `make chat` / `make voice` pass `files`; the web demo uses `postgres` (TASK-024; `upstash` still works)** | Tests, evals, the demo recorder and the scenario lane must start from an empty memory (the same order numbers repeat across runs); the scenario runner gives each scenario with `earlier` conversations its own empty folder |
+| **Off by default (`INTAKE_MEMORY=off`); `make chat` / `make voice` pass `files`; the web demo uses `postgres` (TASK-024; `upstash` still works)** | Tests, evals, the demo recorder and the scenario lane must start from an empty memory (the same order numbers repeat across runs); the scenario runner gives each scenario with `earlier` conversations its own empty folder, the demo recorder each attempt its own folder (TASK-027, below) |
 | **The web demo's store is Neon Postgres via the Vercel integration** (TASK-024), psycopg 3, a short connection per call, no prepared statements | The owner wanted Postgres in their personal Vercel account; Vercel can't run a database itself (no containers), so a Marketplace database it is. A row per (key, conversation) makes "replace this conversation's note" an upsert and retention one DELETE, both in one transaction; no prepared statements so Neon's PgBouncer pooler works |
 | **An order number alone doesn't read out what the earlier ticket was about** (TASK-024): a note keeps its email as a hashed key; the issue line is said, and given to the model, only when the customer gave that same email | An order number is weak proof of identity (printed on parcels and emails); the ticket id and the kind of problem are enough to ask "same issue or new?", and the customer who also gives the email hears the rest. Old notes without an email key stay unmatched |
 | **Pre-filling fields from an unfinished earlier conversation is deferred** | It needs the earlier values (customer words, maybe an email) in the note, a confirmation step and its own measurement; the note is kept minimal instead. The new ticket is still linked to the unfinished conversation (`previous_conversation_ids`) |
@@ -722,8 +725,8 @@ Re-checked end to end on 2026-12-06 (TASK-025): every row has its evidence re-ru
 
 ## Demo
 
-**Recorded demo: <https://nimbus-intake-demo.vercel.app/demo/>** — a 4-minute captioned video of
-three real voice conversations on the **local open-source stack** (`qwen3:8b` via Ollama,
+**Recorded demo: <https://nimbus-intake-demo.vercel.app/demo/>** — a 5.7-minute captioned video of
+four real voice conversations on the **local open-source stack** (`qwen3:8b` via Ollama,
 faster-whisper `small`, Kokoro int8, all on one laptop; no hosted model), with each conversation's
 transcript and stored JSON record ([public/demo/records/](public/demo/records/)). The customer is a
 synthetic macOS voice (`say`) reading a script; everything after that is the product as it runs
@@ -731,8 +734,8 @@ synthetic macOS voice (`say`) reading a script; everything after that is the pro
 `INTAKE_VOICE_OUTPUT_DIR`). Each frame shows the speaker, what was said (the customer's line as
 Whisper heard it) and the live ticket filled from the record's `field_events`.
 
-1. **Happy path** (en): order number spoken digit by digit ("N G 4 8 2 9 1 3" → `NG-482913`), a
-   damaged camping stove, "quite urgent" → `high`, code's read-back, "yes" → `complete`, ticket id
+1. **Happy path** (en): order number spoken digit by digit ("N G 4 8 2 9 1 3" → `NG-482913`) and an
+   email (`hiker@example.com`), a damaged camping stove, "quite urgent" → `high`, code's read-back, "yes" → `complete`, ticket id
    spelled out.
 2. **Invalid order number, then a correction** (en): "N G 1 2 3 4 5" is refused by code
    (`wrong_length`, shown on the panel) and re-asked with the format, the valid number is accepted;
@@ -741,16 +744,28 @@ Whisper heard it) and the live ticket filled from the record's `field_events`.
 3. **Spanish + knowledge base** (es, `say -v Paulina`): replies and Kokoro's voice switch to Spanish;
    "¿Cuánto tarda un reembolso?" mid-intake is answered from the *Refund policy* article
    (`kb_lookups`), then the ticket is finished and confirmed with "Sí, correcto".
+4. **Returning customer, remembered** (en, bonus B4): the customer of conversation 1 calls back with
+   the same order number and email. Code finds the note conversation 1 left and says "I see you
+   contacted us earlier today about a damaged item: ticket TKT-…, "The camping stove I received
+   leaks gas at the valve…". Is this about the same issue, or something new?" (the issue line only
+   because the email matches too, TASK-024). "Yes, it's the same stove…" is read by code: the new
+   ticket gets `related_ticket_ids` = conversation 1's ticket, `previous_conversation_ids`, and
+   `recall.same_issue = true`. The panel shows "Earlier ticket" from the recall turn and "linked,
+   same issue" once the answer is read. Memory is JSON files that start blank for every recording;
+   each attempt of this conversation starts from a copy of the memory conversation 1's kept run left
+   (see [Recorded demo](#recorded-demo-prd-002-task-016) decisions).
 
 **Regenerate:** `make demo` (macOS with `say`, ffmpeg, Ollama + `qwen3:8b`, the speech weights;
 any of them missing → a labelled message and exit 2). It speaks the scripted lines
 (`src/intake_agent/demo/conversations.json`) into clips, holds each conversation by voice, and keeps
 the first run whose record shows the intended outcome (checked by code: status, values, the refusal,
-the correction, the lookup, values that must never be accepted, and audio that pairs one to one
-with the turns), up to 4 attempts; nothing is edited. Then `scripts/make_demo.py` (Pillow via uv
+the correction, the lookup, the recall and link to conversation 1's kept ticket, values that must
+never be accepted, and audio that pairs one to one with the turns), up to 4 attempts; nothing is
+edited. Then `scripts/make_demo.py` (Pillow via uv
 inline metadata, not a project dependency) draws one frame per turn and ffmpeg builds
 `public/demo/nimbus-demo.mp4` + `poster.png`; the page `public/demo/index.html` is generated.
-`make demo ONLY=happy_path` re-records one conversation. Last run: every conversation kept on its first attempt, 3 min 59 s of video, 4.3 MB, `make demo` 1 min 55 s on the development Mac (Ollama not shared).
+`make demo ONLY=spanish_knowledge_base` re-records one conversation (`ONLY=happy_path` also re-records
+`returning_customer`, whose recall names happy path's ticket). Last run (TASK-027): every conversation kept on its first attempt, 5 min 40 s of video (73 / 97 / 85 / 85 s), 6.3 MB, `make demo` about 2.5 min on the development Mac.
 
 The page also has a slot for a browser walkthrough of the live site: drop `web-walkthrough.mp4`
 into `public/demo/` and it shows up (a `HEAD` check), nothing else to change.

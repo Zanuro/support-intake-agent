@@ -5,9 +5,12 @@
     python -m intake_agent.demo --work build/demo --site public/demo --no-record   # page only
 
 Each conversation is recorded again (up to --attempts) until a run shows what it is meant to show;
-the kept run goes to `<work>/<name>/accepted.json`. Then every conversation's kept run becomes the
-video timeline (`<work>/timeline.json`, drawn by `scripts/make_demo.py`), the committed records
-(`<site>/records/<name>.json`, copied byte for byte) and the page (`<site>/index.html`).
+the kept run goes to `<work>/<name>/accepted.json`. A returning customer (`returns_after`,
+TASK-027) starts every attempt from the memory the earlier conversation's kept run left, and
+redoing that earlier conversation (`--only`) redoes the returning one too. Then every
+conversation's kept run becomes the video timeline (`<work>/timeline.json`, drawn by
+`scripts/make_demo.py`), the committed records (`<site>/records/<name>.json`, copied byte for
+byte) and the page (`<site>/index.html`).
 
 Exit 0 when done, 1 when a conversation never showed its outcome (nothing published for it),
 2 for a missing tool or model, a non-local model, or a bad option.
@@ -26,6 +29,7 @@ from intake_agent.config import Settings
 from intake_agent.demo.page import PageEntry, render_page, stack_line
 from intake_agent.demo.recorder import (
     Accepted,
+    HeldRun,
     Hold,
     NotRecordedError,
     record_until_shown,
@@ -62,7 +66,7 @@ def main(
     try:
         settings = Settings()
         everything = load_demo(args.spec)
-        chosen = _chosen(everything, args.only)
+        picked = chosen(everything, args.only)
     except ValidationError as exc:
         return _fail(f"Invalid configuration: {exc}", EXIT_USAGE)
     except DemoSpecError as exc:
@@ -71,7 +75,7 @@ def main(
         return _fail(f"Cannot record the demo: {problem}", EXIT_USAGE)
     try:
         if not args.no_record:
-            asyncio.run(_record(chosen, args, hold_for(settings)))
+            asyncio.run(_record(picked, args, hold_for(settings)))
         assemble(everything, work=args.work, site=args.site)
     except (StartupError, ClipToolUnavailableError) as exc:
         cause = exc.cause if isinstance(exc, StartupError) else exc
@@ -104,9 +108,11 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     return args
 
 
-def _chosen(
+def chosen(
     conversations: list[DemoConversation], names: list[str] | None
 ) -> list[DemoConversation]:
+    """The conversations to record, in file order: all, or the named ones plus every one that
+    returns after a named one (its recall names the earlier run's ticket). Raises DemoSpecError."""
     if not names:
         return conversations
     known = [c.name for c in conversations]
@@ -114,7 +120,11 @@ def _chosen(
         raise DemoSpecError(
             f"Unknown demo conversation: {', '.join(unknown)} (known: {', '.join(known)})"
         )
-    return [c for c in conversations if c.name in names]
+    picked = set(names)
+    for conversation in conversations:  # file order: an earlier one is always decided first
+        if conversation.returns_after in picked:
+            picked.add(conversation.name)
+    return [c for c in conversations if c.name in picked]
 
 
 def _not_local(settings: Settings) -> str | None:
@@ -137,22 +147,43 @@ def _missing_tools(find_tool: Callable[[str], str | None]) -> str | None:
 async def _record(
     conversations: list[DemoConversation], args: argparse.Namespace, hold: Hold
 ) -> None:
+    kept: dict[str, Accepted] = {}
     for conversation in conversations:
         folder = args.work / conversation.name
+        earlier = await asyncio.to_thread(_earlier_run, conversation, kept, args.work)
         accepted = await record_until_shown(
             conversation,
             folder,
             attempts=args.attempts,
             hold=hold,
             report=lambda line: print(line, flush=True),
+            earlier=earlier,
         )
         await asyncio.to_thread(_write, folder / "accepted.json", accepted.model_dump_json())
+        kept[conversation.name] = accepted
+
+
+def _earlier_run(
+    conversation: DemoConversation, kept: dict[str, Accepted], work: Path
+) -> HeldRun | None:
+    """The kept run of the conversation this one returns after: recorded just now, else on disk.
+    Raises MissingRunError when there is none, or it has no memory folder to start from."""
+    name = conversation.returns_after
+    if name is None:
+        return None
+    run = (kept[name] if name in kept else _kept(name, work)).run
+    if run.memory_dir is None or not run.memory_dir.is_dir():
+        raise MissingRunError(
+            f"{conversation.name} returns after {name}, whose kept run has no memory folder "
+            f"to start from: record both with `make demo ONLY={name}`"
+        )
+    return run
 
 
 def assemble(conversations: Sequence[DemoConversation], *, work: Path, site: Path) -> None:
     """Every conversation's kept run → `<work>/timeline.json`, `<site>/records/`, the page.
     Raises MissingRunError when one has no usable kept run."""
-    kept = [_kept(conversation, work) for conversation in conversations]
+    kept = [_kept(conversation.name, work) for conversation in conversations]
     segments = []
     for number, (conversation, accepted) in enumerate(zip(conversations, kept, strict=True), 1):
         try:
@@ -185,17 +216,17 @@ def assemble(conversations: Sequence[DemoConversation], *, work: Path, site: Pat
     _write(site / "index.html", render_page(entries))
 
 
-def _kept(conversation: DemoConversation, work: Path) -> Accepted:
-    path = work / conversation.name / "accepted.json"
+def _kept(name: str, work: Path) -> Accepted:
+    path = work / name / "accepted.json"
     try:
         return Accepted.model_validate_json(path.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
         raise MissingRunError(
-            f"{conversation.name} has no kept run in {path.parent}: record it with "
-            f"`make demo ONLY={conversation.name}` (or `make demo` for all)"
+            f"{name} has no kept run in {path.parent}: record it with "
+            f"`make demo ONLY={name}` (or `make demo` for all)"
         ) from exc
     except (OSError, ValidationError) as exc:
-        raise MissingRunError(f"{conversation.name}: unreadable kept run {path}: {exc}") from exc
+        raise MissingRunError(f"{name}: unreadable kept run {path}: {exc}") from exc
 
 
 def _write(path: Path, text: str) -> None:

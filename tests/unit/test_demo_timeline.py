@@ -223,3 +223,91 @@ def test_a_turn_without_a_measured_audio_length_is_a_labelled_error():
 
     with pytest.raises(UnpairedAudioError, match=r"no audio length for replies/reply-001\.wav"):
         conversation_segments(beats, {}, title="t", shows=["s"], label="1 / 1")
+
+
+# --- memory on the panel (TASK-027) ------------------------------------------------------------
+
+
+def returning(same_issue: bool | None = True) -> ConversationRecord:
+    """A returning customer: turn 1 gives the order number, agent turn 2 says the recall and asks,
+    turn 3 answers it, agent turn 4 reads back, turn 5 confirms, agent turn 6 closes."""
+    linked = ["TKT-68R968"] if same_issue else []
+    return record(
+        turns=[
+            turn(0, "agent", "Hi, what's your order number?"),
+            turn(1, "customer", "My order number is NG-482913, email hiker@example.com."),
+            turn(2, "agent", "I see you contacted us earlier today… same issue, or new?"),
+            turn(3, "customer", "Yes, it's the same stove."),
+            turn(4, "agent", "Read-back… Correct?"),
+            turn(5, "customer", "Yes."),
+            turn(6, "agent", "Submitted: TKT-2RJQKH."),
+        ],
+        field_events=[
+            {"turn": 1, "field": "order_number", "proposed": "NG-482913", "accepted": True},
+        ],
+        recall={
+            "contacts": [
+                {
+                    "conversation_id": "earlier",
+                    "closed_at": AT,
+                    "status": "complete",
+                    "ticket_id": "TKT-68R968",
+                    "category": "damaged_item",
+                    "issue": "The camping stove leaks gas",
+                    "email_matched": True,
+                }
+            ],
+            "asked_turn": 2,
+            "same_issue": same_issue,
+        },
+        related_ticket_ids=linked,
+        previous_conversation_ids=["earlier"] if same_issue else [],
+    )
+
+
+def rows(panel: Panel) -> list[tuple[str, str]]:
+    return [(r.label, r.value) for r in panel.rows]
+
+
+def test_nothing_about_memory_shows_before_the_agent_says_the_recall():
+    assert all(r.label != "Earlier ticket" for r in panel_at(returning(), 1).rows)
+
+
+def test_the_recall_turn_shows_the_earlier_ticket_and_a_note_that_memory_found_it():
+    panel = panel_at(returning(), 2)
+
+    assert rows(panel)[-1] == ("Earlier ticket", "TKT-68R968 · damaged item")
+    assert panel.notes == ["memory: recalled earlier ticket TKT-68R968 (email matches)"]
+
+
+def test_after_the_customer_says_same_issue_the_panel_shows_the_link():
+    panel = panel_at(returning(), 4)
+
+    assert rows(panel)[-1] == ("Earlier ticket", "TKT-68R968 · linked, same issue")
+    assert panel.notes == ["same issue: linked to TKT-68R968"]
+    last = panel_at(returning(), 6)
+    assert rows(last)[-1] == ("Earlier ticket", "TKT-68R968 · linked, same issue")
+    assert last.notes == [] and last.ticket_id == "TKT-2RJQKH"
+
+
+def test_something_new_is_shown_as_not_linked():
+    panel = panel_at(returning(same_issue=False), 4)
+
+    assert rows(panel)[-1] == ("Earlier ticket", "TKT-68R968 · damaged item")
+    assert panel.notes == ["something new: not linked"]
+
+
+def test_a_conversation_without_memory_has_no_earlier_ticket_row():
+    assert all(r.label != "Earlier ticket" for t in range(9) for r in panel_at(record(), t).rows)
+
+
+def test_an_earlier_conversation_without_a_ticket_shows_as_an_unfinished_contact():
+    unfinished = returning(same_issue=None)
+    assert unfinished.recall is not None
+    contact = unfinished.recall.contacts[0].model_copy(update={"ticket_id": None, "category": None})
+    unfinished.recall.contacts[0] = contact
+
+    panel = panel_at(unfinished, 2)
+
+    assert rows(panel)[-1] == ("Earlier contact", "unfinished")
+    assert panel.notes == ["memory: recalled an unfinished earlier request (email matches)"]

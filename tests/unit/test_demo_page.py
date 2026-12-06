@@ -85,3 +85,17 @@ def test_a_slot_for_the_web_walkthrough_shows_only_when_its_video_is_there():
 
     assert '<section id="walkthrough" class="demo-section" hidden>' in page
     assert 'fetch("web-walkthrough.mp4", { method: "HEAD" })' in page
+
+
+def test_a_returning_customer_s_section_names_the_earlier_ticket_it_was_linked_to():
+    plain = entry()
+    linked = plain.model_copy(
+        update={"record": plain.record.model_copy(update={"related_ticket_ids": ["TKT-68R968"]})}
+    )
+
+    assert "linked to earlier ticket <strong>TKT-68R968</strong>" in render_page([linked])
+    assert "linked to earlier ticket" not in render_page([plain])
+
+
+def test_the_page_says_memory_starts_blank_for_every_recording():
+    assert "memory starts blank for every recording" in render_page([entry()])

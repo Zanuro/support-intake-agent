@@ -90,6 +90,7 @@ Python 3.12, `uv` + `ruff` + `ty` + `pytest`. All commands from the repo root.
 | `make docker-test` | the green gate (check + unit) inside a clean Linux container (**green gate**) |
 | `make docker-test-integration` | integration lane in a container; Ollama stays on the host |
 | `make test-integration` | real local models (Ollama, Whisper, Kokoro); needs them installed/pulled |
+| `make test-e2e` | browser tests of the web page (Playwright + Chromium, offline Fakes; not in the gate) |
 | `make next-task` | show the next unblocked task |
 | `make run-tasks` | run all pending tasks, fresh CLI per task (`CLI=claude\|codex`) |
 | _run targets_ | added by the PRD that builds each channel (e.g. `make chat`) |

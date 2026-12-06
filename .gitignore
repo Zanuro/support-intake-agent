@@ -36,3 +36,6 @@ data/memory/
 
 # Vercel CLI project link
 .vercel/
+
+# Playwright output (traces, screenshots, videos of failed browser tests)
+test-results/

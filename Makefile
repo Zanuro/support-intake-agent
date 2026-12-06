@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup chat voice web deploy demo scenarios eval check format lint typecheck test test-unit test-integration test-postgres docker-test docker-test-integration next-task run-tasks
+.PHONY: help setup chat voice web deploy demo scenarios eval check format lint typecheck test test-unit test-integration test-postgres test-e2e test-live docker-test docker-test-integration next-task run-tasks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -60,6 +60,13 @@ test-unit: ## Hermetic tests: Fake adapters, no network, no keys
 
 test-integration: ## Real local models (Ollama LLM, Whisper STT, Kokoro TTS); needs them installed
 	uv run pytest tests/integration -q -m integration
+
+test-e2e: ## Browser end-to-end tests of the web page on a local offline server (Playwright + Chromium)
+	uv run playwright install chromium
+	uv run pytest tests/e2e -q -m e2e
+
+test-live: ## Smoke test of the deployed demo: loads the page and /api/health only (no conversation turns)
+	uv run pytest tests/e2e -q -m live
 
 test-postgres: ## Postgres memory store against a throwaway Postgres in Docker (TASK-024)
 	docker rm -f intake-memory-pg >/dev/null 2>&1 || true

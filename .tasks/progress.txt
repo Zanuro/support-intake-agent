@@ -627,3 +627,17 @@
   grouping "N G, 4 8 2, 9 1 3" transcribe cleanly. Dry run through the scenarios CLI: text 2/2, voice 2/2.
 - `make demo`: all 4 kept on attempt 1; video 340 s (5.7 min), 6.3 MB; ~2.5 min wall.
 - Known: qwen3:8b reused the earlier ticket's description for the new ticket (same issue, so harmless).
+
+## 2026-12-06 — TASK-028 Browser end-to-end tests (Playwright)
+- `make test-e2e`: 34 Playwright tests (Chromium, offline Fakes) against uvicorn subprocesses built by the real
+  composition root; ~22 s, 3 repeat runs green. `make test-live`: deployed page + /api/health only, turns blocked.
+- Markers `e2e` / `live` deselected by `addopts`, so `make test` / `make docker-test` are unchanged (1321 unit).
+- Found and fixed: (1) an invalid INTAKE_* env var crashed `app_from_environment` because `_unavailable` built its
+  stand-in Settings from the same environment (existing test validated from a dict, so it missed it) → defaults
+  via `model_construct`; (2) `make web` (`local_app`) crashed on an invalid setting → built via app_from_environment;
+  (3) a failed turn (network, 500, 429, platform page) cleared the message → back in the box, bubble "(not sent)";
+  (4) a 200 with a non-JSON body threw in the page, nothing shown → ApiError "bad_response";
+  (5) focus() ran while the box was still disabled after start → focus after setBusy(false).
+- Headless shell refuses Chromium's fake mic even when granted → channel "chromium" (new headless): grant works,
+  withheld permission gives a real NotAllowedError.
+- Memory: covered with INTAKE_MEMORY=files on a separate server (Postgres store stays covered by `make test-postgres`).

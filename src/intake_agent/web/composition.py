@@ -63,8 +63,9 @@ def app_from_environment(load: Callable[[], Settings] = Settings) -> FastAPI:
 
 
 def _unavailable(problem: str) -> WebServices:
-    """Offline pieces that never run: every conversation request is refused with a 503."""
-    services = services_from_settings(Settings(_env_file=None, use_fakes=True))
+    """Offline pieces that never run: every conversation request is refused with a 503. Their
+    settings are the defaults, never read from the environment that just failed validation."""
+    services = services_from_settings(Settings.model_construct(use_fakes=True))
 
     async def health() -> Health:
         return Health(
@@ -81,9 +82,10 @@ def app_from_settings(
     return create_app(services_from_settings(settings, transport))
 
 
-def local_app() -> FastAPI:
-    """`make web`: the API plus the page, like Vercel serves them (uvicorn --factory)."""
-    app = app_from_settings(Settings())
+def local_app(load: Callable[[], Settings] = Settings) -> FastAPI:
+    """`make web`: the API plus the page, like Vercel serves them (uvicorn --factory). Built like
+    Vercel's entry, so an invalid setting serves the unavailable demo instead of a crash."""
+    app = app_from_environment(load)
     app.mount("/", StaticFiles(directory=PUBLIC_DIR, html=True), name="page")
     return app
 

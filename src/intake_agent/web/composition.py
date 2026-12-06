@@ -38,6 +38,7 @@ from intake_agent.speech.fake import FakeSpeechToText
 from intake_agent.speech.hosted_stt import OpenAICompatibleSpeechToText
 from intake_agent.storage import InMemoryConversationRepository
 from intake_agent.web.app import Health, WebServices, create_app
+from intake_agent.web.bot_check import BotCheck, NoBotCheck, TurnstileCheck
 from intake_agent.web.limits import SlidingWindowLimiter
 from intake_agent.web.postgres_stores import PostgresRateLimitStore
 from intake_agent.web.ratelimit import InMemoryRateLimitStore, RateLimitStore, SharedRateLimiter
@@ -51,6 +52,10 @@ NO_STT = "none (no INTAKE_LLM_API_KEY for transcription)"
 NO_LIMIT_DATABASE = (
     "INTAKE_RATE_LIMIT_STORE=postgres needs a database. Fix: set DATABASE_URL (the Neon "
     "integration sets it), POSTGRES_URL or INTAKE_MEMORY_DATABASE_URL."
+)
+HALF_TURNSTILE = (
+    "Bot protection needs both INTAKE_TURNSTILE_SITE_KEY and INTAKE_TURNSTILE_SECRET. Fix: set "
+    "both (Cloudflare dashboard → Turnstile), or neither to switch it off."
 )
 
 
@@ -102,7 +107,14 @@ def services_from_settings(
     knowledge, knowledge_problems = _knowledge(settings)
     memory, memory_problems = _memory(settings, transport)
     limit_store, limit_problems = _rate_limit_store(settings)
-    problems = _config_problems(settings) + knowledge_problems + memory_problems + limit_problems
+    bot_check, bot_problems = _bot_check(settings, transport)
+    problems = (
+        _config_problems(settings)
+        + knowledge_problems
+        + memory_problems
+        + limit_problems
+        + bot_problems
+    )
     secret = _session_secret(settings)
     recogniser = _recogniser(settings, transport)
     # The instance's memory of which models are over their daily quota: every request's models
@@ -137,6 +149,7 @@ def services_from_settings(
             problems=found,
             memory=settings.memory if memory is not None else "off",
             rate_limit=settings.rate_limit_store,
+            turnstile_site_key=bot_check.site_key,
         )
 
     return WebServices(
@@ -157,6 +170,7 @@ def services_from_settings(
         ),
         health=health,
         problems=tuple(problems),
+        bot_check=bot_check,
     )
 
 
@@ -198,6 +212,23 @@ def _rate_limit_store(settings: Settings) -> tuple[RateLimitStore, list[str]]:
         settings.memory_database_url, timeout_s=settings.rate_limit_timeout_s
     )
     return store, []
+
+
+def _bot_check(
+    settings: Settings, transport: httpx.AsyncBaseTransport | None
+) -> tuple[BotCheck, list[str]]:
+    """Cloudflare Turnstile on conversation starts when both keys are set (TASK-033); one key
+    alone is a startup problem named in /api/health. `transport` replaces the network (tests)."""
+    site_key, secret = settings.turnstile_site_key, settings.turnstile_secret
+    if site_key is None and secret is None:
+        return NoBotCheck(), []
+    if site_key is None or secret is None:
+        log.error("cannot start the web demo: %s", HALF_TURNSTILE)
+        return NoBotCheck(), [HALF_TURNSTILE]
+    check = TurnstileCheck(
+        site_key, secret, timeout_s=settings.turnstile_timeout_s, transport=transport
+    )
+    return check, []
 
 
 def _config_problems(settings: Settings) -> list[str]:

@@ -419,3 +419,58 @@ def test_a_postgres_rate_limit_that_cannot_connect_fails_open(caplog):
     assert response.status_code == 200
     assert client.get("/api/health").json()["rate_limit"] == "postgres"
     assert "rate limit store unavailable" in caplog.text and "pw-not-shown" not in caplog.text
+
+
+class TurnstileAndModel(Endpoint):
+    """The hosted endpoint plus Cloudflare's siteverify: only `good-token` passes."""
+
+    def __init__(self):
+        super().__init__()
+        self.verified: list[str] = []
+
+    def handle(self, request):
+        if request.url.host == "challenges.cloudflare.com":
+            token = request.content.decode().split("response=")[1].split("&")[0]
+            self.verified.append(token)
+            return httpx.Response(200, json={"success": token == "good-token", "error-codes": []})
+        return super().handle(request)
+
+
+def test_with_turnstile_keys_health_hands_out_the_site_key_and_starts_need_a_token():
+    endpoint = TurnstileAndModel()
+    client = hosted_client(
+        endpoint,
+        turnstile_site_key="0x4AAAAAAA-site-key",
+        turnstile_secret=SecretStr("0x4AAAAAAA-secret-not-shown"),
+    )
+
+    health = client.get("/api/health")
+    refused = client.post("/api/start", json={})
+    started = client.post("/api/start", json={"turnstile_token": "good-token"})
+
+    assert health.json()["turnstile_site_key"] == "0x4AAAAAAA-site-key"
+    assert "secret-not-shown" not in health.text
+    assert refused.status_code == 403 and refused.json()["error"] == "bot_check_failed"
+    assert started.status_code == 200
+    assert endpoint.verified == ["good-token"]  # no token: refused without asking Cloudflare
+
+
+def test_turnstile_is_off_by_default():
+    from intake_agent.web.composition import app_from_settings
+
+    client = TestClient(app_from_settings(offline_settings()))
+
+    assert client.get("/api/health").json()["turnstile_site_key"] is None
+    assert client.post("/api/start").status_code == 200
+
+
+def test_only_one_turnstile_key_makes_the_demo_unavailable_naming_both():
+    from intake_agent.web.composition import app_from_settings
+
+    client = TestClient(app_from_settings(offline_settings(turnstile_site_key="0x4AAAA-site")))
+
+    health = client.get("/api/health")
+
+    assert health.status_code == 503
+    problem = " ".join(health.json()["problems"])
+    assert "INTAKE_TURNSTILE_SITE_KEY" in problem and "INTAKE_TURNSTILE_SECRET" in problem

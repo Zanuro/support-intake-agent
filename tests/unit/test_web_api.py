@@ -20,6 +20,7 @@ from intake_agent.speech import InvalidAudioError, Transcript, TranscriptionFail
 from intake_agent.speech.fake import FakeSpeechToText
 from intake_agent.storage import InMemoryConversationRepository
 from intake_agent.web import Health, WebServices, create_app
+from intake_agent.web.bot_check import BotCheckResult, NoBotCheck, Verdict
 from intake_agent.web.errors import INTERNAL_LINE
 from intake_agent.web.limits import SlidingWindowLimiter
 from intake_agent.web.ratelimit import (
@@ -30,6 +31,7 @@ from intake_agent.web.ratelimit import (
 
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
 TOO_MANY_LINE = "You're sending messages very fast. Please wait a moment and try again."
+BOT_CHECK_LINE = "Sorry, we couldn't confirm you're a person. Please reload the page and try again."
 SECRET = "test-web-secret-not-for-production"
 
 
@@ -71,7 +73,9 @@ def shared_limiter(per_minute=1000, starts_per_day=1000, store=None, clock=None)
 OFFLINE = Health(ok=True, mode="offline", chat_model="fake-scripted", stt_model="fake-stt")
 
 
-def client_for(runners=None, *, stt=None, clock=None, limiter=None, health=OFFLINE, problems=()):
+def client_for(
+    runners=None, *, stt=None, clock=None, limiter=None, health=OFFLINE, problems=(), bot_check=None
+):
     async def check_health():
         return health
 
@@ -83,6 +87,7 @@ def client_for(runners=None, *, stt=None, clock=None, limiter=None, health=OFFLI
         limiter=limiter or shared_limiter(),
         health=check_health,
         problems=problems,
+        bot_check=bot_check or NoBotCheck(),
     )
     return TestClient(create_app(services), raise_server_exceptions=False)
 
@@ -519,3 +524,63 @@ def test_the_view_carries_the_conversation_language_so_the_page_speaks_it():
     body = client.post("/api/turn", json={"token": token, "text": said}).json()
 
     assert body["view"]["language"] == "es"
+
+
+class ScriptedBotCheck:
+    """A bot check that answers with a given verdict and keeps the tokens it was shown."""
+
+    def __init__(self, verdict, reason=""):
+        self.result = BotCheckResult(verdict, reason)
+        self.tokens: list[str | None] = []
+
+    @property
+    def site_key(self):
+        return "test-site-key"
+
+    async def verify(self, token):
+        self.tokens.append(token)
+        return self.result
+
+
+def bot_checked_client(bot_check, runners=None):
+    return client_for(runners, bot_check=bot_check)
+
+
+def test_a_start_whose_bot_check_is_rejected_gets_a_403_line_and_runs_nothing():
+    runners = Runners()
+    bot_check = ScriptedBotCheck(Verdict.REJECTED, "invalid-input-response")
+    client = bot_checked_client(bot_check, runners)
+
+    response = client.post("/api/start", json={"turnstile_token": "a-forged-token"})
+
+    assert response.status_code == 403
+    assert response.json() == {"error": "bot_check_failed", "line": BOT_CHECK_LINE}
+    assert bot_check.tokens == ["a-forged-token"]
+    assert runners.built == 0
+
+
+def test_a_start_whose_bot_check_passes_starts_and_turns_need_no_token():
+    bot_check = ScriptedBotCheck(Verdict.PASSED)
+    client = bot_checked_client(bot_check)
+
+    started = client.post("/api/start", json={"turnstile_token": "good-token"})
+    turn = client.post("/api/turn", json={"token": started.json()["token"], "text": "NG-123456"})
+
+    assert started.status_code == 200 and turn.status_code == 200
+    assert bot_check.tokens == ["good-token"]  # checked once, on the start
+
+
+def test_a_bot_check_that_is_down_lets_the_conversation_start_with_a_warning(caplog):
+    caplog.set_level(logging.WARNING)
+    client = bot_checked_client(ScriptedBotCheck(Verdict.UNAVAILABLE, "ConnectError"))
+
+    response = client.post("/api/start", json={"turnstile_token": "good-token"})
+
+    assert response.status_code == 200
+    assert "bot check unavailable (ConnectError)" in caplog.text
+    assert "good-token" not in caplog.text
+
+
+def test_a_start_without_a_body_is_still_a_start():
+    """The bot check is off by default: the page (and older pages) may send no token."""
+    assert client_for().post("/api/start").status_code == 200

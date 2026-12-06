@@ -94,6 +94,11 @@ class Settings(BaseSettings):
     rate_limit_secret: SecretStr | None = None
     # A store slower than this fails open to the per-instance limit (logged at WARNING).
     rate_limit_timeout_s: float = Field(default=1.5, gt=0)
+    # Optional bot protection on conversation starts (TASK-033): Cloudflare Turnstile. Both keys
+    # set = on (the page renders the widget, /api/start verifies its token); both empty = off.
+    turnstile_site_key: str | None = None
+    turnstile_secret: SecretStr | None = None
+    turnstile_timeout_s: float = Field(default=3.0, gt=0)  # slower = Turnstile down: fail open
 
     # Memory across sessions (PRD 005): off (default: tests, evals, scenarios start blank), files
     # (memory_dir; `make chat` / `make voice` pass it), postgres (Neon via Vercel: the web demo,
@@ -145,6 +150,8 @@ class Settings(BaseSettings):
         "session_secret",
         "memory_secret",
         "rate_limit_secret",
+        "turnstile_site_key",
+        "turnstile_secret",
         "memory_rest_url",
         "memory_rest_token",
         "memory_database_url",

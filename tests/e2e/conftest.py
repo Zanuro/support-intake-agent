@@ -141,7 +141,14 @@ def server(servers: ServerFactory) -> Server:
 def no_server_crash(servers: ServerFactory, request: pytest.FixtureRequest) -> Iterator[None]:
     """After each test, no server it used logged a traceback."""
     yield
-    for name in ("server", "voice_server", "limited_server", "broken_server", "memory_server"):
+    for name in (
+        "server",
+        "voice_server",
+        "limited_server",
+        "broken_server",
+        "memory_server",
+        "turnstile_server",
+    ):
         if name in request.fixturenames:
             used = request.getfixturevalue(name)
             crash = next((sign for sign in CRASH_SIGNS if sign in used.log()), None)

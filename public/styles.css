@@ -228,6 +228,8 @@ textarea {
 @media (prefers-reduced-motion: reduce) { .mic.recording { animation: none; } }
 
 .hint { margin: 0; padding: 0 12px 12px; color: var(--muted); font-size: 0.85rem; }
+.bot-check { padding: 0 12px 12px; }
+.bot-check[hidden] { display: none; }
 
 .panel { padding: 16px; align-self: start; position: sticky; top: 16px; }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

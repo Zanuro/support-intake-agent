@@ -33,6 +33,7 @@ const ui = {
   keyPoints: el("key-points"),
   recordJson: el("record-json"),
   download: el("download"),
+  botCheck: el("bot-check"),
 };
 
 const state = {
@@ -81,6 +82,52 @@ const postJson = (path, payload) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload || {}),
   });
+
+// ---- bot check (optional Cloudflare Turnstile, TASK-033) -------------------------------------
+// Only when /api/health hands out a site key. A token works once, so the widget is reset after
+// every start and the next "New conversation" waits for a fresh one. If the widget can't load,
+// the start goes without a token and the server's line says what to do.
+
+const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+const botCheck = { siteKey: null, widget: null, settled: false, token: null, broken: false, waiting: [] };
+
+function settleBotCheck(token) {
+  botCheck.settled = true;
+  botCheck.token = token;
+  botCheck.waiting.splice(0).forEach((resolve) => resolve(token));
+}
+
+function setUpBotCheck(siteKey) {
+  if (!siteKey || botCheck.siteKey) return;
+  botCheck.siteKey = siteKey;
+  ui.botCheck.hidden = false;
+  const script = document.createElement("script");
+  script.src = TURNSTILE_SCRIPT;
+  script.async = true;
+  script.addEventListener("load", () => {
+    botCheck.widget = window.turnstile.render(ui.botCheck, {
+      sitekey: siteKey,
+      callback: (token) => settleBotCheck(token),
+      "error-callback": () => settleBotCheck(null),
+      "expired-callback": () => (botCheck.settled = false),
+    });
+  });
+  script.addEventListener("error", () => {
+    botCheck.broken = true;
+    settleBotCheck(null);
+  });
+  document.head.appendChild(script);
+}
+
+async function startPayload() {
+  if (!botCheck.siteKey || botCheck.broken) return {};
+  const token = botCheck.settled
+    ? botCheck.token
+    : await new Promise((resolve) => botCheck.waiting.push(resolve));
+  botCheck.settled = false;
+  if (botCheck.widget !== null) window.turnstile.reset(botCheck.widget);
+  return token ? { turnstile_token: token } : {};
+}
 
 // ---- transcript -----------------------------------------------------------------------------
 
@@ -260,7 +307,7 @@ async function startConversation() {
   setBusy(true);
   const pending = addMessage("agent pending", "Connecting…");
   try {
-    const body = await postJson("/api/start");
+    const body = await postJson("/api/start", await startPayload());
     pending.remove();
     state.closed = false;
     applyStep(body);
@@ -526,6 +573,7 @@ async function checkHealth() {
       ? `${health.chat_model}, falls back to ${health.chat_fallback_model}`
       : health.chat_model;
     ui.memoryNote.hidden = !health.memory || health.memory === "off";
+    setUpBotCheck(health.turnstile_site_key);
     return true;
   } catch (error) {
     ui.modelName.textContent = "(unknown)";

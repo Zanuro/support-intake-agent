@@ -23,6 +23,7 @@ CONVERSATION_CLOSED = "This conversation has ended. Start a new one if there is 
 BAD_REQUEST = "Sorry, something went wrong with that request. Please reload the page."
 INTERNAL_LINE = "Sorry, something went wrong on our side. Please try again in a moment."
 HTTP_BAD_REQUEST = 400
+HTTP_FORBIDDEN = 403
 HTTP_CONFLICT = 409
 HTTP_TOO_LARGE = 413
 HTTP_TOO_MANY_REQUESTS = 429

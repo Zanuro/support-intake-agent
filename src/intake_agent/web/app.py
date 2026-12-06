@@ -9,12 +9,12 @@ import logging
 import math
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Annotated, Protocol
 
 from fastapi import Depends, FastAPI, Form, Request, UploadFile
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, Field, SecretStr
 
 from intake_agent import session_token
 from intake_agent.channels import Utterance
@@ -23,8 +23,10 @@ from intake_agent.domain.record import ChannelKind, ConversationRecord, ErrorSta
 from intake_agent.error_log import record_error
 from intake_agent.session import SessionRunner, SessionSnapshot, SessionStep
 from intake_agent.speech import RecordedAudio, RecordingToText, SpeechError, Transcript
+from intake_agent.web.bot_check import BotCheck, NoBotCheck, Verdict
 from intake_agent.web.errors import (
     HTTP_BAD_REQUEST,
+    HTTP_FORBIDDEN,
     HTTP_TOO_LARGE,
     HTTP_TOO_MANY_REQUESTS,
     HTTP_UNAVAILABLE,
@@ -48,6 +50,9 @@ LOW_CONFIDENCE = "low_confidence"
 AUDIO_TOO_LONG = "That recording is too long. Please keep it under 30 seconds, or type your answer."
 UNAVAILABLE = "Sorry, the demo is temporarily unavailable. Please try again later."
 TOO_MANY_REQUESTS = "You're sending messages very fast. Please wait a moment and try again."
+BOT_CHECK_FAILED = (
+    "Sorry, we couldn't confirm you're a person. Please reload the page and try again."
+)
 
 
 class Health(BaseModel):
@@ -61,6 +66,8 @@ class Health(BaseModel):
     # The model that answers when the chat model is rate limited (TASK-022); null = none.
     chat_fallback_model: str | None = None
     problems: list[str] = []  # what to fix, when not ok
+    # Cloudflare Turnstile's public site key (TASK-033): the page renders the widget; null = off.
+    turnstile_site_key: str | None = None
     memory: str = "off"  # memory across sessions (PRD 005): off, files, postgres or upstash
     rate_limit: str = "memory"  # where the per-client limits are counted (TASK-033)
 
@@ -84,6 +91,8 @@ class WebServices:
     # Configuration problems (e.g. no session secret in hosted mode): conversations are refused
     # with a 503 line, /api/health lists them for the owner.
     problems: tuple[str, ...] = ()
+    # Optional Turnstile check on conversation starts (TASK-033).
+    bot_check: BotCheck = field(default_factory=NoBotCheck)
 
 
 def client_address(request: Request) -> str:
@@ -92,6 +101,11 @@ def client_address(request: Request) -> str:
     if forwarded:
         return forwarded
     return request.client.host if request.client else "unknown"
+
+
+class StartRequest(BaseModel):
+    # The Turnstile widget's token, when bot protection is on (TASK-033).
+    turnstile_token: str | None = Field(default=None, max_length=4096)
 
 
 class EndRequest(BaseModel):
@@ -168,11 +182,21 @@ class _Conversations:
         status = 200 if report.ok else HTTP_UNAVAILABLE
         return JSONResponse(report.model_dump(), status_code=status)
 
-    async def start(self) -> StepResponse:
+    async def start(self, body: StartRequest | None = None) -> StepResponse:
+        await self._check_bot(body.turnstile_token if body is not None else None)
         async with self._services.open_runner() as runner:
             models = {"stt": self._services.recogniser.model_id}
             step = await runner.start(ChannelKind.TEXT, models=models)
         return self._respond(step)
+
+    async def _check_bot(self, token: str | None) -> None:
+        """Turnstile refused the token → 403 with a line; Turnstile down → the start goes on."""
+        result = await self._services.bot_check.verify(token)
+        if result.verdict is Verdict.REJECTED:
+            log.info("bot check rejected a start: %s", result.reason)
+            raise RequestRefusedError(HTTP_FORBIDDEN, "bot_check_failed", BOT_CHECK_FAILED)
+        if result.verdict is Verdict.UNAVAILABLE:
+            log.warning("bot check unavailable (%s): letting the conversation start", result.reason)
 
     async def turn(self, request: TurnRequest) -> StepResponse:
         _check_message(request.text)

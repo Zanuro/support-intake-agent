@@ -667,3 +667,19 @@
   conversion produced "me@ana.silva"; spoken emails stay the model's.
 - Integration lane: 24 passed, 5 skipped (hosted key), scenarios 8/8 (text 6/6, voice 2/2), 7.5 min.
 - `make check && make test` 1435 passed; `make docker-test` 1435 passed.
+
+## 2026-12-07 — TASK-033 Shared rate limit, bot protection, observability
+- Rate limit now shared across instances: fixed-window counters in Neon (`intake_rate_limits`), keys
+  `limit:window:HMAC(secret, IP)`, one `WITH … DELETE … INSERT … ON CONFLICT DO UPDATE … RETURNING`
+  statement per request (rows in key order: no deadlock between the minute and day counters). Daily cap of
+  conversation starts (20). Store error or > 1.5 s → WARNING + the old per-instance sliding window.
+- Turnstile optional (both keys): page loads the widget only when health has a site key, resets it after
+  each start (a token works once). Refused → 403 line; outage or Cloudflare refusing our secret → fail open.
+- Observability: outermost middleware on /api/ paths: X-Request-ID, RequestNotes filled by the handlers,
+  one summary line on `intake_agent.web.requests` (always INFO), JSON formatter, stats upsert at the end
+  (fail-open). Sentry 3.x uses `data_collection` instead of `send_default_pii` / `include_local_variables`;
+  log lines are breadcrumbs only (event_level=None) and the 500 boundary captures the exception, so a bug
+  is one event, not two.
+- Measured locally: ~7–9 ms per Postgres call (a fresh connection each), +15–25 ms p50 per request with
+  both on. Next: one connection per request for limit + stats, OpenTelemetry spans.
+- `make test-postgres` takes PG_CONTAINER / PG_PORT so parallel worktrees don't remove each other's container.

@@ -95,7 +95,7 @@ flowchart LR
 
     subgraph fn["Vercel Python function — api/index.py"]
         direction TB
-        api["FastAPI app (web/app.py)<br/>limits · per-IP soft limit · errors → {error, line}"]
+        api["FastAPI app (web/app.py)<br/>limits · shared per-IP limit (Neon) · Turnstile · request log · errors → {error, line}"]
         token["session_token<br/>HMAC-SHA256 · 1 h"]
         runner["fresh SessionRunner per request<br/>(in-memory repository)"]
         stt["OpenAICompatibleSpeechToText"]
@@ -131,6 +131,18 @@ flowchart LR
   Other errors are not failed over. Both models rate limited → the usual "a lot of requests" line.
   A fallback answer adds an INFO `errors[]` entry `model_fallback` ("answered by … (…)").
 - The web path installs and imports no local speech package (the `local` extra is for `make voice`).
+- Operations (TASK-033), all fail-open, all in the memory database (`DATABASE_URL`):
+  `SharedRateLimiter` counts every conversation request in a fixed one-minute window and every start
+  in a UTC-day window, through the `RateLimitStore` port (in-memory, or `PostgresRateLimitStore`:
+  one upsert statement per request, keys `limit:window:HMAC(secret, IP)`); a store error or a call
+  over 1.5 s falls back to the per-instance `SlidingWindowLimiter`. `BotCheck` (`NoBotCheck` /
+  `TurnstileCheck`) verifies the Turnstile token on `/api/start` when both keys are set. The
+  outermost middleware (`web/observe.py`) gives each `/api/` request an id (`X-Request-ID`), collects
+  what the handlers noted (`RequestNotes`: conversation id, model, fallback, error code, new
+  `errors[]` kinds, counts), logs one summary line on `intake_agent.web.requests` and adds the counts
+  to the `StatsStore` (`PostgresStatsStore`, per UTC day) when `INTAKE_STATS=postgres`; `GET
+  /api/stats` reads 14 days back. The 500 boundary also reports the exception to Sentry
+  (`web/error_reporting.py`) when `SENTRY_DSN` is set, scrubbed by `before_send`.
 - `make web` (`local_app`) builds the API exactly like `api/index.py` (`app_from_environment`: an
   invalid setting serves the unavailable demo) and mounts `public/` the way Vercel's CDN serves it.
   The browser tests (TASK-028, `tests/e2e/`, `make test-e2e`) run that app in uvicorn and drive the
@@ -325,6 +337,9 @@ classDiagram
 | `ConversationRepository` | JSON files, atomic replace | In-memory dict |
 | `KnowledgeBase` (PRD 004) | `BM25KnowledgeBase`: pure-Python BM25 over the `##` sections of `knowledge_base/*.md`, title + tags boosted, score floor 3.0 → "nothing found"; built at startup (~2 ms for 15 articles); `NoKnowledge` (finds nothing) when the agent is given none | Returns given passages for any query, or raises `KnowledgeSearchError`; records the queries |
 | `MemoryStore` (PRD 005) | `JsonFileMemoryStore` (`data/memory/<hash>.json`, atomic replace; terminal) and `UpstashMemoryStore` (Upstash Redis REST over httpx: `MGET`, pipelined `SET … EX`; web, opt-in), both behind `CustomerMemory` (HMAC-SHA256 keys, 30-day / 5-note retention, failures → problems, never raised) | `InMemoryMemoryStore`; `fail_with` raises `MemoryUnavailableError` / `MemoryBadDataError` |
+| `RateLimitStore` (TASK-033, web) | `PostgresRateLimitStore` (Neon: `intake_rate_limits`, one `INSERT … ON CONFLICT DO UPDATE … RETURNING` per request, expired windows pruned in the same statement) | `InMemoryRateLimitStore` (also `make web`); test stores that raise or hang (fail-open) |
+| `StatsStore` (TASK-033, web) | `PostgresStatsStore` (Neon: `intake_stats_daily (day, metric, count)`, one upsert per request) | `InMemoryStatsStore`; a store that raises (fail-open) |
+| `BotCheck` (TASK-033, web) | `TurnstileCheck`: Cloudflare siteverify over `httpx` (tested on `httpx.MockTransport`; the browser tests stub the widget) | `NoBotCheck` (off); scripted verdicts |
 | `Clock`, `IdGenerator` | System time; UUID4 hex conversation ids; speakable `TKT-` ticket ids | Fixed clock, sequential / seeded ids for reproducible records |
 
 ## 7. Base the next PRDs build on
@@ -407,8 +422,9 @@ Scripted conversations replayed against the real local models, judged on the sto
   the same repository port, and add an index for lookups.
 - **Latency:** stream STT partials, LLM tokens and TTS audio, and add barge-in through a realtime
   framework (LiveKit / Pipecat) behind the channel interface.
-- **Observability:** a trace per turn (STT / LLM / TTS spans, tokens, cache hits); error records are
-  already in the JSON.
+- **Observability:** the web demo has request ids, one structured summary line per request,
+  optional Sentry and daily aggregate counters (TASK-033); error records are already in the JSON.
+  Next: a trace per turn (STT / LLM / TTS spans, tokens, cache hits).
 - **Quality:** the integration-lane scenario suite becomes an eval set tracked across prompt and model
   changes.
 

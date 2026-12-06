@@ -155,6 +155,38 @@ def test_an_invalid_setting_serves_an_unavailable_demo_naming_the_setting_not_it
     assert start.status_code == 503 and start.json()["error"] == "unavailable"
 
 
+def test_an_invalid_environment_variable_serves_an_unavailable_demo_not_a_crash(monkeypatch):
+    """Found by the browser tests (TASK-028): the stand-in offline settings of the unavailable
+    demo read the same broken environment again, so the function crashed at import."""
+    from intake_agent.web.composition import app_from_environment
+
+    monkeypatch.setenv("INTAKE_WEB_REQUESTS_PER_MINUTE", "0")
+
+    client = TestClient(app_from_environment(lambda: Settings(_env_file=None)))
+
+    health = client.get("/api/health")
+    assert health.status_code == 503
+    assert "web_requests_per_minute" in health.json()["problems"][0]
+    assert client.post("/api/start").json()["error"] == "unavailable"
+
+
+def test_make_web_with_an_invalid_setting_serves_the_page_and_an_unavailable_demo():
+    """`make web` (TASK-028): the same tolerance as Vercel's entry, not a crash at startup."""
+    from intake_agent.web.composition import local_app
+
+    def load():
+        return Settings.model_validate({"web_requests_per_minute": "0"})
+
+    client = TestClient(local_app(load))
+
+    health = client.get("/api/health")
+
+    assert health.status_code == 503
+    assert "web_requests_per_minute" in health.json()["problems"][0]
+    assert client.post("/api/start").status_code == 503
+    assert client.get("/").status_code == 200  # the page, which shows the unavailable banner
+
+
 class ToolRecordingEndpoint(Endpoint):
     """Also keeps the tool names each chat call offered the model."""
 

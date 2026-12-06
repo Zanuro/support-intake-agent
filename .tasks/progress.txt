@@ -641,3 +641,7 @@
 - Headless shell refuses Chromium's fake mic even when granted → channel "chromium" (new headless): grant works,
   withheld permission gives a real NotAllowedError.
 - Memory: covered with INTAKE_MEMORY=files on a separate server (Postgres store stays covered by `make test-postgres`).
+
+## TASK-029 — live walkthrough video (2026-12-06)
+- Recorded the live site with the preview recorder (1:54, 5.6 MB, h264 1280x800): invalid order, KB + source, correction,
+  ticket TKT-2R3P6P; returning customer recalled with the issue line and linked (TKT-H37Y7Y → TKT-2R3P6P).

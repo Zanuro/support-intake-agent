@@ -75,7 +75,9 @@ test-postgres: ## Postgres stores (memory, rate limit, stats) against a throwawa
 	docker rm -f $(PG_CONTAINER) >/dev/null 2>&1 || true
 	docker run -d --rm --name $(PG_CONTAINER) -e POSTGRES_USER=intake -e POSTGRES_PASSWORD=intake \
 		-e POSTGRES_DB=memory -p $(PG_PORT):5432 postgres:17-alpine >/dev/null
-	until docker exec $(PG_CONTAINER) pg_isready -U intake -q; do sleep 1; done
+	for i in $$(seq 60); do docker exec $(PG_CONTAINER) pg_isready -U intake -q 2>/dev/null && exit 0; sleep 1; done; \
+		echo "Postgres did not start (disk full? try docker builder prune -f):"; \
+		docker logs $(PG_CONTAINER) 2>&1 | tail -5; exit 1
 	INTAKE_TEST_DATABASE_URL=postgresql://intake:intake@127.0.0.1:$(PG_PORT)/memory \
 		uv run pytest tests/unit/test_memory_postgres.py tests/unit/test_web_postgres_stores.py -q; status=$$?; \
 		docker rm -f $(PG_CONTAINER) >/dev/null; exit $$status

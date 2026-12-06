@@ -27,7 +27,7 @@ from intake_agent.channels import (
     Utterance,
 )
 from intake_agent.clock import Clock, IdGenerator
-from intake_agent.domain.intake_state import Caps, CloseReason, EndReason, IntakeState
+from intake_agent.domain.intake_state import Caps, CloseReason, EndReason, IntakeState, Phase
 from intake_agent.domain.language import DEFAULT_LANGUAGE, turn_language
 from intake_agent.domain.memory import MemoryEntry, memory_keys
 from intake_agent.domain.record import (
@@ -42,8 +42,8 @@ from intake_agent.domain.record import (
     SttInfo,
     Turn,
 )
-from intake_agent.domain.ticket import TicketDraft, missing, to_ticket
-from intake_agent.domain.utterances import is_farewell, same_issue_answer
+from intake_agent.domain.ticket import ProposedValues, TicketDraft, missing, to_ticket
+from intake_agent.domain.utterances import is_farewell, same_issue_answer, stated_urgency
 from intake_agent.error_log import record_error
 from intake_agent.llm import ChatModelErrorKind
 from intake_agent.memory import CustomerMemory
@@ -53,6 +53,7 @@ from intake_agent.storage import ConversationRepository, RecordKeeper, SavingSta
 GREETING = line(Line.GREETING, DEFAULT_LANGUAGE)
 SAVE_FAILED = line(Line.SAVE_FAILED, DEFAULT_LANGUAGE)
 OUTPUT_CLOSED = "output_closed"
+CORRECTION_SAVED_BY_CODE = "correction_saved_by_code"  # TASK-025, INFO
 SAVED_TO_FALLBACK = line(Line.SAVED_TO_FALLBACK, DEFAULT_LANGUAGE)
 
 
@@ -289,6 +290,7 @@ class SessionRunner:
             return await self._close(channel, record, state.submit(), reply_to=customer_turn)
         answered_recall = _read_recall_answer(record, text)
         before = state.draft
+        confirming = state.phase is Phase.CONFIRMING  # a read-back stands for this answer
         outcome = await self._agent.respond(
             state,
             history=record.turns[:-1],
@@ -300,7 +302,10 @@ class SessionRunner:
         for problem in outcome.problems:
             self._turn_problem(record, problem)
         call_cap_hit = any(p.kind is ProblemKind.LLM_CALL_CAP_EXCEEDED for p in outcome.problems)
-        state = outcome.state.end_turn(
+        state = outcome.state
+        if confirming and not (outcome.model_busy or outcome.model_failed):
+            state = self._stated_correction(record, state, text, turn=customer_turn.index)
+        state = state.end_turn(
             call_cap_hit=call_cap_hit,
             model_failed=outcome.model_failed,
             model_busy=outcome.model_busy,
@@ -313,6 +318,32 @@ class SessionRunner:
         reply, state = self._reply(record, state, outcome, recalled)
         _sync(record, state)
         await self._agent_says(channel, record, reply, reply_to=customer_turn)
+        return state
+
+    def _stated_correction(
+        self, record: ConversationRecord, state: IntakeState, said: str, *, turn: int
+    ) -> IntakeState:
+        """An urgency the customer stated explicitly in answer to the read-back ("the urgency is
+        high, not medium") that the model's turn left unsaved is saved by code, through the same
+        validated update (TASK-025); code's read-back then shows it for the customer to confirm.
+        Only for turns the model answered: a busy turn is resent. Noted at INFO."""
+        stated = stated_urgency(said)
+        if stated is None or state.closed or state.draft.urgency == stated:
+            return state
+        state, results = state.update(ProposedValues(urgency=stated))
+        record.field_events.extend(
+            FieldEvent(
+                turn=turn,
+                field=r.field,
+                proposed=r.proposed,
+                accepted=r.accepted,
+                reason_code=r.reason_code,
+            )
+            for r in results
+        )
+        _sync(record, state)
+        message = f"urgency {stated} stated by the customer and not saved by the model"
+        self._error(record, ErrorStage.LLM, CORRECTION_SAVED_BY_CODE, message, logging.INFO)
         return state
 
     def _reply(

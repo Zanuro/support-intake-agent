@@ -7,6 +7,7 @@ from intake_agent.domain.utterances import (
     is_farewell,
     is_plain_yes,
     same_issue_answer,
+    stated_urgency,
 )
 
 
@@ -162,3 +163,38 @@ def test_a_question_is_never_a_clear_yes(said):
 )
 def test_the_answer_to_same_issue_or_new_is_read_by_code(answer, same):
     assert same_issue_answer(answer) is same
+
+
+# --- An explicit urgency correction, read by code (TASK-025) ------------------------------
+
+
+@pytest.mark.parametrize(
+    ("said", "urgency"),
+    [
+        ("Actually, the urgency is high, not medium.", "high"),
+        ("The urgency is medium.", "medium"),
+        ("urgency: critical", "critical"),
+        ("Change the urgency to low please", "low"),
+        ("no, the priority should be high", "high"),
+        ("La urgencia es alta, no media.", "high"),
+        ("A urgência é baixa.", "low"),
+        ("a prioridade é crítica", "critical"),
+    ],
+)
+def test_an_explicit_urgency_is_read(said, urgency):
+    assert stated_urgency(said) == urgency
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "It's high.",  # no field named: left to the model
+        "Is the urgency high?",  # a question
+        "urgency high or medium, not sure",  # two levels
+        "the urgency is not medium",  # only a negated level
+        "The zipper broke, high quality bag",  # no field named
+        "yes",
+    ],
+)
+def test_anything_else_is_not_an_urgency_correction(said):
+    assert stated_urgency(said) is None

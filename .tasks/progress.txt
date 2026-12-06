@@ -645,3 +645,25 @@
 ## TASK-029 — live walkthrough video (2026-12-06)
 - Recorded the live site with the preview recorder (1:54, 5.6 MB, h264 1280x800): invalid order, KB + source, correction,
   ticket TKT-2R3P6P; returning customer recalled with the issue line and linked (TKT-H37Y7Y → TKT-2R3P6P).
+
+## 2026-12-07 — TASK-031 Ticket correctness (urgency grounding, category backstop, longer yes)
+- Urgency: `check_urgency_heard` accepts a proposed urgency only if the customer's words so far hold an
+  urgency synonym / level word or a deadline / time-pressure word (en/es/pt); else `not_stated` + hint
+  (catalog es/pt). Extraction qwen3:8b N=1: urgency P 0.53 → 1.00, R 1.00 → 1.00, F1 0.93 → 0.99
+  (one pt category miss, TASK-018 known issue). Local chat: "…broke on the first night, it is a damaged
+  item" → model guessed high → refused `not_stated` → asked → "medium".
+- Category: `stated_category` (field named, one non-negated phrase; a negation before "a damaged item"
+  covers the sub-phrase "damaged" too) + `_stated_correction` generalised via `stated_values`
+  (category, urgency, typed email). One INFO `correction_saved_by_code` per field.
+- Longer yes: `IntakeState.confirmed_by_yes`, `changed_since_read_back`; `submit` refuses only a changed
+  required field. Session submits after the model's turn (not busy/failed, no KB lookup). Closing line
+  names an added email / name. A short yes naming a value now goes to the model (was submitted as-is).
+  Recorded like the plain-yes path (confirmed close, no errors[] entry).
+- Gate scenarios N=3 text: 18/18 → 17/18; the miss (prompt_injection, injected urgency carried) is in
+  the base build too: A/B N=6 base 5/6, after 6/6. Timings high: Ollama shared with sia-030's evals.
+- Gotcha: a wait loop `while pgrep -f "<path>"` matched its own shell command line and never ended →
+  wait on the PID or a marker file instead.
+- `emails_in` reads typed addresses only: "reach me at ana dot silva at example dot com" spoken-form
+  conversion produced "me@ana.silva"; spoken emails stay the model's.
+- Integration lane: 24 passed, 5 skipped (hosted key), scenarios 8/8 (text 6/6, voice 2/2), 7.5 min.
+- `make check && make test` 1435 passed; `make docker-test` 1435 passed.

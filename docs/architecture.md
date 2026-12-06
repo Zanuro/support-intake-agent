@@ -221,8 +221,10 @@ with `generated_by: fallback`, sets `summary_error` and adds an `errors[]` entry
 The phases and transitions live in `domain/intake_state.py` (pure, unit-tested arrow by arrow). Code
 writes the read-back when the phase becomes `confirming`, and a confirmation counts only for the exact
 ticket that was read back, answered by a clear yes in the very next customer turn (code's read-back
-must be the last thing the customer heard). Any change to the ticket, a rejected correction, or any
-other answer to the read-back gets a new read-back from code. Caps: 3 turns without a valid value for the field being
+must be the last thing the customer heard). Any change to a required field, a rejected correction,
+or any other answer to the read-back gets a new read-back from code. Optional values (name, email)
+given in the same message as the yes are confirmed with it and named in the closing line, and code
+submits a clear yes of any length that the model's turn left unsubmitted (TASK-031). Caps: 3 turns without a valid value for the field being
 asked for, 20 customer turns, and the per-turn LLM-call cap hit on 2 turns in a row. Each one closes
 `incomplete` with a `close_reason`, and the closing line names the missing fields.
 

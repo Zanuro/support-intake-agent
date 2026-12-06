@@ -23,7 +23,7 @@ class JsonFileConversationRepository:
     async def save(self, record: ConversationRecord) -> str:
         path = self.path_for(record)
         payload = record.model_dump_json(indent=2)
-        write = asyncio.ensure_future(asyncio.to_thread(_write_atomically, path, payload))
+        write = asyncio.ensure_future(asyncio.to_thread(write_atomically, path, payload))
         try:
             await asyncio.shield(write)
         except asyncio.CancelledError:
@@ -38,7 +38,7 @@ class JsonFileConversationRepository:
         return str(path)
 
 
-def _write_atomically(path: Path, payload: str) -> None:
+def write_atomically(path: Path, payload: str) -> None:
     """Write to a temp file in the same directory, then rename over the target."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.stem}.", suffix=".tmp")

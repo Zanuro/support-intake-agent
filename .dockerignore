@@ -12,3 +12,4 @@ data/conversations/*
 .idea
 .vscode
 .DS_Store
+.vercel

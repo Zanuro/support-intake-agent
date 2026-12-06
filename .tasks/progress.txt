@@ -450,3 +450,29 @@
 ## 2026-12-06 — TASK-017 Code submits on a plain yes (done)
 - utterances.is_plain_yes (clear yes, ≤ 6 words); IntakeState.confirmed_by_reply; session closes via
   state.submit() before the model call. Local scenarios N=1 text 6/6.
+
+## 2026-12-06 — TASK-015 Web API, page, deps split, Vercel deploy (done)
+- Live: https://nimbus-intake-demo.vercel.app (Vercel project nimbus-intake-demo, personal scope
+  vlad-luzias-projects; production domain public). Env (Production + Preview, encrypted):
+  INTAKE_USE_FAKES=false, INTAKE_LLM_PROVIDER=openai_compatible, INTAKE_LLM_MODEL /
+  INTAKE_SUMMARY_MODEL=qwen/qwen3.8-27b, INTAKE_LLM_REASONING_EFFORT=none, INTAKE_LOG_LEVEL=INFO,
+  INTAKE_LLM_API_KEY + INTAKE_SESSION_SECRET (sensitive).
+- web/app.py (create_app(WebServices) + _Conversations routes), web/errors.py ({error, line},
+  handlers, catch-all 500 middleware), web/view.py (SessionView), web/limits.py (sliding window
+  per IP), web/composition.py (Settings → WebServices; app_from_environment for Vercel; local_app
+  mounts public/ for `make web`), api/index.py. speech/hosted_stt.py (Groq Whisper, verbose_json,
+  confidence via build_transcript; segment-less → confident), speech/languages.py (Whisper name →
+  ISO code), RecordedAudio + RecordingToText port, FakeSpeechToText.transcribe_file,
+  redaction.redact shared by both hosted adapters, audio.wav_bytes.
+- factory: open_models(check_ready=, transport=), make_session_runner(); local speech adapters are
+  imported inside make_speech (numpy moved to the `local` extra). The unscripted FakeChatModel reads
+  the field to ask from the latest state brief (stateless; TASK-014 open item closed).
+- Vercel: pyproject + uv.lock are installed with uv (no requirements.txt needed), legacy api/
+  directory works with `rewrites /api/(.*) → /api/index`; public/ served by the CDN incl. /demo/;
+  function 8.5 MB. `vercel link` non-interactive kept asking for --scope even with it (CLI 50.17.1):
+  wrote .vercel/project.json by hand (orgId team_EGlA…, projectId from `vercel project inspect`).
+  The first `vercel deploy` of a new project goes straight to production.
+- Live checks: health OK 0.66 s; full conversation start → 4 turns → yes = complete, LLM summary,
+  turn round trips 0.9–1.7 s (server reply latency 0.3–1.3 s); transcribe say-WAV / webm / mp4 →
+  "My order number is NG482913." (~1.2 s), voice turn accepted NG-482913. Logs: no customer text.
+- Open for TASK-016: /demo is a placeholder page (public/demo/index.html).

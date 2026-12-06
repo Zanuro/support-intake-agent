@@ -26,6 +26,7 @@ from intake_agent.llm.port import (
     ToolCall,
     ToolSpec,
 )
+from intake_agent.redaction import redact
 
 _ARGUMENTS = TypeAdapter(dict[str, JsonValue])
 HTTP_BAD_REQUEST = 400
@@ -44,7 +45,6 @@ TOOL_USE_FAILED = "tool_use_failed"  # Groq: the generated tool call failed its 
 # The tool name in a raw generation: Qwen XML (`<function=NAME>`) or JSON (`"name": "NAME"`).
 _TOOL_NAME = re.compile(r'<function=([^>\s]+)>|"name"\s*:\s*"([^"]*)"')
 MAX_RAW_CALL_CHARS = 300
-_ACCOUNT_ID = re.compile(r"\borg_[A-Za-z0-9]+")  # e.g. Groq's organization id in a 429 message
 
 
 class _Function(BaseModel):
@@ -230,10 +230,7 @@ class OpenAICompatibleChatModel:
     def _redact(self, text: str) -> str:
         """Belt and braces: a server or library echoing the key never carries it further; an
         account id the server names is dropped too (records may be shared)."""
-        text = _ACCOUNT_ID.sub("org_***", text)
-        if self._api_key is None or not self._api_key.get_secret_value():
-            return text
-        return text.replace(self._api_key.get_secret_value(), "***")
+        return redact(text, self._api_key)
 
 
 def _refused_response_format(response: httpx.Response) -> bool:

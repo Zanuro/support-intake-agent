@@ -4,9 +4,14 @@ Conversational agent for a fictional business that interviews a customer by voic
 extracts a validated support ticket, and stores the conversation + ticket + summary as JSON.
 Sample records: [docs/samples/](docs/samples/README.md).
 
+**Live demo: <https://nimbus-intake-demo.vercel.app>** — chat by text or push-to-talk voice with the bot on an open-weight model
+(`qwen/qwen3.8-27b` on Groq's free tier), watch the ticket fill in, download the JSON record. Nothing
+is stored on the server. See [Hosting](#hosting).
+
 > **Status: PRD 001 built** (text + voice core, C1–C10). The TASK-011 regression check passed every
 > gate and scenario; the two defects its review found were fixed in TASK-012. PRD 002 (public web demo)
-> in progress: TASK-013 adds the hosted (OpenAI-compatible, Groq) chat model. Jump to
+> in progress: TASK-013 adds the hosted (OpenAI-compatible, Groq) chat model, TASK-014 the stateless
+session steps, TASK-015 the web API + page on Vercel ([live](https://nimbus-intake-demo.vercel.app)). Jump to
 > [Requirements coverage](#requirements-coverage), [Evaluation results](#evaluation-results) or
 > [Demo](#demo). Brief: [docs/assignment/](docs/assignment/README.md) · scope:
 > [docs/SCOPE.md](docs/SCOPE.md) · design: [docs/architecture.md](docs/architecture.md).
@@ -18,12 +23,13 @@ voice (the text chat and tests also run on Linux), Docker only for the container
 
 ```bash
 git clone <this repo> && cd support-intake-agent
-make setup            # = uv sync: Python 3.12 + deps into .venv
+make setup            # = uv sync --extra local: Python 3.12 + deps (local speech stack included) into .venv
 cp .env.example .env  # optional; every setting has a default. Env vars override .env
 make check            # format + lint + typecheck
 make test             # hermetic unit tests (Fakes, no network, ~6 s)
 make docker-test      # same gate inside a clean Linux container
 make chat             # offline text chat with the Fake model, no downloads needed
+make web              # the web page + API on http://localhost:8000 (offline Fakes; Groq: see Hosting)
 ```
 
 Real conversations use local open-source models only, so no API keys are needed:
@@ -54,7 +60,9 @@ With Ollama stopped or the model not pulled, `INTAKE_USE_FAKES=false make chat` 
 `data/conversations/<date>/<id>.json` (`INTAKE_DATA_DIR`); all settings are listed in
 [.env.example](.env.example).
 
-Speech (faster-whisper STT, Kokoro TTS) installs with `uv sync`; espeak-ng ships inside
+Speech (faster-whisper STT, Kokoro TTS) and the audio devices (sounddevice) install with
+`make setup` (the `local` extra: `uv sync --extra local`; the hosted web demo installs without it,
+so a plain `uv sync` serves the web API but not `make voice`); espeak-ng ships inside
 `kokoro-onnx`, so no system package is needed. The weights download on first use into
 `~/.cache/intake-agent/` (`INTAKE_SPEECH_CACHE_DIR`): Whisper `small` ~470 MB from Hugging Face,
 Kokoro int8 model + voices ~120 MB from the kokoro-onnx GitHub release. The first
@@ -95,6 +103,7 @@ Updated by every task (`.tasks/`, [PRD 001](.prds/001-intake-agent-foundation.md
 | 012 Review fixes | Two defects found by the 011 review walk are fixed. **A yes confirms only the read-back it answers:** code's read-back must be the last thing the customer heard. If they answer it with anything but a clear yes (a correction the model only acknowledged in prose without `update_ticket`, a question, "hmm, not sure"), code reads the ticket back again from what is really stored, so a later "great, thanks" can't submit a stale value (`submit_refused` / `not_read_back` otherwise). **Ctrl-C while the closing line is being said keeps the decided close:** a submitted ticket stays `complete` / `confirmed` with its id, and the customer is never told "not submitted". `invalid_then_valid_order_number` passed 4/5 (text, qwen3:8b); the miss is the model never proposing the description (code rejected nothing), see improvement 2 | `printf 'ng 123456\nThe tent pole snapped\nbroken\nasap\nhmm, not sure\nyes\n' \| make chat` (the read-back is repeated after "hmm, not sure"); `make scenarios N=5 CHANNEL=text` | done |
 | 013 Hosted chat model | `INTAKE_LLM_PROVIDER=openai_compatible` swaps the local Ollama model for any OpenAI-compatible endpoint (Groq by default, `INTAKE_LLM_BASE_URL`), for both chat and summary, in the composition root only: same tool loop, guards, validation and read-back gate. Tools and history go in OpenAI format (tool-call ids from position); argument JSON that isn't an object and Groq's 400 `tool_use_failed` go back to the model as malformed calls. The summary uses `response_format` `json_schema` (strict; checked against Groq), falling back to `json_object` + the schema in the prompt for models without it. `INTAKE_LLM_REASONING_EFFORT=none` (default) switches qwen's thinking off; empty leaves it unsent (gpt-oss). Errors map to the existing kinds plus `rate_limited` (429: the one retry waits the Retry-After up to `INTAKE_LLM_MAX_RETRY_WAIT_S`, 10 s, else "Sorry, I'm getting a lot of requests right now, please try again in a moment.") and `auth_failed` (401/403). Startup checks `GET /models` for both models: bad key / unknown model (with the served list) / unreachable / timeout → `Cannot start:` + the setting to fix, exit 2. The key is a `SecretStr` and is scrubbed from every message (Groq's `org_…` id too). `metadata.models.chat` = `groq:qwen/qwen3.8-27b`. **Measured on Groq free tier (`qwen/qwen3.8-27b`, thinking off, N=3, text): 14/18 runs passed (78%)** vs 17/18 for local qwen3:8b (TASK-009; 6/6 text in this task's integration lane). 3 of the 4 misses: after code's read-back the customer says "Yes, correct." and the model doesn't call `submit_ticket` (prose or an empty `update_ticket`), so code reads back again and the scripted conversation ends `abandoned` (never a wrong ticket); the 4th invented a description from a bare order number and didn't save the urgency. 91 HTTP 429s in the batch, all retried successfully (batch run with `INTAKE_LLM_MAX_RETRY_WAIT_S=60`; with the default 10 s and back-to-back conversations every run failed on 429s, 0/5). Mean reply latency 16.4 s, almost all Retry-After waiting: one call is ~1.6–1.9k input tokens and the free tier allows 7 000 input tokens/min; unthrottled replies take 0.3–0.5 s. 9/18 summaries fell back to code (the summary call isn't retried) | `INTAKE_USE_FAKES=false INTAKE_LLM_PROVIDER=openai_compatible INTAKE_LLM_MODEL=qwen/qwen3.8-27b INTAKE_SUMMARY_MODEL=qwen/qwen3.8-27b INTAKE_LLM_API_KEY=<key> make chat`, e.g. piped: `printf 'Hi, my order NG-246810 arrived and the sleeping bag zipper is broken. Quite urgent.\nyes\n' \| … make chat` → `complete`. Scenarios: same variables + `INTAKE_LLM_MAX_RETRY_WAIT_S=60 make scenarios N=3 CHANNEL=text` (~18 min on the free tier). `INTAKE_LLM_API_KEY=<key> make test-integration` adds one real tool-call turn and one summary on Groq (skipped with a label without the key) | done |
 | 014 Stateless session steps | The conversation can now run one customer turn per call, as one HTTP request on a serverless host will (PRD 002, ADR-I; the web API itself is 015). `SessionRunner.start(kind)` returns the greeting and a `SessionSnapshot` (the record, the intake state, and where saving stands, e.g. already moved to the fallback store); `step(snapshot, utterance)` returns that turn's replies (the answer, the read-back or the closing line) and the next snapshot, and a turn that closes the conversation also writes the summary and `ended_at`; `end(snapshot)` closes `abandoned` / `input_ended` for an "End conversation" button. A step on a closed snapshot raises `SessionClosedError`. `run(channel)` (`make chat`, `make voice`) runs the same turn code, unchanged. Tests drive the happy path, a correction after the read-back, the re-ask-cap close, end of input and both storage-failure paths with a **new runner per turn** and the snapshot sent through the token, and get exactly the record `run` writes. `session_token.encode/decode` carry the snapshot through the browser: JSON → zlib → base64url, HMAC-SHA256 with issued-at, constant-time compare, 1 h expiry, 256 KB limit checked before decoding; a refused token raises `InvalidSessionTokenError` with `bad_format` / `bad_signature` / `expired` / `too_large` / `bad_payload` | `uv run pytest tests/unit/test_session_steps.py tests/unit/test_session_token.py -v`; `make chat` behaves as before: `printf 'ng 123456\nThe tent pole snapped\nbroken\nasap\nyes\n' \| make chat` | done |
+| 015 Web demo on Vercel | **Live: <https://nimbus-intake-demo.vercel.app>.** A FastAPI app (`src/intake_agent/web/`, Vercel entry `api/index.py`) holds the conversation one HTTP request per turn: `POST /api/start` → greeting + signed token + `view`; `POST /api/turn` `{token, text, stt?}` → replies, new token, `view` (status, phase, close reason, every field in customer words, missing fields, ticket id) and the final `record` once closed; `POST /api/end` closes `abandoned` and returns the record; `POST /api/transcribe` (multipart audio ≤ 2 MB / ≤ 30 s, webm/mp4/wav as recorded) → `{text, language, stt}` via Groq `whisper-large-v3-turbo` behind the `SpeechToText` port (new `OpenAICompatibleSpeechToText`, confidence from the segments' `avg_logprob` / `no_speech_prob` like local Whisper); `GET /api/health` checks settings + `GET /models` and names the models, never the key. A fresh `SessionRunner` per request with an in-memory repository; the conversation lives only in the HMAC token (`INTAKE_SESSION_SECRET`). Static page (`public/`, no build step, no CDN): chat, push-to-talk mic (hold, or tap to start/stop; MediaRecorder), "Speak replies" with the browser's speech synthesis, New / End conversation, a live ticket panel and, at the close, ticket id, summary, key points, the pretty JSON record and a Download button; light/dark, phone width. Limits and errors per PRD 002 (see Error handling): bad/expired token 400, > 1 000 chars 413, empty 400, audio > 2 MB / > 30 s 413, nothing heard → "Sorry, I didn't catch that…" (`errors[]` stage `stt`), unsure words → put in the input box to check, per-IP soft limit 20 requests/min → 429, model 429 → the apology line, misconfiguration → 503 "temporarily unavailable", a bug → generic 500 logged without customer text. The unscripted Fake chat model is now stateless (reads the field to ask for from the state brief), so `make web` works offline with a fresh model per request. The local speech stack moved to the optional `local` extra (`make setup`, Docker and CI install it); the web path never imports faster-whisper / Kokoro / sounddevice / numpy (subprocess test); the Vercel function is 8.5 MB. **Measured live (Groq free tier):** full text conversation start → order number → description → category → urgency → "yes" reached `complete` with a ticket and an LLM summary; turn round trip 0.9–1.7 s from Europe (server-side reply latency 0.3–1.3 s); `say` clip "My order number is N G 4 8 2 9 1 3" (WAV, and the same clip as webm/opus and mp4/aac) → "My order number is NG482913." in ~1.2 s, sent as a turn → `NG-482913` accepted | Open <https://nimbus-intake-demo.vercel.app>. Locally: `make web` (offline Fakes) → <http://localhost:8000>; on Groq: `INTAKE_USE_FAKES=false INTAKE_LLM_PROVIDER=openai_compatible INTAKE_LLM_MODEL=qwen/qwen3.8-27b INTAKE_SUMMARY_MODEL=qwen/qwen3.8-27b INTAKE_LLM_API_KEY=<key> INTAKE_SESSION_SECRET=$(openssl rand -hex 32) make web`. Redeploy: `vercel deploy --prod --scope vlad-luzias-projects` (see [Hosting](#hosting)). Tests: `uv run pytest tests/unit/test_web_api.py tests/unit/test_web_composition.py tests/unit/test_hosted_stt.py -v` | done |
 | 017 Code submits on a plain yes | A short clear yes (≤ 6 words, no doubt words) that answers code's read-back of the current ticket is submitted by code, with no model call on that turn (saves ~1.8k tokens and a second of latency per conversation; on Groq the model sometimes forgot `submit_ticket` here). Longer answers ("yes, and my email is…") still go to the model | `printf 'ng 123456\nThe tent pole snapped\nbroken\nasap\nyes\n' \| make chat`; `make scenarios N=1 CHANNEL=text` (6/6 on qwen3:8b) | done |
 
 ## System architecture overview
@@ -107,6 +116,7 @@ customer ⇄ Channel (text · voice · scripted) ⇄ SessionRunner ──► Int
                                                   ├─► Summariser ──► StructuredChatModel port (JSON schema) ── fallback in code
                                                   └─► RecordKeeper ──► ConversationRepository port ──► data/conversations/<date>/<id>.json
 voice: AudioIO port (mic/speaker or WAV files) → SpeechToText port (faster-whisper) … TextToSpeech port (Kokoro)
+web:   browser ⇄ Vercel function (FastAPI, one request = one turn, fresh SessionRunner) ⇄ Groq (chat + Whisper); conversation in a signed token
 ```
 
 - **Session runner** (`session.py`): one loop for every channel. Greet → receive → agent turn →
@@ -131,6 +141,60 @@ voice: AudioIO port (mic/speaker or WAV files) → SpeechToText port (faster-whi
 
 Diagrams (components, one voice turn, lifecycle, record schema) and the scaling path:
 [docs/architecture.md](docs/architecture.md).
+
+## Hosting
+
+**Live: <https://nimbus-intake-demo.vercel.app>** (Vercel Hobby, personal scope; production domain public).
+
+```
+browser (public/index.html + app.js)                 Vercel Python function api/index.py (FastAPI)
+  chat · push-to-talk (MediaRecorder) · speech  ──►  /api/start · /api/turn · /api/end · /api/transcribe · /api/health
+  synthesis · live ticket · JSON record              per request: limits → token check (HMAC) → fresh SessionRunner
+         ▲   token + replies + view (+ record)         (in-memory repository) → new signed token
+         └──────────────────────────────────────────           │
+                                                              ▼
+                                         Groq (OpenAI-compatible): qwen/qwen3.8-27b (chat + summary),
+                                         whisper-large-v3-turbo (/audio/transcriptions)
+```
+
+- **Stateless:** no database and no server memory between requests. The record + intake state
+  travel in an HMAC-SHA256-signed, zlib-compressed token (`INTAKE_SESSION_SECRET`, 1 h expiry);
+  the browser can read it but not change it. When the conversation closes, the final record
+  (summary included) goes back to the page to view and download. Nothing is written on the server
+  (Vercel's filesystem is read-only apart from `/tmp` anyway).
+- **Limits:** message ≤ 1 000 characters, audio ≤ 2 MB and ≤ 30 s (the page stops recording at
+  30 s; the server checks the size before and Whisper's measured duration after), 20 customer turns
+  (existing cap), a per-IP soft limit of 20 conversation requests per minute. The soft limit is an
+  in-memory sliding window **per function instance**, so it is best effort (each instance counts on
+  its own and forgets on a cold start); the hard limit is Groq's quota, whose 429 becomes the
+  apology line.
+- **Capacity:** Groq's free tier allows ~7 000 input tokens/min for `qwen/qwen3.8-27b`; one model call
+  is ~1.6–2k input tokens and a turn takes 1–2 calls, so the demo comfortably serves **about one
+  conversation at a time**. There is also a **daily cap of 200 000 tokens** (TPD, rolling) for the
+  model: a full conversation spends ~15–20k tokens (chat turns + summary), so **about 10
+  conversations a day**, shared with anything else using the same key. Over either limit the page
+  says "Sorry, I'm getting a lot of requests right now…" (seen live on 2026-12-06 after a day of
+  scenario runs: `tokens per day (TPD): Limit 200000, Used 199886`). Transcription has its own,
+  separate quota and kept working.
+- **Bundle:** `pyproject.toml` + `uv.lock` without the `local` extra (Vercel installs with uv);
+  `.vercelignore` keeps tests, docs, evals and data out; the function is 8.5 MB.
+- **Secrets:** `INTAKE_LLM_API_KEY` and `INTAKE_SESSION_SECRET` are sensitive (encrypted) Vercel
+  environment variables for Production and Preview; the key goes only into the Authorization header
+  and is scrubbed from every message; `/api/health` and every response are tested not to carry
+  either.
+
+**Redeploy** (Vercel CLI logged in; the repo root is linked to project `nimbus-intake-demo`):
+
+```bash
+vercel deploy --prod --scope vlad-luzias-projects         # build + promote to https://nimbus-intake-demo.vercel.app
+curl -s https://nimbus-intake-demo.vercel.app/api/health                                  # {"ok":true,"mode":"hosted",...}
+# settings (once): INTAKE_USE_FAKES=false INTAKE_LLM_PROVIDER=openai_compatible
+#   INTAKE_LLM_MODEL=qwen/qwen3.8-27b INTAKE_SUMMARY_MODEL=qwen/qwen3.8-27b INTAKE_LLM_REASONING_EFFORT=none
+#   INTAKE_LLM_API_KEY / INTAKE_SESSION_SECRET via: <value> | vercel env add NAME production --sensitive
+```
+
+Run the same thing locally: `make web` (offline Fakes, no key; the microphone then always gets
+"didn't catch that"), or with the Groq variables from the Progress row above.
 
 ## Key design decisions
 
@@ -182,6 +246,22 @@ ADR-A…G).
 | **API key as `SecretStr`**, sent only in the Authorization header; every adapter error message is scrubbed of the key and of Groq's `org_…` account id; 401/403 messages never quote the server | Startup errors and `errors[]` are printed and stored, and PRD 002 publishes sample records |
 | **Startup check `GET /models`** for both chat and summary model: bad key / unknown model (with the served list) / unreachable / timeout → `Cannot start:` + the setting to fix, exit 2 | Same contract as Ollama's check: config problems never surface mid-conversation |
 
+### Web demo on Vercel (PRD 002, TASK-015)
+
+| Decision | Why |
+|---|---|
+| **FastAPI app factory taking injected `WebServices`** (`open_runner`, recogniser, secret, clock, limiter, health, config problems); `web/composition.py` builds them from `Settings`, `api/index.py` is two lines | Tests run the real routes with Fakes and `TestClient`; the composition root stays the only place that picks adapters |
+| **A fresh `SessionRunner` and HTTP client per request**, models not re-checked per turn (`open_models(check_ready=False)`); `/api/health` does the `GET /models` check | Serverless instances freeze between requests, so no connection outlives its request; a readiness call per turn would double latency and spend the request quota |
+| **Conversation only in the signed token, record returned to the browser**, in-memory repository per request (ADR-I) | No database on the free tier, and "not stored on the server" is literally true |
+| **Groq Whisper over the same OpenAI-compatible endpoint and key** (`OpenAICompatibleSpeechToText`, `response_format=verbose_json`), the browser's recording passed through as is (`RecordedAudio`: bytes + content type + filename) | No audio decoding on the server (no ffmpeg in the bundle); webm (Chrome/Firefox), mp4 (Safari) and wav all work; `verbose_json` gives the language and per-segment log-probabilities, so confidence is computed like local Whisper's |
+| **Speech replies by the browser's `speechSynthesis`** (ADR-J), off by default, toggle hidden when unsupported | Free, no tokens, instant; the text is always on screen |
+| **Unsure transcripts go into the input box, not straight into the conversation**; empty / failed ones get "Sorry, I didn't catch that…"; both land in `errors[]` via a token update | The customer sees and fixes a misheard order number before the model does; the record keeps the same `stt` kinds as the terminal voice channel |
+| **Errors are JSON `{error, line}`** with a customer line for every refusal; FastAPI's 422 replaced by a 400 that doesn't echo the input; one middleware turns any bug into a generic 500 and logs only the exception type and stack frames | The page always has something sensible to show, and customer text never reaches logs or error bodies |
+| **Misconfiguration doesn't crash the function**: missing secret/key or an invalid `INTAKE_*` value → conversations refused with 503 "temporarily unavailable", `/api/health` names the setting (never its value) | A bad deploy explains itself at `/api/health` instead of a platform error page |
+| **Per-IP soft limit in memory** (sliding window, 20/min, bounded to 10 000 clients) | Slows one noisy client at zero cost; honest about being per instance (the model quota is the hard limit) |
+| **Optional `local` extra** for faster-whisper, kokoro-onnx, sounddevice and numpy; the factory imports the local speech adapters inside `make_speech` | The deployed bundle stays small (8.5 MB); a subprocess test proves the web path never imports them |
+| **Stateless offline Fake**: the unscripted `FakeChatModel` asks for the first field the state brief lists as missing | `make web` works offline with a fresh model per request, through the same code as production |
+
 ### Voice
 
 | Decision | Why |
@@ -208,7 +288,7 @@ ADR-A…G).
 
 | Decision | Why |
 |---|---|
-| **Fakes for every port** (ADR-G); the unscripted Fake chat model plays a simple assistant, so `make chat` works offline through the same tool loop; vendor adapters are tested with real clients over in-process transports (`httpx.MockTransport`) or stand-in vendor objects; same gate in Docker and CI | Fast, free, deterministic unit lane (622 tests, ~11 s); the vendor client's real parsing and exceptions are still exercised |
+| **Fakes for every port** (ADR-G); the unscripted Fake chat model plays a simple assistant, so `make chat` works offline through the same tool loop; vendor adapters are tested with real clients over in-process transports (`httpx.MockTransport`) or stand-in vendor objects; same gate in Docker and CI | Fast, free, deterministic unit lane (710 tests, ~12 s); the vendor client's real parsing and exceptions are still exercised |
 | **Scenarios and eval datasets are versioned JSON**, typed by pydantic (a bad file names the file and JSON path); runners reuse the factory, so a pass means the product works | One source of truth for the integration lane, `make scenarios` and `make eval` |
 | **Flakiness policy**: specs assert only what code guarantees (status, close reason, validated values, missing fields, refused and corrected values, nothing invented), never wording; nothing is retried; the pass rate over N runs is the measurement | A retry would hide a regression; a rate is the honest number for a non-deterministic model |
 | **Metrics are deterministic**: extraction F1 through the real first turn; summary coverage by whole-word fact matching; WER after joining ids; no LLM-as-judge yet | Repeatable and explainable; a judge adds a second model's noise to a 98% signal |
@@ -237,8 +317,21 @@ exception or reason code, and an `errors[]` entry when a conversation exists.
 | Fallback dir not writable either | "I couldn't save our conversation…" | `fallback_write_failed`; record printed to stderr, exit 1 (not yet when the run ends with Ctrl-C, see Known issues) |
 | Ctrl-C (prompt, model call, summary) / EOF | goodbye line | `abandoned`, `input_ended`, saved; exit 130 on Ctrl-C. A close already decided (Ctrl-C during the closing line of a submitted ticket) is kept: `complete`, ticket id stored, no second goodbye |
 | stdout closed (`\| head -1`) | — | `abandoned`, `errors[]` stage `channel` kind `output_closed`; no traceback |
-| Session token tampered, signed with another secret, truncated, expired (> 1 h), oversized (> 256 KB) or unreadable (from 014; the web page's line arrives in 015) | — | `InvalidSessionTokenError` reason `bad_signature` / `bad_format` / `expired` / `too_large` / `bad_payload`; nothing in the token is used |
+| Session token tampered, signed with another secret, truncated, expired (> 1 h), oversized (> 256 KB) or unreadable (from 014; the web line below) | — | `InvalidSessionTokenError` reason `bad_signature` / `bad_format` / `expired` / `too_large` / `bad_payload`; nothing in the token is used |
 | A turn sent for a conversation that has already closed (from 014) | — | `SessionClosedError`; no new turn, no second close or summary |
+| Web: session token bad / tampered / signed with another secret / expired (> 1 h) | "This conversation expired, please start a new one." | HTTP 400 `invalid_session`; reason logged at INFO; nothing run |
+| Web: turn or end on a closed conversation | "This conversation has ended. Start a new one if there is anything else." | HTTP 409 `conversation_closed` |
+| Web: message over 1 000 characters / empty | "That message is too long…" / "I didn't get a message…" | HTTP 413 `message_too_long` / 400 `empty_message`; nothing run or stored |
+| Web: malformed request (missing token, wrong types) | "Sorry, something went wrong with that request. Please reload the page." | HTTP 400 `bad_request`; the input is never echoed |
+| Web: recording over 2 MB / over 30 s | "That recording is too long. Please keep it under 30 seconds, or type your answer." | HTTP 413 `audio_too_large` / `audio_too_long`; not used |
+| Web: transcription fails (Groq 4xx/5xx/429, timeout, unreachable, unreadable) / nothing heard | "Sorry, I didn't catch that. Please try again, or type your answer." | `errors[]` stage `stt`, kind `transcription_failed` / `invalid_audio` / `model_unavailable` / `empty_transcript` (in the returned token) |
+| Web: transcript below the confidence minimum | the words appear in the input box + "I'm not sure I heard that right…" | `errors[]` stage `stt`, kind `low_confidence` |
+| Web: microphone denied / browser can't record | "The microphone isn't available here… You can type your answers instead." (mic button disabled) | — |
+| Web: browser can't speak | "Speak replies" disabled; text only | — |
+| Web: more than 20 conversation requests per minute from one IP (per instance) | "You're sending messages very fast. Please wait a moment and try again." | HTTP 429 `too_many_requests` + `Retry-After` |
+| Web: no `INTAKE_SESSION_SECRET` / `INTAKE_LLM_API_KEY`, or an invalid `INTAKE_*` value | "Sorry, the demo is temporarily unavailable…" (page banner) | HTTP 503 `unavailable`; `/api/health` 503 with the setting to fix (never its value) |
+| Web: Groq rejects the key / model not served (health) | page banner "The demo is temporarily unavailable" | `/api/health` 503, problem names `INTAKE_LLM_API_KEY` / the model; key never shown |
+| Web: unexpected error (a bug) | "Sorry, something went wrong on our side. Please try again in a moment." | HTTP 500 `internal`; log has the exception type and stack frames, no message or customer text |
 | Prompt injection | handled as ordinary text | rules, tools and schema unchanged; changes only via validated updates + read-back |
 | Speech model missing, download failed, corrupt, unknown model/voice, broken install (voice, from 008) | `SpeechModelUnavailableError` message with the fix | kind `model_unavailable` |
 | No microphone / speaker, PortAudio missing (Linux), no WAVs in `INTAKE_VOICE_INPUT_DIR` (voice startup) | `Cannot start: No microphone found … use \`make chat\` to type instead.` | nothing written, exit 2 |
@@ -296,6 +389,13 @@ Found by the TASK-011 review walk and not fixed yet (its two blocking findings w
   10–15 s Retry-After, over the 10 s retry bound, so the customer gets the rate-limit apology; the
   summary call isn't retried and falls back to the code-built summary. Matters for the public demo
   (TASK-015): a paid tier, a smaller prompt, or retrying the summary after the goodbye.
+  Seen live on the web demo (TASK-015): a conversation started right after another got the apology
+  on 3 turns in a row, and since rate-limited turns count toward the 3-turns-down rule it closed
+  `failed` (`model_failure`) with no ticket. Later the same day the cause was Groq's **daily** cap
+  (200 000 tokens/day, shared with the scenario runs on the same key), so every turn got the apology
+  for minutes at a time. For the web, not counting `rate_limited` toward that close (the customer can
+  simply resend) would be kinder, and a separate key (or a paid tier) for the public demo would keep
+  test runs from using up its day.
 - **qwen3.8-27b on the confirmation step** (TASK-013): it often answers "yes" to the read-back
   without calling `submit_ticket`; code then reads back again (safe, but the customer has to say yes
   twice). See improvement 1.

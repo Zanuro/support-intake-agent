@@ -1,0 +1,215 @@
+"""Composition root of the web demo: settings → `WebServices` → the FastAPI app.
+
+Vercel imports `api/index.py`, which calls `app_from_settings(Settings())`; `make web` runs
+`local_app` (the same app plus the page from `public/`). Nothing here imports the local speech
+stack (faster-whisper, Kokoro, sounddevice): the deployed bundle installs without it.
+"""
+
+import dataclasses
+import logging
+import secrets
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
+from datetime import timedelta
+from pathlib import Path
+
+import httpx
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from pydantic import SecretStr, ValidationError
+
+from intake_agent.clock import SystemClock
+from intake_agent.config import Settings
+from intake_agent.factory import StartupError, make_session_runner, open_models
+from intake_agent.llm.openai_compatible import provider_label
+from intake_agent.session import SessionRunner
+from intake_agent.speech import RecordedAudio, RecordingToText, SpeechError, Transcript
+from intake_agent.speech.fake import FakeSpeechToText
+from intake_agent.speech.hosted_stt import OpenAICompatibleSpeechToText
+from intake_agent.storage import InMemoryConversationRepository
+from intake_agent.web.app import Health, WebServices, create_app
+from intake_agent.web.limits import SlidingWindowLimiter
+
+log = logging.getLogger("intake_agent.web")
+
+PUBLIC_DIR = Path("public")  # the page, relative to the repo root (`make web` runs there)
+NO_SECRET = "INTAKE_SESSION_SECRET is not set. Fix: set it to `openssl rand -hex 32`."
+NO_KEY = "INTAKE_LLM_API_KEY is not set. Fix: set it to the hosted endpoint's API key."
+NO_STT = "none (no INTAKE_LLM_API_KEY for transcription)"
+
+
+def app_from_environment(load: Callable[[], Settings] = Settings) -> FastAPI:
+    """Vercel's entry: settings from the environment. An invalid one doesn't crash the function:
+    the demo says it is unavailable and /api/health names the setting (never its value)."""
+    try:
+        settings = load()
+    except ValidationError as exc:
+        names = sorted({".".join(str(part) for part in e["loc"]) for e in exc.errors()})
+        problem = f"Invalid setting(s): {', '.join(names)}. Fix the INTAKE_* environment variables."
+        log.error("cannot start the web demo: invalid setting(s) %s", ", ".join(names))
+        return create_app(_unavailable(problem))
+    logging.basicConfig(level=settings.log_level, format="%(levelname)s %(name)s: %(message)s")
+    return app_from_settings(settings)
+
+
+def _unavailable(problem: str) -> WebServices:
+    """Offline pieces that never run: every conversation request is refused with a 503."""
+    services = services_from_settings(Settings(_env_file=None, use_fakes=True))
+
+    async def health() -> Health:
+        return Health(
+            ok=False, mode="unavailable", chat_model="none", stt_model="none", problems=[problem]
+        )
+
+    return dataclasses.replace(services, health=health, problems=(problem,))
+
+
+def app_from_settings(
+    settings: Settings, transport: httpx.AsyncBaseTransport | None = None
+) -> FastAPI:
+    """The API as deployed. `transport` replaces the hosted endpoint's network (tests)."""
+    return create_app(services_from_settings(settings, transport))
+
+
+def local_app() -> FastAPI:
+    """`make web`: the API plus the page, like Vercel serves them (uvicorn --factory)."""
+    app = app_from_settings(Settings())
+    app.mount("/", StaticFiles(directory=PUBLIC_DIR, html=True), name="page")
+    return app
+
+
+def services_from_settings(
+    settings: Settings, transport: httpx.AsyncBaseTransport | None = None
+) -> WebServices:
+    problems = _config_problems(settings)
+    recogniser = _recogniser(settings, transport)
+
+    @asynccontextmanager
+    async def open_runner() -> AsyncGenerator[SessionRunner]:
+        """A fresh runner per request: models checked once in /api/health, not per turn; the
+        record lives in memory for the request and goes back to the browser."""
+        async with open_models(settings, check_ready=False, transport=transport) as models:
+            yield make_session_runner(settings, models, InMemoryConversationRepository())
+
+    async def health() -> Health:
+        found = list(problems)
+        if not found and not settings.use_fakes:
+            found += await _readiness_problems(settings, recogniser, transport)
+        return Health(
+            ok=not found,
+            mode=_mode(settings),
+            chat_model=_chat_model(settings),
+            stt_model=recogniser.model_id if recogniser is not None else NO_STT,
+            problems=found,
+        )
+
+    return WebServices(
+        open_runner=open_runner,
+        recogniser=recogniser if recogniser is not None else FakeSpeechToText(),
+        secret=_session_secret(settings),
+        clock=SystemClock(),
+        limiter=SlidingWindowLimiter(
+            settings.web_requests_per_minute, timedelta(minutes=1), SystemClock()
+        ),
+        health=health,
+        problems=tuple(problems),
+    )
+
+
+def _config_problems(settings: Settings) -> list[str]:
+    if settings.use_fakes:
+        return []
+    found = [] if settings.session_secret is not None else [NO_SECRET]
+    if settings.llm_provider == "openai_compatible" and settings.llm_api_key is None:
+        found.append(NO_KEY)
+    return found
+
+
+def _session_secret(settings: Settings) -> SecretStr:
+    """The configured secret; offline (and only when none is set) a random one per process, so
+    conversations end when the dev server restarts. Hosted without one, requests are refused
+    (see `_config_problems`) and this random key is never used to sign anything."""
+    if settings.session_secret is not None:
+        return settings.session_secret
+    if settings.use_fakes:
+        log.info("no INTAKE_SESSION_SECRET: using a random one for this process")
+    return SecretStr(secrets.token_hex(32))
+
+
+def _recogniser(
+    settings: Settings, transport: httpx.AsyncBaseTransport | None
+) -> "HostedRecogniser | FakeSpeechToText | None":
+    if settings.use_fakes:
+        return FakeSpeechToText()
+    if settings.llm_api_key is None:
+        return None
+    return HostedRecogniser(settings, transport)
+
+
+class HostedRecogniser:
+    """Groq Whisper with a fresh HTTP client per request (no connection outlives the request
+    that opened it: serverless instances freeze between requests)."""
+
+    def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None) -> None:
+        self._settings = settings
+        self._transport = transport
+
+    @property
+    def model_id(self) -> str:
+        return f"{provider_label(self._settings.llm_base_url)}:{self._settings.stt_hosted_model}"
+
+    async def transcribe_file(self, recording: RecordedAudio) -> Transcript:
+        async with self._client() as client:
+            return await self._adapter(client).transcribe_file(recording)
+
+    async def check_ready(self) -> None:
+        async with self._client() as client:
+            await self._adapter(client).check_ready()
+
+    def _client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            base_url=self._settings.llm_base_url,
+            timeout=self._settings.stt_timeout_s,
+            transport=self._transport,
+        )
+
+    def _adapter(self, client: httpx.AsyncClient) -> OpenAICompatibleSpeechToText:
+        return OpenAICompatibleSpeechToText(
+            client,
+            self._settings.stt_hosted_model,
+            api_key=self._settings.llm_api_key,
+            min_confidence=self._settings.stt_min_confidence,
+            provider=provider_label(self._settings.llm_base_url),
+        )
+
+
+async def _readiness_problems(
+    settings: Settings,
+    recogniser: RecordingToText | None,
+    transport: httpx.AsyncBaseTransport | None,
+) -> list[str]:
+    """The hosted endpoint answers, takes the key and serves the models (messages are already
+    scrubbed of the key by the adapters)."""
+    try:
+        async with open_models(settings, transport=transport):
+            pass
+    except StartupError as exc:
+        log.warning("health: the chat model is not ready (%s)", exc.cause.kind)
+        return [str(exc.cause)]
+    if isinstance(recogniser, HostedRecogniser):
+        try:
+            await recogniser.check_ready()
+        except SpeechError as exc:
+            log.warning("health: speech recognition is not ready (%s)", exc.kind)
+            return [str(exc)]
+    return []
+
+
+def _mode(settings: Settings) -> str:
+    if settings.use_fakes:
+        return "offline"
+    return "hosted" if settings.llm_provider == "openai_compatible" else "local"
+
+
+def _chat_model(settings: Settings) -> str:
+    return "fake-scripted" if settings.use_fakes else settings.llm_model

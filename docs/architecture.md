@@ -74,6 +74,48 @@ flowchart TB
 domain, intake state, prompts and tool handlers import no vendor SDK and do no I/O. Only the
 composition root (factory) reads settings and picks real or Fake adapters.
 
+## 2a. Web demo on Vercel (PRD 002, TASK-015)
+
+The same session runner behind HTTP: one request = one customer turn, no server memory. Live at
+<https://nimbus-intake-demo.vercel.app>.
+
+```mermaid
+flowchart LR
+    subgraph browser["Browser — public/ (static, Vercel CDN)"]
+        page["index.html · app.js<br/>chat · push-to-talk (MediaRecorder)<br/>speechSynthesis · live ticket · JSON record"]
+    end
+
+    subgraph fn["Vercel Python function — api/index.py"]
+        direction TB
+        api["FastAPI app (web/app.py)<br/>limits · per-IP soft limit · errors → {error, line}"]
+        token["session_token<br/>HMAC-SHA256 · 1 h"]
+        runner["fresh SessionRunner per request<br/>(in-memory repository)"]
+        stt["OpenAICompatibleSpeechToText"]
+        compose["web/composition.py<br/>Settings → WebServices"]
+    end
+
+    subgraph groq["Groq (OpenAI-compatible)"]
+        chat[("qwen/qwen3.8-27b<br/>/chat/completions")]
+        whisper[("whisper-large-v3-turbo<br/>/audio/transcriptions")]
+    end
+
+    page -- "POST /api/start · /api/turn {token, text, stt?} · /api/end" --> api
+    page -- "POST /api/transcribe (webm / mp4 / wav)" --> api
+    api -- "replies · new token · view · record when closed" --> page
+    api --> token
+    api --> runner
+    api --> stt
+    runner -- "OpenAICompatibleChatModel" --> chat
+    stt --> whisper
+    compose -. builds .-> api
+```
+
+- The token carries the `SessionSnapshot` (record + intake state + saving state); a bad, tampered or
+  expired token is a 400 before anything runs. The final record (with the summary) is returned to
+  the page; nothing is stored server-side.
+- `GET /api/health` checks the settings and `GET /models` once per page load; turns don't re-check.
+- The web path installs and imports no local speech package (the `local` extra is for `make voice`).
+
 ## 3. One turn (voice; text skips STT/TTS)
 
 ```mermaid

@@ -30,9 +30,7 @@ from intake_agent.llm.openai_compatible import OpenAICompatibleChatModel, provid
 from intake_agent.session import SessionRunner
 from intake_agent.speech import SpeechError, SpeechToText, TextToSpeech
 from intake_agent.speech.fake import FakeSpeechToText, FakeTextToSpeech
-from intake_agent.speech.kokoro_adapter import KokoroTextToSpeech, load_kokoro_model
-from intake_agent.speech.whisper_adapter import FasterWhisperSpeechToText, load_whisper_model
-from intake_agent.storage import JsonFileConversationRepository
+from intake_agent.storage import ConversationRepository, JsonFileConversationRepository
 
 
 class StartupError(Exception):
@@ -51,28 +49,38 @@ class Models:
 
 
 @asynccontextmanager
-async def open_models(settings: Settings) -> AsyncGenerator[Models]:
-    """The configured models, checked to be ready; their HTTP client is closed on exit."""
+async def open_models(
+    settings: Settings,
+    *,
+    check_ready: bool = True,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> AsyncGenerator[Models]:
+    """The configured models, checked to be ready unless `check_ready=False` (the web API checks
+    once in /api/health, not on every turn); their HTTP client is closed on exit. `transport`
+    replaces the hosted endpoint's network (tests)."""
     if settings.use_fakes:
         yield Models(chat=FakeChatModel(), summary=FakeChatModel())
         return
     if settings.llm_provider == "openai_compatible":
-        async with _open_hosted_models(settings) as models:
+        async with _open_hosted_models(settings, check_ready, transport) as models:
             yield models
         return
     async with AsyncClient(host=settings.ollama_host, timeout=settings.llm_timeout_s) as client:
         keep_alive = settings.llm_keep_alive
         chat = OllamaChatModel(client, settings.llm_model, keep_alive=keep_alive)
         summary = OllamaChatModel(client, settings.summary_model, keep_alive=keep_alive)
-        await _check_ready(chat, summary)
+        if check_ready:
+            await _check_ready(chat, summary)
         yield Models(chat=chat, summary=summary)
 
 
 @asynccontextmanager
-async def _open_hosted_models(settings: Settings) -> AsyncGenerator[Models]:
+async def _open_hosted_models(
+    settings: Settings, check_ready: bool, transport: httpx.AsyncBaseTransport | None
+) -> AsyncGenerator[Models]:
     """Chat and summary through one OpenAI-compatible endpoint (PRD 002 ADR-H)."""
     async with httpx.AsyncClient(
-        base_url=settings.llm_base_url, timeout=settings.llm_timeout_s
+        base_url=settings.llm_base_url, timeout=settings.llm_timeout_s, transport=transport
     ) as client:
         hosted = partial(
             OpenAICompatibleChatModel,
@@ -82,7 +90,8 @@ async def _open_hosted_models(settings: Settings) -> AsyncGenerator[Models]:
             provider=provider_label(settings.llm_base_url),
         )
         chat, summary = hosted(settings.llm_model), hosted(settings.summary_model)
-        await _check_ready(chat, summary)
+        if check_ready:
+            await _check_ready(chat, summary)
         yield Models(chat=chat, summary=summary)
 
 
@@ -97,20 +106,35 @@ async def _check_ready(*models: OllamaChatModel | OpenAICompatibleChatModel) -> 
 @asynccontextmanager
 async def open_session_runner(settings: Settings) -> AsyncGenerator[SessionRunner]:
     async with open_models(settings) as models:
-        yield SessionRunner(
-            agent=IntakeAgent(
-                models.chat,
-                max_llm_calls=settings.max_llm_calls_per_turn,
-                retry_delay_s=settings.llm_retry_delay_s,
-                max_retry_wait_s=settings.llm_max_retry_wait_s,
-            ),
+        yield make_session_runner(
+            settings,
+            models,
             repository=JsonFileConversationRepository(settings.data_dir),
-            clock=SystemClock(),
-            ids=UuidIds(),
-            ticket_ids=SpeakableTicketIds(),
-            summariser=Summariser(models.summary, timeout_s=settings.summary_timeout_s),
             fallback_repository=JsonFileConversationRepository(settings.fallback_data_dir),
         )
+
+
+def make_session_runner(
+    settings: Settings,
+    models: Models,
+    repository: ConversationRepository,
+    fallback_repository: ConversationRepository | None = None,
+) -> SessionRunner:
+    """A runner on the given models and stores (the terminal: JSON files; the web: memory)."""
+    return SessionRunner(
+        agent=IntakeAgent(
+            models.chat,
+            max_llm_calls=settings.max_llm_calls_per_turn,
+            retry_delay_s=settings.llm_retry_delay_s,
+            max_retry_wait_s=settings.llm_max_retry_wait_s,
+        ),
+        repository=repository,
+        clock=SystemClock(),
+        ids=UuidIds(),
+        ticket_ids=SpeakableTicketIds(),
+        summariser=Summariser(models.summary, timeout_s=settings.summary_timeout_s),
+        fallback_repository=fallback_repository,
+    )
 
 
 def make_text_channel() -> Channel:
@@ -125,9 +149,14 @@ class Speech:
 
 def make_speech(settings: Settings) -> Speech:
     """The configured speech adapters (ADR-C). The real ones load their models on first use (or
-    `check_ready()`); their vendor libraries are imported only then."""
+    `check_ready()`); their vendor libraries are imported only then. Their modules need the
+    `local` extra (numpy), so they are imported here, not at the top: the web demo, installed
+    without it, imports this module too."""
     if settings.use_fakes:
         return Speech(stt=FakeSpeechToText(), tts=FakeTextToSpeech())
+    from intake_agent.speech.kokoro_adapter import KokoroTextToSpeech, load_kokoro_model
+    from intake_agent.speech.whisper_adapter import FasterWhisperSpeechToText, load_whisper_model
+
     whisper_dir = settings.speech_cache_dir / "whisper"
     kokoro_dir = settings.speech_cache_dir / "kokoro"
     stt = FasterWhisperSpeechToText(

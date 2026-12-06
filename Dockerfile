@@ -18,9 +18,9 @@ WORKDIR /app
 
 # Dependencies first (cached layer), project second.
 COPY pyproject.toml uv.lock README.md ./
-RUN UV_COMPILE_BYTECODE=1 uv sync --locked --no-install-project
+RUN UV_COMPILE_BYTECODE=1 uv sync --locked --extra local --no-install-project
 
 COPY . .
-RUN uv sync --locked
+RUN uv sync --locked --extra local
 
 CMD ["sh", "-c", "make check && make test"]

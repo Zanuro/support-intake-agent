@@ -1,17 +1,21 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup chat voice scenarios eval check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
+.PHONY: help setup chat voice web scenarios eval check format lint typecheck test test-unit test-integration docker-test docker-test-integration next-task run-tasks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
 
-setup: ## Install deps into .venv (uv)
-	uv sync
+setup: ## Install deps into .venv (uv), local speech stack included (`local` extra)
+	uv sync --extra local
 
 chat: ## Text conversation in the terminal
 	uv run python -m intake_agent
 
 voice: ## Push-to-talk voice conversation (real local models: Ollama, Whisper, Kokoro)
 	INTAKE_USE_FAKES=false uv run python -m intake_agent --voice
+
+PORT ?= 8000
+web: ## Web demo on http://localhost:8000 (offline Fakes by default; hosted: see README Hosting)
+	uv run uvicorn --factory intake_agent.web.composition:local_app --port $(PORT) --reload --reload-dir src
 
 N ?= 3
 CHANNEL ?= both
@@ -26,19 +30,19 @@ eval: ## Eval suites on the real local models -> docs/evals/ (SUITE=extraction M
 	INTAKE_USE_FAKES=false uv run python -m intake_agent.evals --runs $(RUNS) $(if $(SUITE),--suite $(SUITE)) $(if $(MODELS),--models $(MODELS)) $(if $(STT_MODELS),--stt-models $(STT_MODELS))
 
 check: ## Green gate: format check + lint + typecheck
-	uv run ruff format --check src tests
-	uv run ruff check src tests
-	uv run ty check src tests
+	uv run ruff format --check src tests api
+	uv run ruff check src tests api
+	uv run ty check src tests api
 
 format: ## Auto-format + autofix lint
-	uv run ruff format src tests
-	uv run ruff check --fix src tests
+	uv run ruff format src tests api
+	uv run ruff check --fix src tests api
 
 lint: ## Lint only
-	uv run ruff check src tests
+	uv run ruff check src tests api
 
 typecheck: ## Type-check only
-	uv run ty check src tests
+	uv run ty check src tests api
 
 test: test-unit ## Default test lane (hermetic unit tests)
 

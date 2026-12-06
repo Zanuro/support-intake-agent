@@ -2,11 +2,13 @@
 
 With a script it returns the scripted responses in order. Without one (or once the script is used
 up) it plays a simple intake assistant that asks for one field at a time: it proposes the
-customer's whole message as the field it last asked for via `update_ticket`, then phrases its reply
-from the tool result (re-ask with the hint, or ask for the next missing field), so `make chat`
-works offline. Once the state brief says the ticket is being confirmed, it calls `submit_ticket`
-(code decides whether the message was a clear yes) or, for a message with digits, proposes it as
-a corrected order number. A scripted `update_ticket` call can carry several fields at once.
+customer's whole message as the first field the latest state brief lists as missing via
+`update_ticket`, then phrases its reply from the tool result (re-ask with the hint, or ask for the
+next missing field), so `make chat` works offline. Once the state brief says the ticket is being
+confirmed, it calls `submit_ticket` (code decides whether the message was a clear yes) or, for a
+message with digits, proposes it as a corrected order number. It keeps nothing between requests,
+so a fresh instance per turn (one web request = one turn) holds the same conversation. A scripted
+`update_ticket` call can carry several fields at once.
 """
 
 import json
@@ -27,6 +29,8 @@ from intake_agent.llm.port import (
 UPDATE_TICKET_TOOL = "update_ticket"
 SUBMIT_TICKET_TOOL = "submit_ticket"
 CONFIRMING_PHASE = "- Phase: confirming"  # how the state brief says the ticket was read back
+MISSING_LINE = "- Still missing (required): "  # how the state brief lists the missing fields
+STATE_BRIEF_TAG = "<ticket_state>"
 _ORDER_NUMBER = re.compile(r"(ng[\s-]*)?\d[\d\s-]*", re.IGNORECASE)
 FIRST_FIELD = "order_number"
 # How this Fake asks for each field (a real model phrases its own questions from the prompt).
@@ -71,7 +75,6 @@ class FakeChatModel:
     ) -> None:
         self._script = list(script)
         self._summaries = list(summaries)
-        self._asking = FIRST_FIELD
         self.requests: list[list[ChatMessage]] = []
         self.tools_seen: list[list[ToolSpec]] = []  # the tool list sent with each request
         self.json_requests: list[tuple[list[ChatMessage], dict[str, JsonValue]]] = []
@@ -103,40 +106,48 @@ class FakeChatModel:
 
     def _default_response(self, messages: Sequence[ChatMessage]) -> ModelResponse:
         last = messages[-1]
-        if last.role is Role.USER and _confirming(messages):
+        brief = _latest_brief(messages)
+        if last.role is Role.USER and CONFIRMING_PHASE in brief:
             return ModelResponse(tool_calls=[_confirming_call(last.content)])
         if last.role is Role.USER:
-            call = ToolCall(name=UPDATE_TICKET_TOOL, arguments={self._asking: last.content})
+            call = ToolCall(name=UPDATE_TICKET_TOOL, arguments={_asking(brief): last.content})
             return ModelResponse(tool_calls=[call])
         if last.role is Role.TOOL:
-            return ModelResponse(text=self._reply_to(last.content))
-        return ModelResponse(text=_question(self._asking))
-
-    def _reply_to(self, tool_content: str) -> str:
-        try:
-            result = _ToolResult.model_validate_json(tool_content)
-        except ValidationError:
-            result = _ToolResult(error="unreadable tool result")
-        if result.error is not None:
-            return f"Sorry, I couldn't process that. {_question(self._asking)}"
-        if result.submitted is False:  # e.g. not a clear yes: ask again in customer words
-            return CONFIRM_AGAIN
-        if result.rejected:
-            rejection = result.rejected[0]
-            self._asking = rejection.field
-            return f"Sorry, {rejection.value} doesn't work. {rejection.hint}"
-        if not result.missing:
-            return DONE
-        self._asking = result.missing[0]
-        return f"Thanks, noted. {_question(self._asking)}"
+            return ModelResponse(text=_reply_to(last.content, asking=_asking(brief)))
+        return ModelResponse(text=_question(_asking(brief)))
 
 
-def _confirming(messages: Sequence[ChatMessage]) -> bool:
-    """The latest state brief (a system message) says the ticket was read back."""
-    briefs = [
-        m.content for m in messages if m.role is Role.SYSTEM and "<ticket_state>" in m.content
-    ]
-    return bool(briefs) and CONFIRMING_PHASE in briefs[-1]
+def _reply_to(tool_content: str, asking: str) -> str:
+    try:
+        result = _ToolResult.model_validate_json(tool_content)
+    except ValidationError:
+        result = _ToolResult(error="unreadable tool result")
+    if result.error is not None:
+        return f"Sorry, I couldn't process that. {_question(asking)}"
+    if result.submitted is False:  # e.g. not a clear yes: ask again in customer words
+        return CONFIRM_AGAIN
+    if result.rejected:
+        rejection = result.rejected[0]
+        return f"Sorry, {rejection.value} doesn't work. {rejection.hint}"
+    if not result.missing:
+        return DONE
+    return f"Thanks, noted. {_question(result.missing[0])}"
+
+
+def _latest_brief(messages: Sequence[ChatMessage]) -> str:
+    """The latest state brief (a system message); empty when the request has none."""
+    briefs = [m.content for m in messages if m.role is Role.SYSTEM and STATE_BRIEF_TAG in m.content]
+    return briefs[-1] if briefs else ""
+
+
+def _asking(brief: str) -> str:
+    """The field to ask for: the first one the state brief lists as missing (the order number
+    when there is no brief, or nothing is missing)."""
+    for line in brief.splitlines():
+        if line.startswith(MISSING_LINE):
+            first = line.removeprefix(MISSING_LINE).split(",")[0].strip()
+            return first if first and first != "none" else FIRST_FIELD
+    return FIRST_FIELD
 
 
 def _confirming_call(text: str) -> ToolCall:

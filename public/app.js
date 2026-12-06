@@ -1,0 +1,527 @@
+// Nimbus Gear support intake: the page. No build step, no dependencies.
+// The server is stateless: every response carries a signed token that the next request sends back.
+"use strict";
+
+const MAX_RECORD_MS = 30_000; // the API refuses longer recordings
+const MAX_AUDIO_BYTES = 2 * 1024 * 1024;
+const MIN_RECORD_MS = 300; // a shorter press is a tap: start hands-free recording instead
+const MIC_UNAVAILABLE =
+  "The microphone isn't available here (no permission, or this browser can't record). You can type your answers instead.";
+const NETWORK_PROBLEM = "I couldn't reach the server. Please check your connection and try again.";
+const DEMO_UNAVAILABLE = "The demo is temporarily unavailable. Please try again later.";
+
+const el = (id) => document.getElementById(id);
+const ui = {
+  transcript: el("transcript"),
+  composer: el("composer"),
+  message: el("message"),
+  send: el("send"),
+  mic: el("mic"),
+  hint: el("hint"),
+  newConversation: el("new-conversation"),
+  endConversation: el("end-conversation"),
+  speak: el("speak-replies"),
+  banner: el("banner"),
+  modelName: el("model-name"),
+  status: el("status"),
+  phase: el("phase"),
+  fields: el("fields"),
+  outcome: el("outcome"),
+  ticketId: el("ticket-id"),
+  summary: el("summary"),
+  keyPoints: el("key-points"),
+  recordJson: el("record-json"),
+  download: el("download"),
+};
+
+const state = {
+  token: null, // the conversation, signed by the server; null = none open
+  closed: true,
+  busy: false,
+  record: null,
+  available: true,
+};
+
+// ---- API ------------------------------------------------------------------------------------
+
+class ApiError extends Error {
+  constructor(status, error, line) {
+    super(line);
+    this.status = status;
+    this.error = error;
+    this.line = line;
+  }
+}
+
+async function api(path, options) {
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch {
+    throw new ApiError(0, "network", NETWORK_PROBLEM);
+  }
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) {
+    const line = body && body.line ? body.line : DEMO_UNAVAILABLE;
+    throw new ApiError(response.status, body && body.error ? body.error : "http", line);
+  }
+  return body;
+}
+
+const postJson = (path, payload) =>
+  api(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload || {}),
+  });
+
+// ---- transcript -----------------------------------------------------------------------------
+
+function addMessage(role, text, extra) {
+  const item = document.createElement("li");
+  item.className = `msg ${role}`;
+  item.textContent = text;
+  if (extra) {
+    const small = document.createElement("span");
+    small.className = "heard";
+    small.textContent = extra;
+    item.appendChild(small);
+  }
+  ui.transcript.appendChild(item);
+  ui.transcript.scrollTop = ui.transcript.scrollHeight;
+  return item;
+}
+
+const note = (text) => addMessage("note", text);
+
+function agentSays(replies) {
+  for (const reply of replies) {
+    addMessage("agent", reply);
+    speak(reply);
+  }
+}
+
+// ---- speech synthesis (optional) ------------------------------------------------------------
+
+const canSpeak = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+
+function setUpSpeech() {
+  if (!canSpeak) {
+    ui.speak.checked = false;
+    ui.speak.disabled = true;
+    ui.speak.parentElement.title = "This browser can't speak replies.";
+    return;
+  }
+  try {
+    ui.speak.checked = localStorage.getItem("speak-replies") === "true";
+  } catch {
+    ui.speak.checked = false;
+  }
+  ui.speak.addEventListener("change", () => {
+    try {
+      localStorage.setItem("speak-replies", String(ui.speak.checked));
+    } catch {
+      /* storage blocked: the toggle still works for this visit */
+    }
+    if (!ui.speak.checked) window.speechSynthesis.cancel();
+  });
+}
+
+function speak(text) {
+  if (!canSpeak || !ui.speak.checked) return;
+  try {
+    // Ticket ids read better letter by letter: "TKT-7K3Q2M" → "T K T, 7 K 3 Q 2 M".
+    const spoken = text.replace(/\b([A-Z]{2,4})-([0-9A-Z]{4,8})\b/g, (_, a, b) =>
+      `${a.split("").join(" ")}, ${b.split("").join(" ")}`,
+    );
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(spoken));
+  } catch {
+    /* speech is a nicety: the text is already on screen */
+  }
+}
+
+// ---- the ticket panel -----------------------------------------------------------------------
+
+function renderView(view) {
+  ui.status.textContent = view.status.replace("_", " ");
+  ui.status.dataset.status = view.status;
+  const reason = view.close_reason ? ` (${view.close_reason.replaceAll("_", " ")})` : "";
+  const missing = view.missing.length ? ` · still needed: ${view.missing.join(", ")}` : "";
+  ui.phase.textContent = `Phase: ${view.phase}${reason}${view.close_reason ? "" : missing}`;
+  ui.fields.replaceChildren();
+  for (const field of view.fields) {
+    const term = document.createElement("dt");
+    term.textContent = field.label;
+    const value = document.createElement("dd");
+    if (field.value) {
+      value.textContent = field.value;
+    } else {
+      value.textContent = field.required ? "missing" : "optional, not given";
+      value.className = field.required ? "missing" : "optional";
+    }
+    ui.fields.append(term, value);
+  }
+  if (view.ticket_id) ui.ticketId.textContent = `Ticket ${view.ticket_id}`;
+}
+
+function renderEmptyPanel() {
+  ui.status.textContent = "not started";
+  ui.status.dataset.status = "none";
+  ui.phase.textContent = "";
+  ui.fields.replaceChildren();
+  ui.outcome.hidden = true;
+  ui.ticketId.textContent = "";
+}
+
+function renderOutcome(record) {
+  state.record = record;
+  ui.outcome.hidden = false;
+  if (!record.ticket) ui.ticketId.textContent = `No ticket filed (${record.status})`;
+  const summary = record.summary;
+  ui.summary.textContent = summary ? summary.summary : "";
+  ui.keyPoints.replaceChildren();
+  for (const point of summary ? summary.key_points : []) {
+    const item = document.createElement("li");
+    item.textContent = point;
+    ui.keyPoints.appendChild(item);
+  }
+  ui.recordJson.textContent = JSON.stringify(record, null, 2);
+}
+
+function downloadRecord() {
+  if (!state.record) return;
+  const blob = new Blob([JSON.stringify(state.record, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `conversation-${state.record.conversation_id}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ---- conversation flow ----------------------------------------------------------------------
+
+function setBusy(busy) {
+  state.busy = busy;
+  updateControls();
+}
+
+function updateControls() {
+  const open = state.available && !state.closed && state.token !== null;
+  ui.message.disabled = !open || state.busy;
+  ui.send.disabled = !open || state.busy;
+  ui.mic.disabled = !open || state.busy || !recorder.supported;
+  ui.endConversation.disabled = !open || state.busy;
+  ui.newConversation.disabled = !state.available || state.busy;
+}
+
+function applyStep(body) {
+  state.token = body.token;
+  agentSays(body.replies);
+  renderView(body.view);
+  if (body.record) {
+    state.closed = true;
+    renderOutcome(body.record);
+    note("The conversation has ended. Start a new one any time.");
+  }
+}
+
+function handleError(error) {
+  if (!(error instanceof ApiError)) throw error;
+  note(error.line);
+  if (error.error === "invalid_session" || error.error === "conversation_closed") {
+    state.closed = true;
+    state.token = null;
+  }
+  if (error.error === "unavailable") setUnavailable();
+}
+
+async function startConversation() {
+  if (canSpeak) window.speechSynthesis.cancel();
+  ui.transcript.replaceChildren();
+  renderEmptyPanel();
+  state.record = null;
+  state.token = null;
+  state.closed = true;
+  setBusy(true);
+  const pending = addMessage("agent pending", "Connecting…");
+  try {
+    const body = await postJson("/api/start");
+    pending.remove();
+    state.closed = false;
+    applyStep(body);
+    ui.message.focus();
+  } catch (error) {
+    pending.remove();
+    handleError(error);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function sendTurn(text, stt) {
+  if (!state.token || state.closed) return;
+  addMessage("customer", text, stt ? "(spoken)" : null);
+  setBusy(true);
+  const pending = addMessage("agent pending", "…");
+  try {
+    const body = await postJson("/api/turn", { token: state.token, text, stt: stt || null });
+    pending.remove();
+    applyStep(body);
+  } catch (error) {
+    pending.remove();
+    handleError(error);
+  } finally {
+    setBusy(false);
+    if (!state.closed) ui.message.focus();
+  }
+}
+
+async function endConversation() {
+  if (!state.token || state.closed) return;
+  setBusy(true);
+  try {
+    applyStep(await postJson("/api/end", { token: state.token }));
+  } catch (error) {
+    handleError(error);
+  } finally {
+    setBusy(false);
+  }
+}
+
+function submitTyped(event) {
+  event.preventDefault();
+  const text = ui.message.value.trim();
+  if (!text || state.busy) return;
+  if (text.length > 1000) {
+    note("That message is too long. Please keep it under 1000 characters.");
+    return;
+  }
+  ui.message.value = "";
+  autoGrow();
+  sendTurn(text, null);
+}
+
+function autoGrow() {
+  ui.message.style.height = "auto";
+  ui.message.style.height = `${Math.min(ui.message.scrollHeight, 140)}px`;
+}
+
+// ---- push-to-talk ---------------------------------------------------------------------------
+
+const recorder = {
+  supported:
+    typeof window.MediaRecorder !== "undefined" &&
+    !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+  media: null,
+  stream: null,
+  chunks: [],
+  startedAt: 0,
+  timer: null,
+  handsFree: false,
+  starting: false,
+};
+
+function pickMimeType() {
+  const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+  for (const type of candidates) {
+    if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(type)) return type;
+  }
+  return "";
+}
+
+function extensionFor(type) {
+  if (type.includes("mp4")) return "mp4";
+  if (type.includes("ogg")) return "ogg";
+  if (type.includes("wav")) return "wav";
+  return "webm";
+}
+
+async function startRecording() {
+  if (recorder.media || recorder.starting || ui.mic.disabled) return;
+  recorder.starting = true;
+  try {
+    recorder.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    recorder.starting = false;
+    micUnavailable();
+    return;
+  }
+  const mimeType = pickMimeType();
+  try {
+    recorder.media = new MediaRecorder(recorder.stream, mimeType ? { mimeType } : undefined);
+  } catch {
+    recorder.starting = false;
+    releaseMic();
+    micUnavailable();
+    return;
+  }
+  recorder.chunks = [];
+  recorder.media.addEventListener("dataavailable", (event) => {
+    if (event.data && event.data.size) recorder.chunks.push(event.data);
+  });
+  recorder.media.addEventListener("stop", onRecordingStopped);
+  recorder.media.start();
+  recorder.startedAt = performance.now();
+  recorder.starting = false;
+  recorder.timer = setTimeout(stopRecording, MAX_RECORD_MS);
+  if (canSpeak) window.speechSynthesis.cancel(); // don't record the bot's own voice
+  ui.mic.classList.add("recording");
+  ui.mic.setAttribute("aria-pressed", "true");
+  ui.hint.textContent = "Listening… release (or tap again) to send.";
+}
+
+function stopRecording() {
+  clearTimeout(recorder.timer);
+  if (recorder.media && recorder.media.state !== "inactive") recorder.media.stop();
+}
+
+function releaseMic() {
+  if (recorder.stream) recorder.stream.getTracks().forEach((track) => track.stop());
+  recorder.stream = null;
+}
+
+async function onRecordingStopped() {
+  const media = recorder.media;
+  recorder.media = null;
+  recorder.handsFree = false;
+  releaseMic();
+  ui.mic.classList.remove("recording");
+  ui.mic.setAttribute("aria-pressed", "false");
+  ui.hint.textContent = "Hold the microphone to talk, or type.";
+  const type = (media && media.mimeType) || pickMimeType() || "audio/webm";
+  const blob = new Blob(recorder.chunks, { type });
+  if (!blob.size) {
+    note("Sorry, I didn't catch that. Please try again, or type your answer.");
+    return;
+  }
+  if (blob.size > MAX_AUDIO_BYTES) {
+    note("That recording is too long. Please keep it under 30 seconds, or type your answer.");
+    return;
+  }
+  await transcribe(blob, type);
+}
+
+async function transcribe(blob, type) {
+  const form = new FormData();
+  form.append("audio", blob, `turn.${extensionFor(type)}`);
+  if (state.token) form.append("token", state.token);
+  setBusy(true);
+  const pending = addMessage("customer pending", "Transcribing…");
+  let heard;
+  try {
+    heard = await api("/api/transcribe", { method: "POST", body: form });
+  } catch (error) {
+    pending.remove();
+    setBusy(false);
+    handleError(error);
+    return;
+  }
+  pending.remove();
+  setBusy(false);
+  if (heard.token) state.token = heard.token;
+  if (heard.text && !heard.line) {
+    await sendTurn(heard.text, heard.stt);
+    return;
+  }
+  if (heard.text) {
+    ui.message.value = heard.text; // not sure it was heard right: the customer checks it
+    autoGrow();
+    ui.message.focus();
+  }
+  if (heard.line) note(heard.line);
+}
+
+function micUnavailable() {
+  recorder.supported = false;
+  updateControls();
+  note(MIC_UNAVAILABLE);
+  ui.hint.textContent = "Type your answers below.";
+}
+
+function setUpMic() {
+  if (!recorder.supported) {
+    ui.mic.title = MIC_UNAVAILABLE;
+    ui.hint.textContent = "This browser can't record audio here: type your answers.";
+  }
+  let pressedAt = 0;
+  ui.mic.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    if (recorder.media) {
+      // second tap of a hands-free recording
+      stopRecording();
+      return;
+    }
+    pressedAt = performance.now();
+    startRecording();
+  });
+  const release = () => {
+    if (!pressedAt) return;
+    const held = performance.now() - pressedAt;
+    pressedAt = 0;
+    if (held < MIN_RECORD_MS) {
+      recorder.handsFree = true; // a tap: keep recording until the next tap
+      return;
+    }
+    if (!recorder.handsFree) stopRecording();
+  };
+  ui.mic.addEventListener("pointerup", release);
+  ui.mic.addEventListener("pointerleave", release);
+  ui.mic.addEventListener("pointercancel", release);
+  ui.mic.addEventListener("contextmenu", (event) => event.preventDefault());
+  ui.mic.addEventListener("keydown", (event) => {
+    if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+      event.preventDefault();
+      if (recorder.media) stopRecording();
+      else {
+        recorder.handsFree = true;
+        startRecording();
+      }
+    }
+  });
+}
+
+// ---- health ---------------------------------------------------------------------------------
+
+function setUnavailable() {
+  state.available = false;
+  ui.banner.textContent = DEMO_UNAVAILABLE;
+  ui.banner.hidden = false;
+  updateControls();
+}
+
+async function checkHealth() {
+  try {
+    const health = await api("/api/health");
+    ui.modelName.textContent = health.chat_model;
+    return true;
+  } catch (error) {
+    ui.modelName.textContent = "(unknown)";
+    setUnavailable();
+    return false;
+  }
+}
+
+// ---- start ----------------------------------------------------------------------------------
+
+ui.composer.addEventListener("submit", submitTyped);
+ui.message.addEventListener("input", autoGrow);
+ui.message.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) submitTyped(event);
+});
+ui.newConversation.addEventListener("click", startConversation);
+ui.endConversation.addEventListener("click", endConversation);
+ui.download.addEventListener("click", downloadRecord);
+setUpSpeech();
+setUpMic();
+updateControls();
+checkHealth().then((ok) => {
+  if (ok) startConversation();
+});

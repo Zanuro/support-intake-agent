@@ -2,16 +2,23 @@
 
 from collections.abc import Sequence
 
-from intake_agent.speech.port import Audio, SpeechError, SpeechModelUnavailableError, Transcript
+from intake_agent.speech.port import (
+    Audio,
+    RecordedAudio,
+    SpeechError,
+    SpeechModelUnavailableError,
+    Transcript,
+)
 
 FAKE_LANGUAGE = "en"
 FAKE_CONFIDENCE = 0.95
+FAKE_RECORDING_S = 1.0  # an encoded recording isn't decoded, so the Fake says it lasted this long
 
 
 class FakeSpeechToText:
     """Hears the scripted transcripts in order: a `str` is a confident English transcript of that
     text, a `Transcript` is returned as is, a `SpeechError` is raised. Unscripted: nothing heard.
-    Records every audio it receives."""
+    Records every audio (and encoded recording) it receives."""
 
     model_id = "fake-stt"
 
@@ -24,6 +31,7 @@ class FakeSpeechToText:
         self._script = list(script)
         self._unavailable = unavailable
         self.heard: list[Audio] = []
+        self.recordings: list[RecordedAudio] = []
 
     async def check_ready(self) -> None:
         if self._unavailable is not None:
@@ -31,8 +39,15 @@ class FakeSpeechToText:
 
     async def transcribe(self, audio: Audio) -> Transcript:
         self.heard.append(audio)
+        return self._next(audio.duration_s)
+
+    async def transcribe_file(self, recording: RecordedAudio) -> Transcript:
+        self.recordings.append(recording)
+        return self._next(FAKE_RECORDING_S)
+
+    def _next(self, duration_s: float) -> Transcript:
         if not self._script:
-            return Transcript.empty(audio.duration_s)
+            return Transcript.empty(duration_s)
         scripted = self._script.pop(0)
         if isinstance(scripted, SpeechError):
             raise scripted
@@ -41,7 +56,7 @@ class FakeSpeechToText:
         return Transcript(
             text=scripted,
             language=FAKE_LANGUAGE,
-            duration_s=audio.duration_s,
+            duration_s=duration_s,
             confidence=FAKE_CONFIDENCE,
             low_confidence=False,
         )

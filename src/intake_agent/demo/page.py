@@ -1,5 +1,6 @@
 """The /demo page (public/demo/index.html), generated from the kept records: the video, then per
-conversation what it shows, its transcript, its outcome and a link to the stored record.
+conversation what it shows, its transcript, its outcome (with the earlier ticket a returning
+customer's record was linked to) and a link to the stored record.
 
 Pure: text in, HTML out. Every piece of customer or model text is escaped. A second video
 (`web-walkthrough.mp4`, a browser recording of the live site) gets a slot that shows itself only
@@ -58,6 +59,10 @@ def _conversation(number: int, entry: PageEntry) -> str:
     ticket = (
         f" · ticket <strong>{escape(record.ticket.ticket_id)}</strong>" if record.ticket else ""
     )
+    linked = "".join(
+        f" · linked to earlier ticket <strong>{escape(ticket_id)}</strong>"
+        for ticket_id in record.related_ticket_ids
+    )
     href = f"records/{conversation.name}.json"
     return f"""  <section class="demo-section" id="{conversation.name}">
     <div class="panel-head">
@@ -65,7 +70,7 @@ def _conversation(number: int, entry: PageEntry) -> str:
       <span class="status" data-status="{record.status}">{record.status}</span>
     </div>
     <ul class="demo-shows">{shows}</ul>
-    <p class="phase">{_attempts(entry.attempt)}{ticket} ·
+    <p class="phase">{_attempts(entry.attempt)}{ticket}{linked} ·
       <a href="{href}">stored record (JSON)</a></p>
     <details class="record">
       <summary>Transcript ({len(record.turns)} turns, as heard and said)</summary>
@@ -108,7 +113,10 @@ _PAGE = """<!doctype html>
           {count} real voice conversations with the support-intake agent. The customer is a
           synthetic macOS voice reading a script; everything else is the product as it runs:
           speech-to-text, the model's tool calls, code-side validation, the read-back and the
-          stored record. Stack: {stack}.
+          stored record. Memory across sessions is on:
+          the memory starts blank for every recording,
+          and a returning customer's run starts from the notes the earlier conversation left.
+          Stack: {stack}.
         </p>
       </div>
     </div>

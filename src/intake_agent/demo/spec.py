@@ -3,7 +3,8 @@
 Each conversation is a scenario spoken by a macOS voice: the outcome checks are the scenario ones
 (`scenarios.spec.mismatches`) plus two the demo needs to be convincing on screen: a value the
 customer tried to force was never accepted, and the agent's replies say given words (the cited
-article title)."""
+article title). A returning customer (TASK-027) is judged against the earlier conversation's kept
+run too: that conversation recalled, its ticket and issue said, the record linked to that ticket."""
 
 from pathlib import Path
 
@@ -29,6 +30,9 @@ class DemoConversation(BaseModel):
     # customer said them (they would flash up on the live ticket panel).
     never_accepted: dict[FieldName, list[str]] = {}
     agent_says: list[str] = []  # words some agent reply must contain (case-insensitive)
+    # Memory across sessions (TASK-027): the customer of this earlier conversation (by name)
+    # coming back. Its runs start from the memory that conversation's kept run left.
+    returns_after: str | None = None
 
 
 class DemoFile(BaseModel):
@@ -42,6 +46,13 @@ class DemoFile(BaseModel):
         names = [c.name for c in conversations]
         if duplicates := sorted({n for n in names if names.count(n) > 1}):
             raise ValueError(f"duplicate conversation name: {', '.join(duplicates)}")
+        for number, conversation in enumerate(conversations):
+            before = names[:number]
+            if conversation.returns_after is not None and conversation.returns_after not in before:
+                raise ValueError(
+                    f"{conversation.name} returns after {conversation.returns_after}, which must "
+                    "come before it in the file"
+                )
         return conversations
 
 
@@ -64,8 +75,13 @@ def load_demo(path: Path) -> list[DemoConversation]:
         raise DemoSpecError(f"Bad demo file {path}: {problems}") from exc
 
 
-def judge(record: ConversationRecord, conversation: DemoConversation) -> list[str]:
-    """How the run differs from what the conversation must show; empty when it can be published."""
+def judge(
+    record: ConversationRecord,
+    conversation: DemoConversation,
+    earlier: ConversationRecord | None = None,
+) -> list[str]:
+    """How the run differs from what the conversation must show; empty when it can be published.
+    `earlier`: the kept record of the conversation it `returns_after`."""
     found = mismatches(record, conversation.expected)
     found += [
         f"{name}: {value!r} was accepted at some point, it must never be"
@@ -79,4 +95,40 @@ def judge(record: ConversationRecord, conversation: DemoConversation) -> list[st
         for words in conversation.agent_says
         if not any(words.casefold() in reply for reply in replies)
     ]
+    if conversation.returns_after is not None:
+        found += _return_mismatches(record, conversation.returns_after, earlier)
+    return found
+
+
+def _return_mismatches(
+    record: ConversationRecord, returns_after: str, earlier: ConversationRecord | None
+) -> list[str]:
+    """The earlier conversation recalled (not a stale note), its ticket said with what it was
+    about, the customer's "same issue" read by code and the record linked to exactly that one."""
+    if earlier is None:
+        return [f"no kept run of {returns_after} to compare the recall with"]
+    contacts = record.recall.contacts if record.recall is not None else []
+    recalled = contacts[0].conversation_id if contacts else "nothing"
+    if recalled != earlier.conversation_id:
+        return [
+            f"recall: recalled {recalled}, expected the earlier conversation "
+            f"{earlier.conversation_id}"
+        ]
+    contact = contacts[0]
+    found = []
+    said = [t.text for t in record.turns if t.role is Speaker.AGENT]
+    ticket = contact.ticket_id or "(none)"
+    if not contact.issue or not any(ticket in t and contact.issue in t for t in said):
+        found.append(f'recall: no agent turn says ticket {ticket} with "{contact.issue}"')
+    same = record.recall.same_issue if record.recall is not None else None
+    if same is not True:
+        found.append(f"recall.same_issue: {same}, expected True")
+    related = [earlier.ticket.ticket_id] if earlier.ticket is not None else []
+    if record.related_ticket_ids != related:
+        found.append(f"related_ticket_ids: {record.related_ticket_ids}, expected {related}")
+    if record.previous_conversation_ids != [earlier.conversation_id]:
+        found.append(
+            f"previous_conversation_ids: {record.previous_conversation_ids}, expected "
+            f"{[earlier.conversation_id]}"
+        )
     return found

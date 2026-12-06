@@ -52,8 +52,8 @@ def holding(*runs):
     outcomes = list(runs)
     folders = []
 
-    async def hold(conversation, folder):
-        folders.append(folder)
+    async def hold(conversation, folder, *, memory_from=None):
+        folders.append((folder, memory_from) if memory_from else folder)
         outcome = outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
@@ -116,3 +116,63 @@ async def test_a_missing_tool_is_not_retried(tmp_path):
     with pytest.raises(ClipToolUnavailableError):
         await record_until_shown(CONVERSATION, tmp_path, attempts=3, hold=hold, report=print)
     assert len(folders) == 1
+
+
+# --- the returning customer (TASK-027) ---------------------------------------------------------
+
+RETURNING = CONVERSATION.model_copy(update={"name": "returning", "returns_after": "happy_path"})
+
+
+def earlier_run(tmp_path) -> HeldRun:
+    return held("complete").model_copy(update={"memory_dir": tmp_path / "kept" / "memory"})
+
+
+async def test_every_attempt_of_a_returning_conversation_starts_from_the_earlier_kept_memory(
+    tmp_path,
+):
+    """Not from the memory a discarded attempt left: each attempt gets the earlier run's folder."""
+    earlier = earlier_run(tmp_path)
+    hold, folders = holding(held("incomplete"), held("complete"))
+
+    with pytest.raises(NotRecordedError):  # these runs recalled nothing: judged below
+        await record_until_shown(
+            RETURNING, tmp_path, attempts=2, hold=hold, report=print, earlier=earlier
+        )
+
+    assert folders == [
+        (tmp_path / "attempt-1", earlier.memory_dir),
+        (tmp_path / "attempt-2", earlier.memory_dir),
+    ]
+
+
+async def test_a_returning_run_is_judged_against_the_earlier_kept_record(tmp_path):
+    hold, _ = holding(held("complete"))
+    said = []
+
+    with pytest.raises(NotRecordedError):
+        await record_until_shown(
+            RETURNING,
+            tmp_path,
+            attempts=1,
+            hold=hold,
+            report=said.append,
+            earlier=earlier_run(tmp_path),
+        )
+    assert "recall: recalled nothing, expected the earlier conversation c1" in said[0]
+
+
+def test_a_fresh_memory_folder_is_blank_or_a_copy_of_the_earlier_one(tmp_path):
+    from intake_agent.demo.recorder import fresh_memory
+
+    kept = tmp_path / "kept"
+    kept.mkdir()
+    (kept / "abc.json").write_text("[]", encoding="utf-8")
+    target = tmp_path / "attempt-2" / "memory"
+    target.mkdir(parents=True)
+    (target / "stale.json").write_text("[]", encoding="utf-8")
+
+    fresh_memory(target, None)
+    assert list(target.iterdir()) == []
+    fresh_memory(target, kept)
+    assert sorted(p.name for p in target.iterdir()) == ["abc.json"]
+    assert (kept / "abc.json").exists()  # the kept run's memory is copied, never moved

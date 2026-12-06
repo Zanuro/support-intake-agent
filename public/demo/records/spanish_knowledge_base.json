@@ -1,14 +1,14 @@
 {
   "schema_version": "1",
-  "conversation_id": "6d20167e1f6b4b2491f7ebc0908438f1",
+  "conversation_id": "26881487899f49e4bfbb0c94190e189c",
   "channel": "voice",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-06T14:05:52.413491Z",
-  "ended_at": "2026-12-06T14:06:21.343767Z",
+  "started_at": "2026-12-06T18:01:58.022012Z",
+  "ended_at": "2026-12-06T18:02:26.099591Z",
   "language": "es",
   "ticket": {
-    "ticket_id": "TKT-5GX7UR",
+    "ticket_id": "TKT-D8P6RP",
     "order_number": "NG-604218",
     "description": "La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado.",
     "category": "damaged_item",
@@ -30,6 +30,13 @@
       "turn": 1,
       "field": "order_number",
       "proposed": "ng604218",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 5,
+      "field": "order_number",
+      "proposed": "NG-604218",
       "accepted": true,
       "reason_code": null
     },
@@ -68,12 +75,15 @@
       ]
     }
   ],
+  "recall": null,
+  "related_ticket_ids": [],
+  "previous_conversation_ids": [],
   "turns": [
     {
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-06T14:05:52.413550Z",
+      "at": "2026-12-06T18:01:58.022080Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -82,7 +92,7 @@
       "index": 1,
       "role": "customer",
       "text": "Hola, mi número de pedido es ng604218.",
-      "at": "2026-12-06T14:05:55.778612Z",
+      "at": "2026-12-06T18:02:01.704011Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.736869928983264,
@@ -94,9 +104,9 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "¿Me puede decir qué problema encontró con su pedido y cuán urgente es?",
-      "at": "2026-12-06T14:05:58.821631Z",
-      "latency_ms": 3043,
+      "text": "¿Me puede decir qué problema tuvo con su pedido y cuán urgente es?",
+      "at": "2026-12-06T18:02:04.755824Z",
+      "latency_ms": 3052,
       "stt": null,
       "language": "es"
     },
@@ -104,7 +114,7 @@
       "index": 3,
       "role": "customer",
       "text": "Antes de eso, ¿cuánto tarda un reembolso?",
-      "at": "2026-12-06T14:06:01.934642Z",
+      "at": "2026-12-06T18:02:07.648762Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.7923559159932478,
@@ -116,9 +126,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "La política de reembolsos indica que el reembolso se procesa el día en que el artículo pasa la inspección, que ocurre dentro de 3 días hábiles de recibirlo. Los reembolsos se devuelven al método de pago original. Esto se detalla en el artículo \"Refund policy\". ¿Me puede contar qué salió mal con su pedido?",
-      "at": "2026-12-06T14:06:08.197197Z",
-      "latency_ms": 6263,
+      "text": "De acuerdo con nuestro artículo **Refund policy**, los reembolsos suelen tardar entre 5 y 10 días laborales una vez que el depósito bancario se procesa. Sin embargo, este proceso puede variar según el banco. ¿Me puede contar qué salió mal con su pedido?",
+      "at": "2026-12-06T18:02:13.101867Z",
+      "latency_ms": 5453,
       "stt": null,
       "language": "es"
     },
@@ -126,7 +136,7 @@
       "index": 5,
       "role": "customer",
       "text": "La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado. La urgencia es media.",
-      "at": "2026-12-06T14:06:12.763467Z",
+      "at": "2026-12-06T18:02:17.342515Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.8493077337433597,
@@ -139,8 +149,8 @@
       "index": 6,
       "role": "agent",
       "text": "Le leo su ticket. Pedido NG-604218. Lo que pasó: \"La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado.\" Lo he registrado como un artículo dañado, con urgencia media. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.",
-      "at": "2026-12-06T14:06:16.452570Z",
-      "latency_ms": 3689,
+      "at": "2026-12-06T18:02:21.514351Z",
+      "latency_ms": 4172,
       "stt": null,
       "language": "es"
     },
@@ -148,7 +158,7 @@
       "index": 7,
       "role": "customer",
       "text": "Sí, correcto.",
-      "at": "2026-12-06T14:06:20.192447Z",
+      "at": "2026-12-06T18:02:25.089213Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.6381178002192679,
@@ -160,24 +170,24 @@
     {
       "index": 8,
       "role": "agent",
-      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-5GX7UR, es decir, T K T, 5 G X 7 U R. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
-      "at": "2026-12-06T14:06:20.193282Z",
+      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-D8P6RP, es decir, T K T, D 8 P 6 R P. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
+      "at": "2026-12-06T18:02:25.090155Z",
       "latency_ms": 1,
       "stt": null,
       "language": "es"
     }
   ],
   "summary": {
-    "summary": "El cliente reportó que la cremallera de su saco de dormir se rompió la primera noche, lo cual se considera un artículo dañado. El ticket fue confirmado y enviado con el número TKT-5GX7UR.",
+    "summary": "The customer reported that the zipper on their sleeping bag broke on the first night, making it a damaged item. The conversation ended with the customer confirming the ticket submission.",
     "key_points": [
       "Order number: NG-604218",
-      "What happened: La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado.",
-      "Kind of problem: damaged item",
-      "Urgency: medium",
-      "Ticket number: TKT-5GX7UR"
+      "What happened: The zipper on the sleeping bag broke on the first night",
+      "Kind of problem: Damaged item",
+      "Urgency: Medium",
+      "Ticket number: TKT-D8P6RP"
     ],
-    "customer_goal": "El cliente quería reportar un artículo dañado y confirmar el proceso de reembolso.",
-    "next_action": "El equipo de soporte debe contactar al cliente para actualizarlo sobre el estado de su ticket y seguir con el proceso de reembolso según la política establecida.",
+    "customer_goal": "The customer wants to report a damaged item and resolve the issue.",
+    "next_action": "The support team should follow up with the customer to provide further assistance and update them on the status of their ticket.",
     "generated_by": "llm"
   },
   "summary_error": null,

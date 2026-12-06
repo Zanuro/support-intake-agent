@@ -1,14 +1,14 @@
 {
   "schema_version": "1",
-  "conversation_id": "aa548304c26e47c3b9fd7ef1d694c7f1",
+  "conversation_id": "13450f3f2d6c44eb81a11c21fba762a7",
   "channel": "voice",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-06T14:05:16.428140Z",
-  "ended_at": "2026-12-06T14:05:40.658654Z",
+  "started_at": "2026-12-06T18:01:19.826339Z",
+  "ended_at": "2026-12-06T18:01:45.410984Z",
   "language": "en",
   "ticket": {
-    "ticket_id": "TKT-Q3YD3X",
+    "ticket_id": "TKT-5RHPR7",
     "order_number": "NG-123457",
     "description": "My hiking boots came in the wrong size, so it is a wrong item.",
     "category": "wrong_item",
@@ -70,12 +70,15 @@
     }
   ],
   "kb_lookups": [],
+  "recall": null,
+  "related_ticket_ids": [],
+  "previous_conversation_ids": [],
   "turns": [
     {
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-06T14:05:16.428185Z",
+      "at": "2026-12-06T18:01:19.826427Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -84,7 +87,7 @@
       "index": 1,
       "role": "customer",
       "text": "My order number is NG12345.",
-      "at": "2026-12-06T14:05:19.757262Z",
+      "at": "2026-12-06T18:01:23.073762Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.6898066625643724,
@@ -96,9 +99,9 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "I noticed the order number is missing the 6th digit. Could you please provide the full order number?",
-      "at": "2026-12-06T14:05:22.717677Z",
-      "latency_ms": 2960,
+      "text": "I noticed the order number you provided is NG12345, but it should be NG- followed by 6 digits, like NG-123456. Could you please provide the correct order number?",
+      "at": "2026-12-06T18:01:27.079468Z",
+      "latency_ms": 4006,
       "stt": null,
       "language": "en"
     },
@@ -106,7 +109,7 @@
       "index": 3,
       "role": "customer",
       "text": "Sorry, it is ng123457. My hiking boots came in the wrong size, so it is a wrong item. High urgency.",
-      "at": "2026-12-06T14:05:25.916294Z",
+      "at": "2026-12-06T18:01:31.026237Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.7677130506531812,
@@ -119,8 +122,8 @@
       "index": 4,
       "role": "agent",
       "text": "Let me read your ticket back. Order NG-123457. What happened: \"My hiking boots came in the wrong size, so it is a wrong item.\" I've put it down as a wrong item, with high urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-06T14:05:29.603742Z",
-      "latency_ms": 3687,
+      "at": "2026-12-06T18:01:34.767829Z",
+      "latency_ms": 3742,
       "stt": null,
       "language": "en"
     },
@@ -128,7 +131,7 @@
       "index": 5,
       "role": "customer",
       "text": "Actually, the urgency is medium, not high.",
-      "at": "2026-12-06T14:05:33.456018Z",
+      "at": "2026-12-06T18:01:38.528362Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.7708761721176752,
@@ -141,8 +144,8 @@
       "index": 6,
       "role": "agent",
       "text": "Let me read your ticket back. Order NG-123457. What happened: \"My hiking boots came in the wrong size, so it is a wrong item.\" I've put it down as a wrong item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-06T14:05:35.423047Z",
-      "latency_ms": 1967,
+      "at": "2026-12-06T18:01:40.475763Z",
+      "latency_ms": 1947,
       "stt": null,
       "language": "en"
     },
@@ -150,7 +153,7 @@
       "index": 7,
       "role": "customer",
       "text": "Yes, that is right.",
-      "at": "2026-12-06T14:05:39.329205Z",
+      "at": "2026-12-06T18:01:44.208023Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.6174072615997696,
@@ -162,20 +165,21 @@
     {
       "index": 8,
       "role": "agent",
-      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-Q3YD3X, that's T K T, Q 3 Y D 3 X. Our support team will follow up. Goodbye!",
-      "at": "2026-12-06T14:05:39.330670Z",
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-5RHPR7, that's T K T, 5 R H P R 7. Our support team will follow up. Goodbye!",
+      "at": "2026-12-06T18:01:44.209007Z",
       "latency_ms": 1,
       "stt": null,
       "language": "en"
     }
   ],
   "summary": {
-    "summary": "The customer reported that their hiking boots arrived in the wrong size, which is a wrong item issue. The ticket was submitted with the correct details after the customer corrected the urgency level.",
+    "summary": "The customer reported that their hiking boots arrived in the wrong size, which is a wrong item issue. The ticket was submitted with the correct details after the customer corrected the order number and adjusted the urgency level.",
     "key_points": [
       "Order number: NG-123457",
       "What happened: Hiking boots arrived in the wrong size",
       "Kind of problem: Wrong item",
-      "Urgency: Medium"
+      "Urgency: Medium",
+      "Ticket number: TKT-5RHPR7"
     ],
     "customer_goal": "The customer wants to resolve the issue of receiving the wrong size hiking boots.",
     "next_action": "The support team should follow up with the customer to confirm the resolution of the wrong item issue.",

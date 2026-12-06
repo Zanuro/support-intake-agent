@@ -2,41 +2,63 @@
 
 The read-back gates `submit_ticket`, so its wording can't be left to the model: every value is
 said in customer words taken from the field specs (never a raw enum value) and the inferred
-category and urgency are confirmed explicitly. Pure code.
+category and urgency are confirmed explicitly. Every line is written in the conversation language
+from the catalog in `agent/messages.py` (en / es / pt). Pure code.
 """
 
 import re
+import unicodedata
 from collections.abc import Sequence
 
-from intake_agent.domain.fields import FIELD_SPECS, SPECS_BY_NAME, FieldName, phrase_key
+from intake_agent.agent.messages import Line, field_words, line, say_value
+from intake_agent.domain.fields import FIELD_SPECS, FieldName, phrase_key
 from intake_agent.domain.intake_state import CloseReason
+from intake_agent.domain.language import DEFAULT_LANGUAGE, Language, supported
 from intake_agent.domain.ticket import TicketDraft
 
-CONFIRM_QUESTION = "Is that all correct? Say yes and I'll submit it, or tell me what to change."
+CONFIRM_QUESTION = line(Line.CONFIRM_QUESTION, DEFAULT_LANGUAGE)
 
 
-def _say(draft: TicketDraft, field: FieldName) -> str:
+def _say(draft: TicketDraft, field: FieldName, language: str) -> str:
     value = getattr(draft, field.value)
-    return "" if value is None else SPECS_BY_NAME[field].say(str(value))
+    return "" if value is None else say_value(field, str(value), language)
 
 
-READ_BACK_OPENING = "Let me read your ticket back."
-_READ_BACK_MARKERS = (phrase_key(READ_BACK_OPENING), phrase_key("I've put it down as"))
+READ_BACK_OPENING = line(Line.READ_BACK_OPENING, DEFAULT_LANGUAGE)
+# Code's own read-back phrases, in every language: a model reply using one is imitating it.
+_READ_BACK_MARKERS = tuple(
+    phrase_key(text)
+    for language in Language
+    for text in (
+        line(Line.READ_BACK_OPENING, language),
+        line(Line.READ_BACK_PUT_DOWN, language).split("{")[0],
+    )
+)
 
 
-def read_back(draft: TicketDraft) -> str:
-    description = _say(draft, FieldName.DESCRIPTION)
+def read_back(draft: TicketDraft, language: str = DEFAULT_LANGUAGE) -> str:
+    """The ticket read back in the conversation language; values in customer words, the
+    description as the customer said it."""
+    description = _say(draft, FieldName.DESCRIPTION, language)
+    stop = "" if description[-1:] in ".!?" else "."
     parts = [
-        f"{READ_BACK_OPENING} Order {_say(draft, FieldName.ORDER_NUMBER)}.",
-        f'What happened: "{description}"{"" if description[-1:] in ".!?" else "."}',
-        f"I've put it down as {_say(draft, FieldName.CATEGORY)}, "
-        f"with {_say(draft, FieldName.URGENCY)}.",
+        line(Line.READ_BACK_OPENING, language),
+        line(Line.READ_BACK_ORDER, language, order=_say(draft, FieldName.ORDER_NUMBER, language)),
+        line(Line.READ_BACK_WHAT, language, description=description) + stop,
+        line(
+            Line.READ_BACK_PUT_DOWN,
+            language,
+            category=_say(draft, FieldName.CATEGORY, language),
+            urgency=_say(draft, FieldName.URGENCY, language),
+        ),
     ]
     if draft.customer_name:
-        parts.append(f"Name: {_say(draft, FieldName.CUSTOMER_NAME)}.")
+        name = _say(draft, FieldName.CUSTOMER_NAME, language)
+        parts.append(line(Line.READ_BACK_NAME, language, name=name))
     if draft.contact_email:
-        parts.append(f"Email: {_say(draft, FieldName.CONTACT_EMAIL)}.")
-    parts.append(CONFIRM_QUESTION)
+        email = _say(draft, FieldName.CONTACT_EMAIL, language)
+        parts.append(line(Line.READ_BACK_EMAIL, language, email=email))
+    parts.append(line(Line.CONFIRM_QUESTION, language))
     return " ".join(parts)
 
 
@@ -53,76 +75,97 @@ def _spell(ticket_id: str) -> str:
 
 
 def closing_line(
-    reason: CloseReason, *, missing: Sequence[FieldName], ticket_id: str | None
+    reason: CloseReason,
+    *,
+    missing: Sequence[FieldName],
+    ticket_id: str | None,
+    language: str = DEFAULT_LANGUAGE,
 ) -> str:
     """The last thing the customer hears, stating why the conversation ends."""
     if reason is CloseReason.CONFIRMED:
         if ticket_id is None:
             raise ValueError("a confirmed close needs the ticket id")
-        return (
-            f"Thank you, your ticket is submitted. Your ticket number is {ticket_id}, "
-            f"that's {_spell(ticket_id)}. Our support team will follow up. Goodbye!"
-        )
+        spelled = _spell(ticket_id)
+        return line(Line.CLOSING_CONFIRMED, language, ticket_id=ticket_id, spelled=spelled)
     if reason is CloseReason.MODEL_FAILURE:
-        return MODEL_FAILURE_GOODBYE
-    return f"{_WHY_WE_STOP[reason]} {_what_is_saved(missing)} Goodbye!"
+        return line(Line.MODEL_FAILURE_GOODBYE, language)
+    why = line(_WHY_WE_STOP[reason], language)
+    return f"{why} {_what_is_saved(missing, language)} {line(Line.GOODBYE, language)}"
 
 
-MODEL_FAILURE_GOODBYE = (
-    "I'm sorry, I'm having technical problems and can't continue right now, so I'll stop here. "
-    "What you've told me so far is saved, but no ticket was submitted. Please try again a "
-    "little later. Goodbye!"
-)
+MODEL_FAILURE_GOODBYE = line(Line.MODEL_FAILURE_GOODBYE, DEFAULT_LANGUAGE)
 
 
-_WHY_WE_STOP: dict[CloseReason, str] = {
-    CloseReason.REASK_CAP: "I'm sorry, I still couldn't get what I need, so I'll stop here.",
-    CloseReason.TURN_CAP: "We've been at this for a while, so I'll stop here.",
-    CloseReason.LLM_CALL_CAP: "Sorry, I'm having technical trouble with this conversation, "
-    "so I'll stop here.",
-    CloseReason.CANNOT_PROVIDE: "No problem, we can stop here.",
-    CloseReason.OUT_OF_SCOPE: "That isn't something I can file as a support ticket, "
-    "so I'll stop here.",
-    CloseReason.CUSTOMER_LEFT: "Okay, we'll stop here.",
-    CloseReason.INPUT_ENDED: "Okay, we'll stop here.",
+_WHY_WE_STOP: dict[CloseReason, Line] = {
+    CloseReason.REASK_CAP: Line.STOP_REASK_CAP,
+    CloseReason.TURN_CAP: Line.STOP_TURN_CAP,
+    CloseReason.LLM_CALL_CAP: Line.STOP_LLM_CALL_CAP,
+    CloseReason.CANNOT_PROVIDE: Line.STOP_CANNOT_PROVIDE,
+    CloseReason.OUT_OF_SCOPE: Line.STOP_OUT_OF_SCOPE,
+    CloseReason.CUSTOMER_LEFT: Line.STOP_CUSTOMER_LEFT,
+    CloseReason.INPUT_ENDED: Line.STOP_CUSTOMER_LEFT,
 }
 
 
-def _what_is_saved(missing: Sequence[FieldName]) -> str:
+def _what_is_saved(missing: Sequence[FieldName], language: str) -> str:
     if not missing:
-        return "Your details are saved, but the ticket was not confirmed, so it is not submitted."
-    labels = [SPECS_BY_NAME[field].label for field in missing]
-    named = labels[0] if len(labels) == 1 else f"{', '.join(labels[:-1])} and {labels[-1]}"
-    return (
-        f"What you've told me so far is saved, but it is not submitted yet. The ticket still "
-        f"needs: {named}. Please contact us again when you have it."
-    )
+        return line(Line.SAVED_NOT_CONFIRMED, language)
+    labels = [field_words(field, language).label for field in missing]
+    and_ = line(Line.LIST_AND, language)
+    named = labels[0] if len(labels) == 1 else f"{', '.join(labels[:-1])} {and_} {labels[-1]}"
+    return line(Line.SAVED_MISSING, language, named=named)
 
 
 # Identifiers the model may copy from the prompt or tool results: snake_case enum values and field
-# names. Single words such as "high" or "billing" read fine and are left alone.
-_IDENTIFIER_LABELS = [
-    *((spec.name.value, spec.label) for spec in FIELD_SPECS),
-    *(pair for spec in FIELD_SPECS for pair in spec.value_labels.items()),
-]
-_CUSTOMER_WORDS: dict[str, str] = {name: label for name, label in _IDENTIFIER_LABELS if "_" in name}
-_IDENTIFIER = re.compile(r"\b(" + "|".join(map(re.escape, _CUSTOMER_WORDS)) + r")\b")
+# names. Single English words such as "high" or "billing" read fine in an English reply and are
+# left alone there; in a Spanish or Portuguese reply they are English, so they are translated too.
+_IDENTIFIERS: dict[str, FieldName] = {
+    **{spec.name.value: spec.name for spec in FIELD_SPECS if "_" in spec.name.value},
+    **{value: spec.name for spec in FIELD_SPECS for value in spec.value_labels},
+}
+_SNAKE_CASE = [name for name in _IDENTIFIERS if "_" in name]
 
 
-def humanise(text: str) -> str:
-    """'damaged_item' → 'a damaged item', 'order_number' → 'order number' in a model reply."""
-    return _IDENTIFIER.sub(lambda match: _CUSTOMER_WORDS[match.group(1)], text)
+def _pattern(names: list[str]) -> re.Pattern[str]:
+    return re.compile(r"\b(" + "|".join(map(re.escape, names)) + r")\b")
+
+
+_IDENTIFIER = _pattern(_SNAKE_CASE)
+_ANY_IDENTIFIER = _pattern(list(_IDENTIFIERS))
+
+
+def _customer_words(identifier: str, language: str) -> str:
+    field = _IDENTIFIERS[identifier]
+    if identifier == field.value:
+        return field_words(field, language).label
+    return say_value(field, identifier, language)
+
+
+def humanise(text: str, language: str = DEFAULT_LANGUAGE) -> str:
+    """'damaged_item' → 'a damaged item', 'order_number' → 'order number' in a model reply, in
+    the conversation language."""
+    pattern = _IDENTIFIER if supported(language) in (None, Language.EN) else _ANY_IDENTIFIER
+    return pattern.sub(lambda match: _customer_words(match.group(1), language), text)
 
 
 # "has been created", "is now logged", "I've submitted": only code may say the ticket exists.
+# Spanish and Portuguese: "ha sido creado", "he enviado", "foi criado", "já enviei". Matched on the
+# reply without accents.
 _DONE = r"(created|submitted|filed|logged|opened|registered)"
+_HECHO = r"(cread[oa]|enviad[oa]|presentad[oa]|abiert[oa]|generad[oa])"
+_FEITO = r"(criad[oa]|enviad[oa]|abert[oa]|gerad[oa])"
 _SUBMIT_CLAIM = re.compile(
     rf"\b(has been|have been|is now|was|is|'s)\s+{_DONE}\b"
-    rf"|\b(i've|i have|we've|we have)\s+(now\s+)?{_DONE}\b",
+    rf"|\b(i've|i have|we've|we have)\s+(now\s+)?{_DONE}\b"
+    rf"|\b(ha sido|han sido|fue|esta|quedo|ya esta)\s+{_HECHO}\b"
+    rf"|\b(he|hemos|ya he)\s+{_HECHO}\b"
+    rf"|\b(foi|foram|esta|ja foi|ja esta)\s+{_FEITO}\b"
+    r"|\b(criei|enviei|gerei)\b",
     re.IGNORECASE,
 )
 
 
 def claims_submitted(text: str) -> bool:
     """True when a reply says the ticket already exists (the model must never say that)."""
-    return _SUBMIT_CLAIM.search(text) is not None
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    return _SUBMIT_CLAIM.search(plain) is not None

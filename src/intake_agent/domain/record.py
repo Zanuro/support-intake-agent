@@ -44,6 +44,9 @@ class Turn(BaseModel):
     at: datetime
     latency_ms: int | None = None
     stt: SttInfo | None = None  # spoken customer turns only
+    # Customer turn: the language it was clearly written / heard in (null when not sure). Agent
+    # turn: the language the reply was written in (PRD 003; additive to schema v1).
+    language: str | None = None
 
 
 class FieldEvent(BaseModel):
@@ -100,7 +103,7 @@ class ConversationRecord(BaseModel):
     close_reason: CloseReason | None = None  # why it closed: confirmed, reask_cap, turn_cap, ...
     started_at: datetime
     ended_at: datetime | None = None
-    language: str = "en"
+    language: str = "en"  # the conversation's current (reply) language: en, es or pt
     ticket: Ticket | None = None
     draft: TicketDraft = TicketDraft()
     missing_fields: list[FieldName] = []

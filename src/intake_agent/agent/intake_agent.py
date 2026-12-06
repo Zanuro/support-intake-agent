@@ -5,10 +5,10 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel
 
+from intake_agent.agent.messages import Line, field_words, line, rejection_hint
 from intake_agent.agent.problems import ProblemKind, TurnProblem
 from intake_agent.agent.prompts import SYSTEM_PROMPT, TOOL_NUDGE, quotes_system_prompt
 from intake_agent.agent.replies import (
-    CONFIRM_QUESTION,
     claims_submitted,
     humanise,
     imitates_read_back,
@@ -17,8 +17,8 @@ from intake_agent.agent.replies import (
 from intake_agent.agent.state_brief import HEADER as STATE_BRIEF_HEADER
 from intake_agent.agent.state_brief import render_state_brief
 from intake_agent.agent.tools import TOOLS, run_tool
-from intake_agent.domain.fields import SPECS_BY_NAME
 from intake_agent.domain.intake_state import IntakeState
+from intake_agent.domain.language import DEFAULT_LANGUAGE
 from intake_agent.domain.record import FieldEvent, Speaker, Turn
 from intake_agent.domain.ticket import FieldResult, TicketDraft, missing
 from intake_agent.llm import (
@@ -34,8 +34,8 @@ from intake_agent.llm import (
 DEFAULT_MAX_LLM_CALLS = 3
 # The longest wait a rate-limited call's Retry-After may ask for before the one retry.
 DEFAULT_MAX_RETRY_WAIT_S = 10.0
-MODEL_FAILED_REPLY = "Sorry, I had a technical problem and missed that. Could you say it again?"
-RATE_LIMITED_REPLY = "Sorry, I'm getting a lot of requests right now, please try again in a moment."
+MODEL_FAILED_REPLY = line(Line.MODEL_FAILED, DEFAULT_LANGUAGE)
+RATE_LIMITED_REPLY = line(Line.RATE_LIMITED, DEFAULT_LANGUAGE)
 # A nudged tool call needs two more calls: the tool call and the reply.
 CALLS_NEEDED_AFTER_NUDGE = 2
 
@@ -83,14 +83,16 @@ class IntakeAgent:
         *,
         history: Sequence[Turn] = (),
         field_events: Sequence[FieldEvent] = (),
+        language: str = DEFAULT_LANGUAGE,
     ) -> TurnOutcome:
         """Run the tool loop for the customer message `state.utterance`; never more than
         `max_llm_calls` model calls.
 
-        `history` is the conversation before this message; `field_events` feed the state brief.
+        `history` is the conversation before this message; `field_events` feed the state brief;
+        `language` is the conversation language the replies (model and code) are written in.
         """
-        turn = _Turn(state)
-        messages = _prompt(state, history, field_events)
+        turn = _Turn(state, language)
+        messages = _prompt(state, history, field_events, language)
         for call in range(self._max_llm_calls):
             try:
                 response = await self._complete(turn, messages)
@@ -130,14 +132,17 @@ class IntakeAgent:
 
 
 def _prompt(
-    state: IntakeState, history: Sequence[Turn], field_events: Sequence[FieldEvent]
+    state: IntakeState,
+    history: Sequence[Turn],
+    field_events: Sequence[FieldEvent],
+    language: str,
 ) -> list[ChatMessage]:
     """Stable parts first (system prompt, then past turns) so the runtime can reuse its cached
     prefix; the per-turn state brief goes late, right before the customer's message."""
     return [
         ChatMessage(role=Role.SYSTEM, content=SYSTEM_PROMPT),
         *(ChatMessage(role=_ROLES[t.role], content=t.text) for t in history),
-        ChatMessage(role=Role.SYSTEM, content=render_state_brief(state, field_events)),
+        ChatMessage(role=Role.SYSTEM, content=render_state_brief(state, field_events, language)),
         ChatMessage(role=Role.USER, content=state.utterance),
     ]
 
@@ -148,8 +153,9 @@ _ROLES = {Speaker.CUSTOMER: Role.USER, Speaker.AGENT: Role.ASSISTANT}
 class _Turn:
     """Accumulates what happened during one turn's tool loop."""
 
-    def __init__(self, state: IntakeState) -> None:
+    def __init__(self, state: IntakeState, language: str) -> None:
         self.state = state
+        self.language = language
         self.field_results: list[FieldResult] = []
         self.problems: list[TurnProblem] = []
         self.called_tools = False
@@ -201,13 +207,13 @@ class _Turn:
             )
         if imitates_read_back(text):  # only code reads the ticket back, from the real draft
             return self.real_read_back()
-        return self.outcome(humanise(text.strip()))
+        return self.outcome(humanise(text.strip(), self.language))
 
     def real_read_back(self) -> TurnOutcome:
         self.problem(ProblemKind.IMITATED_READ_BACK, "Model wrote its own read-back.")
         if self.state.missing:
-            return self.outcome(_fallback_reply(self.state.draft, self.field_results))
-        return self.outcome(read_back(self.state.draft))
+            return self.outcome(self.fallback_reply())
+        return self.outcome(read_back(self.state.draft, self.language))
 
     def run_tools(self, response: ModelResponse) -> list[ChatMessage]:
         if self.nudged and not self.called_tools:
@@ -236,11 +242,17 @@ class _Turn:
         if self.field_results:
             return self.fallback(error.kind, str(error))
         self.problem(error.kind, str(error))
-        return self.outcome(RATE_LIMITED_REPLY if limited else MODEL_FAILED_REPLY)
+        return self.outcome(
+            line(Line.RATE_LIMITED if limited else Line.MODEL_FAILED, self.language)
+        )
 
     def fallback(self, kind: ProblemKind | ChatModelErrorKind, message: str) -> TurnOutcome:
         self.problem(kind, message)
-        return self.outcome(_fallback_reply(self.state.draft, self.field_results))
+        return self.outcome(self.fallback_reply())
+
+    def fallback_reply(self) -> str:
+        """Reply built from state alone, used when the model gives nothing usable."""
+        return _fallback_reply(self.state.draft, self.field_results, self.language)
 
     def outcome(self, reply: str) -> TurnOutcome:
         return TurnOutcome(
@@ -253,11 +265,15 @@ class _Turn:
         )
 
 
-def _fallback_reply(draft: TicketDraft, results: list[FieldResult]) -> str:
+def _fallback_reply(draft: TicketDraft, results: list[FieldResult], language: str) -> str:
     """Reply built from state alone, used when the model gives nothing usable."""
-    hint = next((r.hint for r in reversed(results) if r.hint), None)
+    rejected = next((r for r in reversed(results) if r.hint), None)
     still_missing = missing(draft)
     if not still_missing:
-        return CONFIRM_QUESTION
-    ask = f"Sorry, I didn't quite get that. {SPECS_BY_NAME[still_missing[0]].question}"
-    return f"{ask} {hint}" if hint else ask
+        return line(Line.CONFIRM_QUESTION, language)
+    question = field_words(still_missing[0], language).question
+    ask = f"{line(Line.DIDNT_GET_THAT, language)} {question}"
+    if rejected is None or rejected.hint is None:
+        return ask
+    hint = rejection_hint(rejected.field, rejected.reason_code, rejected.hint, language)
+    return f"{ask} {hint}"

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from intake_agent.domain.language import detect_language
 from intake_agent.scenarios.spec import ScenarioSpecError, load_scenarios
 
 SCENARIOS_FILE = Path(__file__).parents[2] / "evals" / "datasets" / "scenarios.json"
@@ -79,3 +80,14 @@ def test_spoken_lines_must_match_the_typed_lines_turn_for_turn(tmp_path):
 
     with pytest.raises(ScenarioSpecError, match="2 typed lines but 1 spoken"):
         load_scenarios(path)
+
+
+def test_the_multilingual_scenarios_are_spanish_and_portuguese_conversations():
+    """Kept out of the integration gate (flakiness policy); measured with `--spec`."""
+    path = SCENARIOS_FILE.with_name("scenarios_multilingual.json")
+
+    scenarios = load_scenarios(path)
+
+    assert {s.expected.language for s in scenarios} == {"es", "pt"}
+    for scenario in scenarios:  # the customer clearly writes that language from the first turn
+        assert detect_language(scenario.customer[0]) == scenario.expected.language, scenario.name

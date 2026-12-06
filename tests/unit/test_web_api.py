@@ -337,11 +337,12 @@ def test_a_spoken_turn_keeps_how_it_was_heard_in_the_record():
     token = client.post("/api/start").json()["token"]
     heard = {"confidence": 0.9, "language": "es", "audio_ms": 2300}
 
-    body = client.post("/api/turn", json={"token": token, "text": "NG-123456", "stt": heard}).json()
+    said = "Mi pedido es NG-123456"  # an order number alone keeps the language (TASK-018)
+    body = client.post("/api/turn", json={"token": token, "text": said, "stt": heard}).json()
 
     record = session_token.decode(body["token"], SECRET, NOW).record
     customer = record.turns[1]
-    assert customer.text == "NG-123456" and customer.stt is not None
+    assert customer.text == said and customer.stt is not None
     assert customer.stt.model_dump() == heard
     assert record.language == "es"
 
@@ -456,3 +457,13 @@ def test_a_misconfigured_demo_says_it_is_unavailable_instead_of_failing(path):
     assert body["error"] == "unavailable" and "temporarily unavailable" in body["line"]
     assert "INTAKE_SESSION_SECRET" not in response.text  # the fix is for the owner, not the page
     assert runners.built == 0
+
+
+def test_the_view_carries_the_conversation_language_so_the_page_speaks_it():
+    client = client_for()
+    token = client.post("/api/start").json()["token"]
+    said = "Hola, mi pedido es NG-123456 y la tienda llegó rota"
+
+    body = client.post("/api/turn", json={"token": token, "text": said}).json()
+
+    assert body["view"]["language"] == "es"

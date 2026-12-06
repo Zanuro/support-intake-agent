@@ -176,15 +176,42 @@ async def test_a_reply_is_printed_as_written_and_spoken_with_ids_spelled_out():
     assert len(audio.played) == 1
 
 
-async def test_replies_are_spoken_in_the_language_the_customer_was_heard_in():
-    stt = FakeSpeechToText([heard("Mi pedido es NG482913.", language="es")])
+async def test_replies_are_spoken_in_the_language_the_session_decided_not_the_raw_guess():
+    stt = FakeSpeechToText([heard("ok", language="en")])  # Whisper's guess on a short turn
     tts = FakeTextToSpeech()
     channel, _ = make_channel(keys=Keys(ENTER, ENTER), stt=stt, tts=tts)
 
+    await asyncio.wait_for(channel.send("Gracias.", "es"), timeout=5)
     await receive(channel)
-    await asyncio.wait_for(channel.send("Gracias."), timeout=5)
+    await asyncio.wait_for(channel.send("¿Qué tan urgente es?", "es"), timeout=5)
+    await asyncio.wait_for(channel.send("De acuerdo."), timeout=5)  # no language: unchanged
 
-    assert tts.spoken == [("Gracias.", "es")]
+    assert tts.spoken == [("Gracias.", "es"), ("¿Qué tan urgente es?", "es"), ("De acuerdo.", "es")]
+
+
+async def test_the_channel_asks_again_in_the_conversation_language():
+    stt = FakeSpeechToText([Transcript.empty(3.0), Transcript.empty(3.0)])
+    tts = FakeTextToSpeech()
+    audio = FakeAudio([SPEECH, SPEECH])
+    keys = Keys(*[ENTER] * 4, "NG-482913\n")
+    channel, output = make_channel(keys=keys, stt=stt, tts=tts, audio=audio)
+
+    await asyncio.wait_for(channel.send("Gracias.", "pt"), timeout=5)
+    await receive(channel)
+
+    first, second = tts.spoken[1:]
+    assert first == ("Desculpe, não entendi. Aperte Enter e diga de novo.", "pt")
+    assert second[0].startswith("Desculpe, ainda não entendi.") and second[1] == "pt"
+    assert "Desculpe, não entendi." in output.getvalue()
+
+
+async def test_ids_are_spelled_out_in_a_spanish_reply_too():
+    tts = FakeTextToSpeech()
+    channel, _ = make_channel(keys=Keys(), tts=tts)
+
+    await asyncio.wait_for(channel.send("Su número de ticket es TKT-7K4Q2M.", "es"), timeout=5)
+
+    assert tts.spoken == [("Su número de ticket es T K T, 7 K 4 Q 2 M.", "es")]
 
 
 async def test_when_the_voice_fails_the_reply_stays_on_screen_and_the_problem_is_recorded():

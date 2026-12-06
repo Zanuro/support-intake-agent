@@ -481,3 +481,39 @@
 - RateLimitedError → TurnOutcome.model_busy; end_turn(model_busy) keeps model_failures, no re-ask.
 - Vercel deployments from the repo were BLOCKED (merge-commit author not in the scope);
   scripts/deploy.sh deploys a git archive of HEAD. Live: complete conversation TKT-2H5MV2.
+
+## 2026-12-06 — TASK-018 Multi-language en/es/pt (done)
+- PRD 003 (single task). domain/language.py: Language enum, detect_language (marker words matched
+  without accents + a few accent-only markers + accent cues ñ¿¡ / ãõç; called with ≥ 2 hits and a
+  margin of 2), turn_language (Whisper's language when supported and ≥ 2 words, "NG" not counted),
+  next_language (sticky), supported(). record.language = current reply language; Turn.language
+  (additive): customer = the turn's language or null, agent = the language the reply was written in.
+- agent/messages.py: Line catalog (31 keys × en/es/pt), FIELD_WORDS / VALUE_WORDS for es/pt (English
+  stays in FieldSpec), line()/translate() fall back to English, rejection_hint() (English keeps the
+  validator's hint, translations give the field hint / "not heard" line). Exported from agent/.
+- replies/state_brief/intake_agent/session/voice take the language; brief line "- Reply language:
+  …" just before the next step, es/pt only; system prompt unchanged (intake-v5); summary-v2 (English summary, customer language in
+  its input). Guards: es/pt submit claims, read-back markers from every language, single-word enum
+  ids translated in es/pt replies. Channel.send(text, language=None); voice keeps the last language
+  for its own lines; no longer takes Whisper's raw guess.
+- utterances: es/pt yes/doubt/farewell words; fields: es/pt synonyms + description filler words.
+- Scenarios: Expected.language (record.language + no reply in it detected as another language);
+  evals/datasets/scenarios_multilingual.json (6), kept out of the integration lane.
+- Measured (local qwen3:8b, N=3 text): see README Evaluation results. First batch with lines that
+  didn't name the category: 5/9 (the model rarely infers the category from es/pt text) → lines now
+  name it, like the English scenarios. Kokoro es/pt → Whisper: closing lines with the spelled
+  ticket id exact in both; isolated ids 3/4 es, 2/4 pt (Y, Q misheard).
+- English regression caught by make test-integration + A/B against the merge base (scenario runner,
+  local qwen3:8b, text): an always-present "Reply language: English" line + a system-prompt rule
+  took several_fields_first_turn 3/3 → 1/3; the greeting sentence "You can talk to me in English,
+  Spanish or Portuguese." took correction_after_read_back 5/5 → 0/5 (the model guessed the urgency
+  before asking). Fix: the reply-language line is es/pt only, the system prompt is unchanged
+  (intake-v5), the English greeting is word-for-word the old one (pinned by tests). After: English
+  PRD scenarios N=3 17/18 (same as the committed baseline), integration 8/8.
+- es/pt brief line: "keep enum values exactly as given" → es_happy_path 0/3 (model held back the
+  Spanish category); now "pass category and urgency in the customer's words (the tool maps them)",
+  and enum lookups drop a leading article (a/un/um/el/o …), so read-back wording maps back. A tried
+  "infer the category as in English" hint → the model asked to confirm the category in prose (0/3 on
+  es_several_fields_first_turn), dropped. Final es/pt N=3: 16/18 (es 7/9, pt 9/9).
+- Not touched (parallel tasks): llm/fake.py (offline Fake prose stays English), web/, the system
+  prompt.

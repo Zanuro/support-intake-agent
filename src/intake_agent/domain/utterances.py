@@ -14,15 +14,28 @@ def _words(text: str) -> frozenset[str]:
 # A yes needs one of these words and none of the doubt words.
 _YES_WORDS = _words(
     "yes,yeah,yep,yup,correct,right,ok,okay,sure,confirm,confirmed,perfect,exactly,absolutely,"
-    "fine,good,great,submit,ahead,si,sim,claro,vale,correcto,certo"
+    "fine,good,great,submit,ahead,"
+    # Spanish
+    "si,claro,vale,correcto,correcta,bien,acuerdo,perfecto,exacto,exactamente,adelante,listo,"
+    "envialo,enviar,envia,confirmo,"
+    # Portuguese
+    "sim,certo,certa,correto,correta,isso,perfeito,exato,exatamente,pode,enviar,envie,manda,"
+    "confirmo,beleza"
 )
 _DOUBT_WORDS = _words(
-    "no,not,nope,wrong,wait,but,change,actually,except,incorrect,hold,dont,isnt,nao"
+    "no,not,nope,wrong,wait,but,change,actually,except,incorrect,hold,dont,isnt,"
+    # Spanish
+    "pero,espera,cambia,cambiar,mal,incorrecto,falta,"
+    # Portuguese
+    "nao,mas,errado,errada,mudar,muda,trocar,troca,corrigir,incorreto,porem"
 )
 
 
 def is_clear_yes(utterance: str) -> bool:
-    """'Yes, that's right' / 'correct' / 'ok go ahead' → True; 'no, wait' / 'yes but…' → False."""
+    """'Yes, that's right' / 'correct' / 'ok go ahead' → True; 'no, wait' / 'yes but…' → False.
+    A question is never a yes ("¿me puede enviar una copia?" asks for something else)."""
+    if "?" in utterance:
+        return False
     words = set(phrase_key(utterance).split())
     return bool(words & _YES_WORDS) and not words & _DOUBT_WORDS
 
@@ -36,10 +49,11 @@ def is_plain_yes(utterance: str) -> bool:
     return is_clear_yes(utterance) and len(phrase_key(utterance).split()) <= _PLAIN_YES_MAX_WORDS
 
 
-_FAREWELL_WORDS = _words("bye,goodbye,byebye,ciao,adios,tchau,cya")
-# Small words allowed around a goodbye ("ok, thanks, bye for now").
+_FAREWELL_WORDS = _words("bye,goodbye,byebye,ciao,adios,tchau,cya,chao,adeus,luego,logo")
+# Small words allowed around a goodbye ("ok, thanks, bye for now", "gracias, hasta luego").
 _FAREWELL_FILLER = _words(
-    "ok,okay,thanks,thank,you,so,well,alright,then,for,now,that,s,all,gracias,obrigado,obrigada"
+    "ok,okay,thanks,thank,you,so,well,alright,then,for,now,that,s,all,"
+    "gracias,muchas,hasta,bueno,vale,obrigado,obrigada,muito,ate,entao"
 )
 
 

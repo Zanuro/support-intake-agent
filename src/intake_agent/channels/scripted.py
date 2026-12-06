@@ -13,6 +13,7 @@ class ScriptedChannel:
         self._pending = list(utterances)
         self._kind = kind
         self.sent: list[str] = []
+        self.languages: list[str | None] = []  # the language each reply was sent in
 
     @property
     def kind(self) -> ChannelKind:
@@ -28,8 +29,9 @@ class ScriptedChannel:
         next_one = self._pending.pop(0)
         return next_one if isinstance(next_one, Utterance) else Utterance(text=next_one)
 
-    async def send(self, text: str) -> None:
+    async def send(self, text: str, language: str | None = None) -> None:
         self.sent.append(text)
+        self.languages.append(language)
 
     def take_problems(self) -> list[ChannelProblem]:
         return []

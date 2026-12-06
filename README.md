@@ -105,6 +105,7 @@ Updated by every task (`.tasks/`, [PRD 001](.prds/001-intake-agent-foundation.md
 | 014 Stateless session steps | The conversation can now run one customer turn per call, as one HTTP request on a serverless host will (PRD 002, ADR-I; the web API itself is 015). `SessionRunner.start(kind)` returns the greeting and a `SessionSnapshot` (the record, the intake state, and where saving stands, e.g. already moved to the fallback store); `step(snapshot, utterance)` returns that turn's replies (the answer, the read-back or the closing line) and the next snapshot, and a turn that closes the conversation also writes the summary and `ended_at`; `end(snapshot)` closes `abandoned` / `input_ended` for an "End conversation" button. A step on a closed snapshot raises `SessionClosedError`. `run(channel)` (`make chat`, `make voice`) runs the same turn code, unchanged. Tests drive the happy path, a correction after the read-back, the re-ask-cap close, end of input and both storage-failure paths with a **new runner per turn** and the snapshot sent through the token, and get exactly the record `run` writes. `session_token.encode/decode` carry the snapshot through the browser: JSON → zlib → base64url, HMAC-SHA256 with issued-at, constant-time compare, 1 h expiry, 256 KB limit checked before decoding; a refused token raises `InvalidSessionTokenError` with `bad_format` / `bad_signature` / `expired` / `too_large` / `bad_payload` | `uv run pytest tests/unit/test_session_steps.py tests/unit/test_session_token.py -v`; `make chat` behaves as before: `printf 'ng 123456\nThe tent pole snapped\nbroken\nasap\nyes\n' \| make chat` | done |
 | 015 Web demo on Vercel | **Live: <https://nimbus-intake-demo.vercel.app>.** A FastAPI app (`src/intake_agent/web/`, Vercel entry `api/index.py`) holds the conversation one HTTP request per turn: `POST /api/start` → greeting + signed token + `view`; `POST /api/turn` `{token, text, stt?}` → replies, new token, `view` (status, phase, close reason, every field in customer words, missing fields, ticket id) and the final `record` once closed; `POST /api/end` closes `abandoned` and returns the record; `POST /api/transcribe` (multipart audio ≤ 2 MB / ≤ 30 s, webm/mp4/wav as recorded) → `{text, language, stt}` via Groq `whisper-large-v3-turbo` behind the `SpeechToText` port (new `OpenAICompatibleSpeechToText`, confidence from the segments' `avg_logprob` / `no_speech_prob` like local Whisper); `GET /api/health` checks settings + `GET /models` and names the models, never the key. A fresh `SessionRunner` per request with an in-memory repository; the conversation lives only in the HMAC token (`INTAKE_SESSION_SECRET`). Static page (`public/`, no build step, no CDN): chat, push-to-talk mic (hold, or tap to start/stop; MediaRecorder), "Speak replies" with the browser's speech synthesis, New / End conversation, a live ticket panel and, at the close, ticket id, summary, key points, the pretty JSON record and a Download button; light/dark, phone width. Limits and errors per PRD 002 (see Error handling): bad/expired token 400, > 1 000 chars 413, empty 400, audio > 2 MB / > 30 s 413, nothing heard → "Sorry, I didn't catch that…" (`errors[]` stage `stt`), unsure words → put in the input box to check, per-IP soft limit 20 requests/min → 429, model 429 → the apology line, misconfiguration → 503 "temporarily unavailable", a bug → generic 500 logged without customer text. The unscripted Fake chat model is now stateless (reads the field to ask for from the state brief), so `make web` works offline with a fresh model per request. The local speech stack moved to the optional `local` extra (`make setup`, Docker and CI install it); the web path never imports faster-whisper / Kokoro / sounddevice / numpy (subprocess test); the Vercel function is 8.5 MB. **Measured live (Groq free tier):** full text conversation start → order number → description → category → urgency → "yes" reached `complete` with a ticket and an LLM summary; turn round trip 0.9–1.7 s from Europe (server-side reply latency 0.3–1.3 s); `say` clip "My order number is N G 4 8 2 9 1 3" (WAV, and the same clip as webm/opus and mp4/aac) → "My order number is NG482913." in ~1.2 s, sent as a turn → `NG-482913` accepted | Open <https://nimbus-intake-demo.vercel.app>. Locally: `make web` (offline Fakes) → <http://localhost:8000>; on Groq: `INTAKE_USE_FAKES=false INTAKE_LLM_PROVIDER=openai_compatible INTAKE_LLM_MODEL=qwen/qwen3.8-27b INTAKE_SUMMARY_MODEL=qwen/qwen3.8-27b INTAKE_LLM_API_KEY=<key> INTAKE_SESSION_SECRET=$(openssl rand -hex 32) make web`. Redeploy: `vercel deploy --prod --scope vlad-luzias-projects` (see [Hosting](#hosting)). Tests: `uv run pytest tests/unit/test_web_api.py tests/unit/test_web_composition.py tests/unit/test_hosted_stt.py -v` | done |
 | 017 Code submits on a plain yes | A short clear yes (≤ 6 words, no doubt words) that answers code's read-back of the current ticket is submitted by code, with no model call on that turn (saves ~1.8k tokens and a second of latency per conversation; on Groq the model sometimes forgot `submit_ticket` here). Longer answers ("yes, and my email is…") still go to the model | `printf 'ng 123456\nThe tent pole snapped\nbroken\nasap\nyes\n' \| make chat`; `make scenarios N=1 CHANNEL=text` (6/6 on qwen3:8b) | done |
+| 018 Multi-language (en/es/pt) | Bonus B2 ([PRD 003](.prds/003-multi-language.md)). After the English greeting (unchanged: a sentence offering Spanish / Portuguese made qwen3:8b guess the urgency early in an A/B, so it was dropped) a Spanish or Portuguese customer gets every reply in their language, by text or voice, while the ticket stays canonical (English enums, `NG-` order numbers, the description in their own words). Code decides the language per customer turn (`domain/language.py`: marker words + accent cues, no new dependency; voice uses Whisper's language on turns with ≥ 2 words) and keeps it on unclear turns ("ok", "NG-123456", "sí"); `record.language` is the current language and every turn stores its own (`turns[].language`, additive). The model gets a "Reply language" line late in the state brief; every line code writes (greeting, read-back with "un artículo dañado, con urgencia alta", confirm question, every closing line with the ticket id spelled, fallback questions and hints, model-down / rate-limit apologies, the voice "didn't catch that" lines, saved-elsewhere notes) comes from an en/es/pt catalog (`agent/messages.py`; a test fails for any key missing a language, a missing entry falls back to English). Guards read es/pt too ("ticket creado", imitated read-backs, English enum ids in a Spanish reply). "sí, está bien", "isso mesmo", "tudo certo", "pode enviar" confirm; "adiós", "tchau", "hasta luego" close; es/pt category/urgency synonyms grew ("llegó roto", "não chegou", "muito urgente"). The voice speaks with the language the session decided (Kokoro `ef_dora` / `pf_dora`), not Whisper's raw guess. The summary stays English and names the customer's language. **Local qwen3:8b, N=3 text: 16/18 es/pt scenario runs (es 7/9, pt 9/9); English PRD scenarios unchanged (17/18 N=3, integration 8/8)** | offline (code lines switch; the offline Fake's own questions stay English): `printf 'ng 123456\nEl palo de la tienda se rompió la primera vez que la monté\nroto\nurgente\nsí\n' \| make chat`; local model: `printf 'Hola, mi número de pedido es NG-482913.\nLa estufa de camping que recibí pierde gas por la válvula, así que es un artículo dañado.\nEs bastante urgente.\nSí, correcto.\n' \| INTAKE_USE_FAKES=false make chat`; `INTAKE_USE_FAKES=false uv run python -m intake_agent.scenarios --spec evals/datasets/scenarios_multilingual.json --runs 3 --channel text` | done |
 | 020 Hosted demo hardening | A rate-limited turn (hosted quota, HTTP 429) still gets the "try again in a moment" line but no longer counts towards the `failed` close (3 model failures in a row) or the customer's re-ask attempts: a busy quota isn't an outage, the customer can resend. `make deploy` deploys the committed HEAD to Vercel production from a git-free export (a plain `vercel deploy` from the repo was `BLOCKED`: the merge commit's author isn't a member of the Vercel scope) | `make deploy`; `uv run pytest tests/unit -k rate_limited` | done |
 
 ## System architecture overview
@@ -279,6 +280,23 @@ ADR-A…G).
 | **File-driven audio mode** (`INTAKE_VOICE_INPUT_DIR` / `INTAKE_VOICE_OUTPUT_DIR`) | The full Whisper → qwen3 → Kokoro path can be run without a person at the microphone: scenarios, evals, demos, agents |
 | **STT device stays `cpu` by default**; `mps` is recommended on Apple Silicon (same transcripts, ~3x faster) | CTranslate2's Metal backend is experimental and isn't available on Linux / Docker, where the integration lane also runs |
 
+### Multi-language (PRD 003, TASK-018)
+
+| Decision | Why |
+|---|---|
+| **Deterministic language decision per customer turn** (`domain/language.py`, ADR-K): marker-word scores + accent cues for en / es / pt, called only with ≥ 2 hits and a margin of 2; otherwise the language stays (sticky). No language-ID library | Three languages and short chat turns; pure, testable, no dependency. Short turns ("ok", an order number, "sí") are where every detector guesses, so they never switch the conversation |
+| **Voice: Whisper's language** when it is en / es / pt and the turn has ≥ 2 words, else the text detector | Whisper identifies a sentence's language well and is noise on "ok"; an unsupported language (fr) keeps the current one |
+| **Every code-written line from one en / es / pt catalog** (`agent/messages.py`, ADR-L); a missing entry falls back to English, and a unit test fails for any key without all three | The read-back gates submission, so its wording stays code-owned in every language instead of model-translated; a missing translation can never crash a turn |
+| **Reply language as a state-brief line, for Spanish and Portuguese only**, just before the next step ("write your reply in Spanish; pass category and urgency in the customer's words, the description never translated"); the system prompt is unchanged (`intake-v5`) | Small models follow the end of the prompt best (same reason as the brief itself); code, not the model, decides the language. Measured A/B on qwen3:8b: an always-present line plus a system-prompt rule dropped the English `several_fields_first_turn` from 3/3 to 1/3; with English left byte-identical it is back to 3/3 |
+| **English stays byte-identical to `main`**: the greeting is unchanged (no "I also speak Spanish / Portuguese" sentence) and English conversations get no reply-language line | Measured A/B on qwen3:8b: the greeting sentence took `correction_after_read_back` 5/5 → 0/5 and an always-on line took `several_fields_first_turn` 3/3 → 1/3; a small model reacts to any text in its prompt |
+| **Enum lookups ignore a leading article** ("a damaged item", "un artículo dañado", "um item danificado") | The model and customers echo the read-back wording; tests check every read-back phrase in all three languages maps back to its value |
+| **Values stay canonical**: English enums, `NG-` numbers, the description verbatim; es / pt synonyms and yes / goodbye words in the domain tables | The support team filters one set of values; the confirmation gate stays deterministic in three languages |
+| **A question is never a clear yes** (any `?`), in every language | "pode enviar" confirms, but "¿me puede enviar una copia?" asks for something; a question at the read-back goes to the model, never straight to submit |
+| **Guards read es / pt**: "ticket creado / foi criado" claims, read-back imitations (code's phrases in every language), English enum ids copied into a Spanish reply are translated | An English-only guard would let a Spanish model reply claim a submit or imitate the read-back |
+| **The session passes the language with every reply** (`Channel.send(text, language)`); the voice channel speaks it and its own lines in it | One decision for text, voice, the record and the web (`record.language`); Whisper's raw guess on "ok" no longer flips the voice |
+| **Summary in English** for the support team; its input names the customer's language (ADR-M) | The team reads one language; the record keeps the customer's |
+| **es / pt scenarios in their own file** (`scenarios_multilingual.json`), measured with `--spec`, kept out of the integration lane | Flakiness policy: the gate stays on the six PRD scenarios; the multilingual rate is a measurement, reported with N |
+
 ### Record and reliability
 
 | Decision | Why |
@@ -337,6 +355,9 @@ exception or reason code, and an `errors[]` entry when a conversation exists.
 | Web: no `INTAKE_SESSION_SECRET` / `INTAKE_LLM_API_KEY`, or an invalid `INTAKE_*` value | "Sorry, the demo is temporarily unavailable…" (page banner) | HTTP 503 `unavailable`; `/api/health` 503 with the setting to fix (never its value) |
 | Web: Groq rejects the key / model not served (health) | page banner "The demo is temporarily unavailable" | `/api/health` 503, problem names `INTAKE_LLM_API_KEY` / the model; key never shown |
 | Web: unexpected error (a bug) | "Sorry, something went wrong on our side. Please try again in a moment." | HTTP 500 `internal`; log has the exception type and stack frames, no message or customer text |
+| Language unclear on a turn ("ok", an order number, mixed) or Whisper hears an unsupported language | reply in the current language | `turns[i].language` null, `record.language` unchanged (sticky) |
+| A catalog line without a translation | the English line | unit test fails first (`test_messages.py`) |
+| Model claims "ticket creado / foi criado" or imitates the read-back in es / pt | reply built from state, in the customer's language (or code's own read-back) | `premature_submit_claim` / `imitated_read_back` |
 | Prompt injection | handled as ordinary text | rules, tools and schema unchanged; changes only via validated updates + read-back |
 | Speech model missing, download failed, corrupt, unknown model/voice, broken install (voice, from 008) | `SpeechModelUnavailableError` message with the fix | kind `model_unavailable` |
 | No microphone / speaker, PortAudio missing (Linux), no WAVs in `INTAKE_VOICE_INPUT_DIR` (voice startup) | `Cannot start: No microphone found … use \`make chat\` to type instead.` | nothing written, exit 2 |
@@ -383,6 +404,27 @@ correct." the hosted model often doesn't call `submit_ticket` (3/4 misses; see i
 Mean reply latency 16.4 s in the batch is the free tier's 7 000 input-tokens/min quota (91 429s,
 all retried); an unthrottled reply takes 0.3–0.5 s.
 
+**Multi-language (TASK-018).** Six es/pt scenarios (`evals/datasets/scenarios_multilingual.json`:
+happy path, every field at once, invalid → valid order number, correction after the read-back, no
+order number → incomplete) on local qwen3:8b, N=3, text: **16/18** (es 7/9, pt 9/9; mean reply 5.4–13.0 s with Ollama shared by
+other runs). Both misses are `es_several_fields_first_turn`: the model saved every field but the
+category from the one long Spanish message and asked for it in prose (see Known issues). Each also checks that
+`record.language` ends es / pt and that no reply written in it reads as another language. A first
+batch whose lines didn't name the category ("pierde gas por la válvula, está dañada") passed 5/9
+before it was stopped: the model rarely infers the category from a Spanish / Portuguese description
+(see Known issues), so the committed lines name it, like the English scenarios do. An earlier
+build measured 18/18 but cost English: `make test-integration` failed 3/8 and an A/B against the merge
+base (same model, same runner) showed why. An always-present "Reply language: English" line plus a
+system-prompt rule took `several_fields_first_turn` from 3/3 to 1/3. The greeting sentence "You can
+talk to me in English, Spanish or Portuguese." took `correction_after_read_back` from 5/5 to 0/5 (the
+model guessed the urgency before asking). Both were removed: English prompts are byte-identical to
+`main` again (English 17/18 N=3, integration 8/8). A brief line saying "keep enum values exactly as
+given" made the Spanish category worse (es_happy_path 0/3); it now says to pass category and urgency
+in the customer's words, and the tool accepts read-back wording with an article ("un artículo
+dañado", "um item danificado", "a damaged item"). Spelled ids by
+voice (Kokoro es/pt → Whisper): the closing line with the ticket id round-trips exactly in both
+languages, order numbers 4/4; isolated ticket ids 3/4 es, 2/4 pt (Spanish "Y", Portuguese "Q").
+
 ## Known issues
 
 Found by the TASK-011 review walk and not fixed yet (its two blocking findings were fixed in TASK-012):
@@ -404,6 +446,16 @@ Found by the TASK-011 review walk and not fixed yet (its two blocking findings w
 - **qwen3.8-27b on the confirmation step** (TASK-013): it often answers "yes" to the read-back
   without calling `submit_ticket`; code then reads back again (safe, but the customer has to say yes
   twice). See improvement 1.
+
+- **Category not inferred from a Spanish / Portuguese description** (TASK-018): "la estufa pierde
+  gas, está dañada" gets a "what kind of problem is it?" question instead of `damaged_item` (English
+  customers usually name it). Safe (asked, then read back), one turn longer. With every field in one
+  long Spanish message ("llegó roto"), qwen3:8b saves all fields but the category 2/3 times and asks
+  for it, so `es_several_fields_first_turn` passes 1/3. A brief hint ("infer the category as you
+  would in English") was tried: the model then saved the category but asked the customer to confirm
+  it in prose (0/3), so it was dropped. See improvement 12.
+- **Offline `make chat` in es/pt**: code-written lines switch language, but the offline Fake model's
+  own questions stay English (it is a test double; the real model replies in the customer's language).
 
 ## Potential improvements
 
@@ -455,9 +507,10 @@ item can be checked by re-running `make eval`.
 12. **Bonus features, with their extension points:**
     - **RAG (B3):** a `Retriever` port over `knowledge_base/*.md` (chunked by heading, lexical first)
       exposed as a `search_knowledge_base` tool — one entry in the tool registry (`agent/tools.py`).
-    - **Multi-language (B2):** STT language detection, per-language Kokoro voices and es/pt synonyms
-      exist; missing are a "reply in the customer's language" prompt rule and translated code-written
-      lines (read-back, closing, re-asks), keyed by `record.language`.
+    - **Multi-language (B2):** built in TASK-018. Next: more languages are a catalog column + marker
+      words + a Kokoro voice each; a language-aware ticket-id alphabet for voice (Spanish "Y"/"V" and
+      Portuguese "Q" were the misheard letters); a brief nudge to infer the category from an es/pt
+      description (see Known issues).
     - **Sentiment / frustration (B1):** a per-turn `signals` field on `Turn` (additive to schema v1)
       filled by a cheap classifier or an extra `update_ticket` argument, a state-brief line that
       changes tone, and an `escalate` flag.
@@ -487,7 +540,7 @@ Checklist from [docs/SCOPE.md](docs/SCOPE.md) § 3.
 | # | Status | What exists |
 |---|---|---|
 | B1 Sentiment / frustration | not built | extension point described above; no `signals` field yet |
-| B2 Multi-language | **partial** | Whisper detects the language (stored per voice turn and as `record.language`); replies are spoken with the Kokoro voice for that language (`es=ef_dora,pt=pf_dora`); es/pt synonyms for category/urgency; es/pt clips in the speech eval. Code-written lines (read-back, closing) are English only, and the prompt has no reply-language rule |
+| B2 Multi-language | **built** (TASK-018) | en / es / pt: sticky per-turn language decision (`domain/language.py`; Whisper for voice), reply-language line in the state brief, en/es/pt catalog for every code-written line (`agent/messages.py`), es/pt yes / goodbye words and synonyms, Kokoro voice for the decided language, `record.language` + `turns[].language`; enums stay English, summary English. es/pt scenarios 16/18 (N=3) on qwen3:8b; English scenarios unchanged |
 | B3 RAG | not built | tool registry ready for `search_knowledge_base`; `knowledge_base/` empty |
 | B4 Cross-session memory | not built | records store normalised order number and email; repository has no lookup yet |
 | (extra) Safety | built | injection handled in code, a safety eval suite (6 conversations), a prompt-injection sample |

@@ -13,9 +13,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TextIO
 
+from intake_agent.agent import Line, line
 from intake_agent.audio import AudioError, AudioIO
 from intake_agent.channels.port import ChannelClosedError, ChannelProblem, EndOfInput, Utterance
 from intake_agent.channels.spoken import speakable
+from intake_agent.domain.language import DEFAULT_LANGUAGE
 from intake_agent.domain.record import ChannelKind, ErrorStage, SttInfo
 from intake_agent.speech import Audio, SpeechError, SpeechToText, TextToSpeech, Transcript
 
@@ -27,10 +29,11 @@ TRANSCRIBING = "… transcribing"
 THINKING = "… thinking"
 CUSTOMER_PREFIX = "you> "
 AGENT_PREFIX = "agent> "
-DIDNT_CATCH = "Sorry, I didn't catch that. Please press Enter and say it again."
-OFFER_TYPING = "Sorry, I still didn't catch that. You can also type your answer and press Enter."
-CANNOT_HEAR = "Sorry, I couldn't hear you. You can type your answer and press Enter."
-VOICE_UNAVAILABLE = "(the voice is not available for this reply; please read it above)"
+# The channel's own lines, in English; said in the conversation language (agent/messages.py).
+DIDNT_CATCH = line(Line.DIDNT_CATCH, DEFAULT_LANGUAGE)
+OFFER_TYPING = line(Line.OFFER_TYPING, DEFAULT_LANGUAGE)
+CANNOT_HEAR = line(Line.CANNOT_HEAR, DEFAULT_LANGUAGE)
+VOICE_UNAVAILABLE = line(Line.VOICE_UNAVAILABLE, DEFAULT_LANGUAGE)
 EMPTY_TRANSCRIPT = "empty_transcript"
 LOW_CONFIDENCE = "low_confidence"
 
@@ -59,7 +62,9 @@ class VoiceChannel:
         self._output = output
         self._options = options
         self._problems: list[ChannelProblem] = []
-        self._language: str | None = None  # last language the customer was understood in
+        # The conversation language the session last replied in (it decides, PRD 003): replies
+        # and the channel's own lines are spoken with that language's voice.
+        self._language: str = DEFAULT_LANGUAGE
         self._pending_line: asyncio.Future[str] | None = None
 
     @property
@@ -75,26 +80,31 @@ class VoiceChannel:
         misses = 0
         while True:
             self._write(f"{TALK_CUE}\n")
-            line = await self._next_line()
-            if not line:  # end of input (Ctrl-D)
+            entered = await self._next_line()
+            if not entered:  # end of input (Ctrl-D)
                 return EndOfInput()
-            if typed := line.strip():  # typing works too (and is the fallback when speech fails)
+            if typed := entered.strip():  # typing works too (and is the fallback when speech fails)
                 return Utterance(text=typed)
             try:
                 heard = await self._listen()
             except AudioError as exc:  # no sound from the microphone: typing still works
                 self._problem(ErrorStage.AUDIO, exc.kind, str(exc))
                 self._write(f"({exc})\n")
-                await self._say(CANNOT_HEAR)
+                await self._say(line(Line.CANNOT_HEAR, self._language))
                 continue
             if heard is not None:
                 return heard
             misses += 1
             typing_hint = misses >= self._options.misses_before_typing
-            await self._say(OFFER_TYPING if typing_hint else DIDNT_CATCH)
+            await self._say(
+                line(Line.OFFER_TYPING if typing_hint else Line.DIDNT_CATCH, self._language)
+            )
 
-    async def send(self, text: str) -> None:
-        """Print the reply as written and speak it (ids spelled out, see `speakable`)."""
+    async def send(self, text: str, language: str | None = None) -> None:
+        """Print the reply as written and speak it in `language` (None: the last one) with ids
+        spelled out (see `speakable`)."""
+        if language is not None:
+            self._language = language
         await self._say(text)
 
     async def _listen(self) -> Utterance | EndOfInput | None:
@@ -110,7 +120,6 @@ class VoiceChannel:
         if transcript is None:
             return None
         self._write(f"{CUSTOMER_PREFIX}{transcript.text}\n{THINKING}\n")
-        self._language = transcript.language  # replies are spoken in it (es/pt voices)
         return Utterance(text=transcript.text, stt=_stt_info(transcript, recording))
 
     def take_problems(self) -> list[ChannelProblem]:
@@ -137,14 +146,14 @@ class VoiceChannel:
                 spoken = await self._tts.synthesize(speakable(text), self._language)
         except SpeechError as exc:
             self._problem(ErrorStage.TTS, exc.kind, str(exc))
-            self._write(f"{VOICE_UNAVAILABLE}\n")
+            self._write(f"{line(Line.VOICE_UNAVAILABLE, self._language)}\n")
             return
         try:
             with _timed("playback", f"for {round(spoken.duration_s * 1000)} ms of audio"):
                 await self._audio.play(spoken)
         except AudioError as exc:
             self._problem(ErrorStage.AUDIO, exc.kind, str(exc))
-            self._write(f"{VOICE_UNAVAILABLE}\n")
+            self._write(f"{line(Line.VOICE_UNAVAILABLE, self._language)}\n")
 
     def _problem(self, stage: ErrorStage, kind: str, message: str, *, failure: bool = True) -> None:
         self._problems.append(

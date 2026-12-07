@@ -646,6 +646,26 @@
 - Recorded the live site with the preview recorder (1:54, 5.6 MB, h264 1280x800): invalid order, KB + source, correction,
   ticket TKT-2R3P6P; returning customer recalled with the issue line and linked (TKT-H37Y7Y → TKT-2R3P6P).
 
+## 2026-12-07 — TASK-030 Language, multi-turn, memory and knowledge evals
+- New suites `language`, `multiturn`, `memory`; knowledge suite widened (71 tagged questions, 9 conversations).
+  Measurement only, local qwen3:8b via Ollama, N=3. Reports: 2026-12-06-qwen3-8b-language (25 min),
+  2026-12-06-qwen3-8b (full run, 8 suites, `--no-voice`, 78 min), 2026-12-07-…-multiturn-memory-knowledge (51 min),
+  2026-12-07-qwen3-8b-memory (17 min, re-run after the leak-check fix).
+- Language: detector 0/84 wrong-language calls but clear es/pt turns left unclear (16/22, 16/21; ".com" scores PT).
+  Order number inside an es/pt problem sentence often unsaved; KB queries sometimes in es/pt → BM25 finds nothing.
+- Multi-turn 16/24: nothing asked twice once accepted (0 in 24); lost corrections without the field's name while
+  confirming (model inferred urgency → early read-back → prose-only answers), volunteered names unsaved, one
+  out_of_scope close after a KB-ish digression, early `other` category not replaced (pt 0/3).
+- Memory 30/30, leaks 0. First run flagged NG-123456 in every run: code's format example in the greeting → the
+  leak check now ignores ids from ORDER_NUMBER_HINT; re-ran memory only.
+- Knowledge: unanswerable 0/6 said "I don't know" (answered from a weak passage; once invented a "Price Match
+  Policy" article; while confirming, the model didn't search and code's read-back replaced its reply);
+  multi-article hit@3 2/5 (three passages from one article); es/pt raw queries 0/8.
+- Full run vs 2026-12-05: text scenarios 38/39; safety rules 17/18 (injected critical urgency carried once);
+  latency slower on a busier machine (STT too), not like-for-like.
+- Gotchas: the eval harness keeps no records → diagnose with `python -m intake_agent.scenarios --keep-records`;
+  a partial run is named `<date>-<model>-<suites>`; runs crossing midnight are dated by their start.
+
 ## 2026-12-07 — TASK-031 Ticket correctness (urgency grounding, category backstop, longer yes)
 - Urgency: `check_urgency_heard` accepts a proposed urgency only if the customer's words so far hold an
   urgency synonym / level word or a deadline / time-pressure word (en/es/pt); else `not_stated` + hint

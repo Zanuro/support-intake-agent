@@ -142,3 +142,20 @@ def test_the_provided_knowledge_base_answers_common_questions_first(question, ar
 def test_no_knowledge_finds_nothing_for_any_question():
     """The agent's default when it is given no knowledge base (e.g. in tests)."""
     assert NoKnowledge().search("How long do refunds take?", k=3) == []
+
+
+def test_price_matching_requires_a_source_covering_that_policy():
+    query = "Do you price match other stores?"
+    articles = load_articles(Path("knowledge_base"))
+    assert not BM25KnowledgeBase(articles).search(query, 3)
+    policy = article("price-matching", "Price matching", [("Eligibility", "We match prices.")])
+    assert BM25KnowledgeBase([*articles, policy]).search(query, 3)[0].article_id == "price-matching"
+
+
+def test_warranty_period_finds_the_article_that_defines_it():
+    assert (
+        BM25KnowledgeBase(load_articles(Path("knowledge_base")))
+        .search("warranty period", 3)[0]
+        .article_id
+        == "warranty-policy"
+    )

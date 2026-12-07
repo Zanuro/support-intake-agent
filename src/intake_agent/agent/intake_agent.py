@@ -339,6 +339,17 @@ class _Turn:
         return _fallback_reply(self.state.draft, self.field_results, self.language)
 
     def outcome(self, reply: str, *, kb_answer: str = "") -> TurnOutcome:
+        # A guard or the tool-call limit can end a turn before the model explains an empty
+        # search. The confirmation path reads kb_answer even when the reply is code-written.
+        if (
+            self.asked_question
+            and self.lookups
+            and not kb_answer
+            and not self.state.closed
+            and not any(lookup.article_ids for lookup in self.lookups)
+        ):
+            kb_answer = line(Line.UNKNOWN_POLICY, self.language)
+            reply = f"{kb_answer} {reply}".strip()
         return TurnOutcome(
             reply=reply,
             state=self.state,

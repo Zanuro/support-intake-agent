@@ -284,3 +284,47 @@ def test_a_stated_email_is_one_of_the_stated_values():
     assert stated_values("Yes, and my email is dana@example.com") == {
         "contact_email": "dana@example.com"
     }
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Meu pedido é ene gê quatro oito dois nove um três", "NG-482913"),
+        ("Mi pedido es ene ge cuatro ocho dos nueve uno tres", "NG-482913"),
+        ("N G 4 8 2 9 1 3 7", None),
+        ("NG-482913 or ene ge uno dos tres cuatro cinco seis", None),
+        ("¿Es ene ge uno dos tres cuatro cinco seis?", None),
+        ("Call 123456", None),
+        ("My order is NG-123456X", None),
+        ("Wrong suffix NG123456abc", None),
+    ],
+)
+def test_missing_order_recovery_requires_one_complete_prefixed_number(text, expected):
+    assert stated_values(text).get("order_number") == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "field", "expected"),
+    [
+        ("Meu pedido é NG-264810 e a mochila chegou quebrada.", "category", "damaged_item"),
+        ("La tienda llegó rota.", "category", "damaged_item"),
+        (
+            "Meu e-mail é ana ponto silva arroba example ponto com",
+            "contact_email",
+            "ana.silva@example.com",
+        ),
+    ],
+)
+def test_missing_values_explicitly_described_in_the_customers_language(text, field, expected):
+    from intake_agent.domain.intake_state import IntakeState
+
+    state, _ = IntakeState().begin_turn(text).save_stated_values()
+    assert getattr(state.draft, field) == expected
+
+
+@pytest.mark.parametrize("text", ["La tienda no llegó rota.", "A mochila não chegou quebrada."])
+def test_a_negated_arrival_condition_does_not_set_a_category(text):
+    from intake_agent.domain.intake_state import IntakeState
+
+    state, _ = IntakeState().begin_turn(text).save_stated_values()
+    assert state.draft.category is None

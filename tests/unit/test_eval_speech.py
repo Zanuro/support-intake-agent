@@ -122,3 +122,14 @@ async def test_a_clip_that_cannot_be_read_is_a_recorded_failure_and_the_others_s
     assert failure.case == "not_audio"
     assert failure.detail.startswith("crashed: InvalidAudioError:")
     assert result.metric("wer").value == 0.0  # the readable clip was still heard
+
+
+async def test_order_prefix_repair_is_measured_separately_from_raw_recognition():
+    transcript = heard("Meu pedido é MG482913").model_copy(update={"language": "pt"})
+    clip = DATASET.clips[0].model_copy(update={"language": "pt"})
+    dataset = DATASET.model_copy(update={"clips": [clip], "round_trip": []})
+    result = await run_speech(
+        dataset, Settings(), root=ROOT, make_speech=speech_hearing(transcript)
+    )
+    assert result.metric("order_exact_rate").detail == "0/1"
+    assert result.metric("order_after_repair_rate").detail == "1/1"

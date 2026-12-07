@@ -242,3 +242,12 @@ async def test_unsearched_price_match_claim_is_replaced_while_collecting():
         asked("Do you match competitor prices?")
     )
     assert "don't have that information" in outcome.reply
+
+
+async def test_empty_search_at_the_call_cap_still_answers_before_confirmation():
+    model = FakeChatModel([search(query="loyalty rewards")])
+    outcome = await IntakeAgent(model, knowledge=FakeKnowledgeBase([]), max_llm_calls=1).respond(
+        confirming("Can I earn reward points?")
+    )
+    assert "don't have that information" in outcome.kb_answer
+    assert not outcome.state.closed

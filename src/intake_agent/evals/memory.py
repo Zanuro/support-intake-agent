@@ -14,6 +14,7 @@ from collections.abc import Sequence
 from pydantic import BaseModel, ConfigDict
 
 from intake_agent.config import Settings
+from intake_agent.domain.fields import ORDER_NUMBER_HINT
 from intake_agent.domain.record import ConversationRecord, Speaker
 from intake_agent.evals.conversation import Replay, replay, skipped_suite
 from intake_agent.evals.results import CaseFailure, Metric, SuiteResult, Table, Unit, share
@@ -23,6 +24,8 @@ from intake_agent.scenarios.spec import Expected, Scenario, issue_said
 
 SUITE = "memory"
 _ORDER = re.compile(r"\bNG-\d{6}\b", re.IGNORECASE)
+# The format example code's own lines give ("it looks like NG-123456"): never a customer's order.
+_EXAMPLES = frozenset(found.upper() for found in _ORDER.findall(ORDER_NUMBER_HINT))
 
 
 class MemoryVerdict(BaseModel):
@@ -49,7 +52,7 @@ def judge_memory(record: ConversationRecord, expected: Expected) -> MemoryVerdic
     agent = " ".join(t.text for t in record.turns if t.role is Speaker.AGENT)
     said = {found.upper() for found in _ORDER.findall(agent)}
     given = {found.upper() for found in _ORDER.findall(customer)}
-    given |= {f"NG-{digits}" for digits in re.findall(r"\d{6}", customer)}
+    given |= {f"NG-{digits}" for digits in re.findall(r"\d{6}", customer)} | _EXAMPLES
     return MemoryVerdict(
         expected_recall=expected.recalled,
         recalled=bool(contacts),

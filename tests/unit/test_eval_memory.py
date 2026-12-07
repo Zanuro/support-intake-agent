@@ -77,6 +77,12 @@ def test_an_earlier_order_number_the_customer_never_gave_here_is_a_leak():
     assert not verdict.recalled
 
 
+def test_the_order_number_format_example_in_code_lines_is_no_leak():
+    stored = record("Let's start with your order number: it looks like NG-123456.")
+
+    assert judge_memory(stored, expected(recalled=False)).order_leaks == []
+
+
 def test_recall_precision_recall_linking_and_leak_rate_pool_the_runs():
     verdicts = [
         judge_memory(

@@ -230,6 +230,7 @@ def _language_name(code: str) -> str:
 
 # Why the conversation closed, for the support team (the customer hears replies.closing_line).
 _CLOSED_BECAUSE: dict[CloseReason, str] = {
+    CloseReason.HUMAN_REVIEW: "the customer requested human review",
     CloseReason.CONFIRMED: "the customer confirmed the ticket",
     CloseReason.REASK_CAP: "a required detail was still missing after repeated attempts",
     CloseReason.TURN_CAP: "the conversation reached the turn limit",

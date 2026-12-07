@@ -64,6 +64,10 @@ class Line(StrEnum):
     RECALL_TICKET_SHORT = "recall_ticket_short"  # TASK-024: no issue line without the email
     RECALL_UNFINISHED = "recall_unfinished"
     RECALL_UNFINISHED_BLANK = "recall_unfinished_blank"
+    REVIEW_OFFER = "review_offer"
+    REVIEW_SAVED = "review_saved"
+    REVIEW_LOCAL = "review_local"
+    REVIEW_FAILED = "review_failed"
     RESUME_QUESTION = "resume_question"
     RESTORED = "restored"
     RECALL_QUESTION = "recall_question"
@@ -282,6 +286,26 @@ CATALOG: Mapping[Line, Mapping[Language, str]] = {
         EN: "I see you contacted us {when}, but that request wasn't finished.",
         ES: "Veo que nos contactó {when}, pero esa solicitud no se terminó.",
         PT: "Vejo que você falou com a gente {when}, mas essa solicitação não foi concluída.",
+    },
+    Line.REVIEW_OFFER: {
+        EN: "I hear how frustrating this is. Would you like a human to review your case?",
+        ES: "Entiendo su frustración. ¿Quiere que una persona revise su caso?",
+        PT: "Entendo sua frustração. Quer que uma pessoa revise seu caso?",
+    },
+    Line.REVIEW_SAVED: {
+        EN: "Your request is in the human review queue. Your reference is {reference}.",
+        ES: "Su solicitud está en la cola de revisión humana. Su referencia es {reference}.",
+        PT: "Sua solicitação está na fila de revisão humana. Sua referência é {reference}.",
+    },
+    Line.REVIEW_LOCAL: {
+        EN: "Your record is marked for human review. Share it with your support contact.",
+        ES: "El registro indica que solicita revisión humana. Compártalo con soporte.",
+        PT: "O registro indica que você pediu revisão humana. Compartilhe com o suporte.",
+    },
+    Line.REVIEW_FAILED: {
+        EN: "I couldn't queue your request for human review. Please try again.",
+        ES: "No pude enviar su solicitud para revisión humana. Inténtelo de nuevo.",
+        PT: "Não consegui enviar sua solicitação para revisão humana. Tente novamente.",
     },
     Line.RESUME_QUESTION: {
         EN: "Continue the same issue using the saved ticket fields, or start something new?",

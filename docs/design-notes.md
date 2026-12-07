@@ -339,3 +339,5 @@ exception or reason code, and an `errors[]` entry when a conversation exists.
 | Ctrl-C while recording / Ctrl-D at the voice prompt | microphone closed, goodbye line | `abandoned`, saved (same as text) |
 
 Unfinished cases reuse category and urgency from existing recall notes after customer consent. Full drafts come from a customer-selected JSON file and pass through field validation. The browser sends only the fields and language and starts a fresh conversation.
+
+The [human review decision](adr/human-review.md) explains the private operator queue, delivery acknowledgement and data retention.

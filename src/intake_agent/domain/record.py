@@ -118,7 +118,7 @@ class Metadata(BaseModel):
 
 
 class ConversationRecord(BaseModel):
-    schema_version: Literal["1"] = SCHEMA_VERSION
+    schema_version: Literal["1", "2"] = SCHEMA_VERSION
     conversation_id: str
     channel: ChannelKind
     status: ConversationStatus = ConversationStatus.IN_PROGRESS

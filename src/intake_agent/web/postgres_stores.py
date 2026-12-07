@@ -16,6 +16,8 @@ import psycopg
 from psycopg import sql
 from pydantic import SecretStr
 
+from intake_agent.domain.handoff import review_reference
+from intake_agent.domain.intake_state import CloseReason
 from intake_agent.domain.record import ConversationRecord
 from intake_agent.storage.archive import private_record
 from intake_agent.storage.port import StorageError
@@ -199,6 +201,7 @@ class PostgresEventArchive:
     ) -> None:
         self._table = _table(table)
         self._secret = secret
+        self._reviews = _table(f"{table}_reviews")
         schema = [
             sql.SQL(
                 "CREATE TABLE IF NOT EXISTS {} (archive_id text PRIMARY KEY, "
@@ -207,6 +210,11 @@ class PostgresEventArchive:
             sql.SQL("CREATE INDEX IF NOT EXISTS {} ON {} (expires_at)").format(
                 _table(f"{table}_expiry"), self._table
             ),
+            sql.SQL(
+                "CREATE TABLE IF NOT EXISTS {} (reference text PRIMARY KEY, "
+                "archive_id text UNIQUE NOT NULL REFERENCES {}(archive_id) ON DELETE CASCADE, "
+                "requested_at timestamptz NOT NULL, resolved_at timestamptz)"
+            ).format(self._reviews, self._table),
         ]
         self._db = _Database(url, timeout_s, schema)
 
@@ -224,6 +232,8 @@ class PostgresEventArchive:
             "ON CONFLICT (archive_id) DO UPDATE SET events = EXCLUDED.events "
             "WHERE (saved.events->>'status' = 'in_progress' "
             "OR saved.events->>'status' = EXCLUDED.events->>'status') "
+            "AND (saved.events->>'close_reason' IS NULL OR "
+            "saved.events->>'close_reason' = EXCLUDED.events->>'close_reason') "
             "AND (EXCLUDED.events->'turns') @> (saved.events->'turns') "
             "AND (EXCLUDED.events->'field_events') @> (saved.events->'field_events') "
             "AND (EXCLUDED.events->'error_stages') @> (saved.events->'error_stages') "
@@ -232,11 +242,27 @@ class PostgresEventArchive:
         ).format(self._table)
 
         async def write(connection: psycopg.AsyncConnection) -> bool:
-            cursor = await connection.execute(
-                statement, (key, expires, events.model_dump_json(), expires)
-            )
-            stored = await cursor.fetchone()
-            return stored is not None and stored[0] == events.model_dump(mode="json")
+            async with connection.transaction():
+                cursor = await connection.execute(
+                    statement, (key, expires, events.model_dump_json(), expires)
+                )
+                stored = await cursor.fetchone()
+                if stored is None or stored[0] != events.model_dump(mode="json"):
+                    return False
+                if record.close_reason is CloseReason.HUMAN_REVIEW:
+                    await connection.execute(
+                        sql.SQL(
+                            "INSERT INTO {} (reference, archive_id, requested_at) "
+                            "VALUES (%s, %s, %s) "
+                            "ON CONFLICT (archive_id) DO NOTHING"
+                        ).format(self._reviews),
+                        (
+                            review_reference(record.conversation_id),
+                            key,
+                            record.turns[-1].at if record.turns else record.started_at,
+                        ),
+                    )
+                return True
 
         try:
             saved = await self._db.run(write)

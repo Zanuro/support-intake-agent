@@ -28,6 +28,7 @@ from intake_agent.channels import (
     Utterance,
 )
 from intake_agent.clock import Clock, IdGenerator
+from intake_agent.domain.handoff import ReviewIntent, review_answer, review_intent, review_reference
 from intake_agent.domain.intake_state import Caps, CloseReason, EndReason, IntakeState, Phase
 from intake_agent.domain.language import DEFAULT_LANGUAGE, turn_language
 from intake_agent.domain.memory import MemoryEntry, memory_keys
@@ -351,6 +352,31 @@ class SessionRunner:
         )
         text = repair_spoken_order(text, heard_as)
         state = state.begin_turn(text)
+        intent = review_intent(text)
+        answer = review_answer(text) if state.review_offered else None
+        if intent is ReviewIntent.REQUEST or answer is True:
+            state = self._stated_correction(record, state, turn=customer_turn.index)
+            return await self._request_review(channel, record, state, customer_turn)
+        if state.review_offered:
+            state = state.model_copy(update={"review_offered": False})
+            if answer is False:
+                if state.missing:
+                    reply = field_words(state.missing[0], record.language).question
+                else:
+                    reply = read_back(state.draft, record.language)
+                    state = state.read_back_given()
+                await self._agent_says(channel, record, reply, reply_to=customer_turn)
+                return state
+        if (
+            intent is ReviewIntent.FRUSTRATION
+            and state.customer_turns < state.caps.max_customer_turns
+        ):
+            state = self._stated_correction(record, state, turn=customer_turn.index)
+            state = state.model_copy(update={"review_offered": True, "answers_read_back": False})
+            await self._agent_says(
+                channel, record, line(Line.REVIEW_OFFER, record.language), reply_to=customer_turn
+            )
+            return state
         if is_farewell(text):  # no model call needed to hear a plain goodbye
             return await self._close(channel, record, state.end(EndReason.CUSTOMER_LEFT))
         if state.confirmed_by_reply:  # a plain yes to the read-back: no model call needed
@@ -422,6 +448,29 @@ class SessionRunner:
         _sync(record, state)
         await self._agent_says(channel, record, reply, reply_to=customer_turn)
         return state
+
+    async def _request_review(
+        self, channel: _ReplySink, record: ConversationRecord, state: IntakeState, customer: Turn
+    ) -> IntakeState:
+        requested = state.request_review()
+        record.schema_version = "2"
+        _sync(record, requested)
+        await self._keeper.save(record)
+        if self.saved_to is None:
+            # Leave the draft open so the customer can retry the same request.
+            _sync(record, state)
+            reply = line(Line.REVIEW_FAILED, record.language)
+            requested = state.model_copy(update={"review_offered": True})
+        elif self.saved_to == "postgres-events":
+            reply = line(
+                Line.REVIEW_SAVED,
+                record.language,
+                reference=review_reference(record.conversation_id),
+            )
+        else:
+            reply = line(Line.REVIEW_LOCAL, record.language)
+        await self._agent_says(channel, record, reply, reply_to=customer)
+        return requested
 
     def _stated_correction(
         self, record: ConversationRecord, state: IntakeState, *, turn: int

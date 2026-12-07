@@ -60,8 +60,7 @@ Status after PRD 001 (TASK-011): all core items shipped; where each is satisfied
 
 ### Bonus (in priority order — value to the grader ÷ effort)
 
-- [ ] **B1 Sentiment / frustration** — *(not built; extension in [Potential improvements](evaluation-notes.md#potential-improvements))* per-turn signal; changes tone (apologise, shorten) and can
-      raise urgency or flag escalation. Cheap if it rides on the extraction call.
+- [x] **B1 Sentiment / frustration** — Explicit frustration in English, Spanish or Portuguese triggers an offer of human review. A request or clear acceptance opens an operator review in the hosted demo.
 - [x] **B2 Multi-language** — *(built in TASK-018, PRD 003: sticky per-turn language decision (word-list detector for text, Whisper for voice), reply language in the state brief, en/es/pt catalog for every code-written line, es/pt intent words + synonyms, voice in the decided language; summary stays English)* at least en / es / pt: detect, reply in the customer's language,
       TTS voice that speaks it. Field values stay canonical (enums in English).
 - [x] **B3 RAG** — *(built in [PRD 004](../.prds/004-knowledge-base-rag.md) / TASK-019: 15 fictional articles, BM25 `KnowledgeBase` port, `search_knowledge_base` tool, `kb_lookups[]` in the record, `knowledge` eval suite)* small markdown knowledge base (shipping times, return policy, warranty, common
@@ -80,7 +79,7 @@ Status after PRD 001 (TASK-011): all core items shipped; where each is satisfied
 
 Real order lookup / CRM / ticketing integration (mock at most), authentication, telephony (SIP/PSTN),
 web UI beyond what the demo needs, horizontal scaling infrastructure (described in README, not
-built), human handoff beyond flagging `escalate: true`.
+built), staffing a live help desk. The hosted demo supports an asynchronous human review queue.
 
 ## 5. Architecture options
 

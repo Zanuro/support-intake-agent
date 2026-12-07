@@ -54,7 +54,7 @@ The expanded detector identified 60 of 69 held-out utterances correctly, includi
 | Speech recognition and read-back | Improve natural spoken email recognition and browser email spelling. Localize Spanish and Portuguese letter names when spelling ticket IDs. Improve digit recognition so fewer customers need to repeat an incomplete number. Exercise hands-free interruption on a physical microphone in a noisy room. |
 | Voice latency and phone support | Evaluate neural voice-activity detection in noisy rooms and add a real-time telephony adapter if phone calls are required. The local terminal already supports provisional transcripts, streamed Ollama output and interruption with headphones. |
 | Knowledge answers | Assess hybrid keyword and semantic retrieval on a larger independent set. Add a runtime check for numbers unsupported by the retrieved passages. The evaluation harness already checks for them. |
-| Customer continuity | Add frustration detection and escalation. Returning customers can already identify and link an earlier issue. |
+| Customer continuity | Returning customers can resume a draft, and explicit frustration can open a human review after consent. Broader recognition of frustration needs evaluation. |
 | Operations and measurement | Repeat end-to-end measurements against the hosted provider and across multiple local runs. Add per-stage traces, alerts on degraded service, clearer daily-quota messages, and shared database connections within each request. Evaluate external record storage and dedicated speech workers if traffic warrants them. |
 
 ## Historical evaluation results
@@ -569,7 +569,7 @@ Re-checked end to end on 2026-12-06 (TASK-025): every row has its evidence re-ru
 
 | # | Status | What exists |
 |---|---|---|
-| B1 Sentiment / frustration | not built | extension point described above; no `signals` field yet |
+| B1 Sentiment / frustration | built | Multilingual phrase detection, an offer of human review, and a private Neon operator queue. |
 | B2 Multi-language | **built** (TASK-018) | en / es / pt: sticky per-turn language decision (`domain/language.py`; Whisper for voice), reply-language line in the state brief, en/es/pt catalog for every code-written line (`agent/messages.py`), es/pt yes / goodbye words and synonyms, Kokoro voice for the decided language, `record.language` + `turns[].language`; enums stay English, summary English. es/pt scenarios 16/18 (N=3) on qwen3:8b; English scenarios unchanged |
 | B3 RAG | **built** (TASK-019) | 15 fictional articles in `knowledge_base/`; BM25 `KnowledgeBase` port (`knowledge/`); `search_knowledge_base` tool; grounded, cited answers mid-intake; `kb_lookups[]` in the record; `knowledge` eval suite (retrieval hit@1/hit@3/no-match + conversations) |
 | B4 Cross-session memory | **built** (TASK-023, [PRD 005](../.prds/005-cross-session-memory.md)) | a small note per closed conversation under HMAC-hashed order number / email keys (`memory/`: in-memory Fake, JSON files for the terminal, Neon Postgres on the live demo (TASK-024), Upstash Redis REST also supported); recall triggered by code on the accepted identifier (the issue line only when the email on file matches too, TASK-024), a catalog line names the earlier ticket (en/es/pt) and asks "same issue or new?"; same issue → `related_ticket_ids` / `previous_conversation_ids`; failures → `errors[]` stage `memory`, conversation carries on; `scenarios_memory.json` (4 two-conversation scenarios) |

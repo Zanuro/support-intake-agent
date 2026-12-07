@@ -27,6 +27,7 @@ from intake_agent.channels import (
     Utterance,
 )
 from intake_agent.clock import Clock, IdGenerator
+from intake_agent.domain.fields import FieldName
 from intake_agent.domain.intake_state import Caps, CloseReason, EndReason, IntakeState, Phase
 from intake_agent.domain.language import DEFAULT_LANGUAGE, turn_language
 from intake_agent.domain.memory import MemoryEntry, memory_keys
@@ -43,7 +44,12 @@ from intake_agent.domain.record import (
     Turn,
 )
 from intake_agent.domain.ticket import ProposedValues, TicketDraft, missing, to_ticket
-from intake_agent.domain.utterances import is_farewell, same_issue_answer, stated_values
+from intake_agent.domain.utterances import (
+    is_farewell,
+    repair_spoken_order,
+    same_issue_answer,
+    stated_values,
+)
 from intake_agent.error_log import record_error
 from intake_agent.llm import ChatModelErrorKind
 from intake_agent.memory import CustomerMemory
@@ -283,6 +289,7 @@ class SessionRunner:
         customer_turn = await self._append(
             record, Speaker.CUSTOMER, text, stt=said.stt, language=shown
         )
+        text = repair_spoken_order(text, heard_as)
         state = state.begin_turn(text)
         if is_farewell(text):  # no model call needed to hear a plain goodbye
             return await self._close(channel, record, state.end(EndReason.CUSTOMER_LEFT))
@@ -303,11 +310,11 @@ class SessionRunner:
             self._turn_problem(record, problem)
         call_cap_hit = any(p.kind is ProblemKind.LLM_CALL_CAP_EXCEEDED for p in outcome.problems)
         state = outcome.state
-        if confirming and not (outcome.model_busy or outcome.model_failed):
+        if not (outcome.model_busy or outcome.model_failed):
             state = self._stated_correction(record, state, text, turn=customer_turn.index)
             # A clear yes the model's turn left unsubmitted (TASK-031): a question it answered
             # from the knowledge base is said first, and the ticket read back again.
-            if not state.closed and state.confirmed_by_yes and not outcome.lookups:
+            if confirming and not state.closed and state.confirmed_by_yes and not outcome.lookups:
                 state = state.submit()
         state = state.end_turn(
             call_cap_hit=call_cap_hit,
@@ -335,7 +342,16 @@ class SessionRunner:
         stated = {
             field: value
             for field, value in stated_values(said).items()
-            if getattr(state.draft, field.value) != value
+            if (
+                state.answers_read_back
+                or field in {FieldName.ORDER_NUMBER, FieldName.CUSTOMER_NAME}
+            )
+            and (field != FieldName.ORDER_NUMBER or state.draft.order_number is None)
+            and getattr(state.draft, field.value) != value
+            and not any(
+                r.field == field and r.proposed == value and not r.accepted
+                for r in state.turn_results
+            )
         }
         if not stated or state.closed:
             return state
@@ -351,8 +367,8 @@ class SessionRunner:
             for r in results
         )
         _sync(record, state)
-        for field, value in stated.items():
-            message = f"{field} {value} stated by the customer and not saved by the model"
+        for field in stated:
+            message = f"{field} stated by the customer and not saved by the model"
             self._error(record, ErrorStage.LLM, CORRECTION_SAVED_BY_CODE, message, logging.INFO)
         return state
 

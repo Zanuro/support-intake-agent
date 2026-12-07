@@ -194,7 +194,7 @@ def test_three_turns_without_a_valid_order_number_close_incomplete_on_the_re_ask
 def test_a_turn_that_fills_another_field_does_not_count_as_a_re_ask():
     state = unproductive_turn(unproductive_turn(IntakeState()))
 
-    gave_description, _ = state.begin_turn("the pole snapped").update(
+    gave_description, _ = state.begin_turn("The tent pole snapped on first use").update(
         propose(description="The tent pole snapped on first use")
     )
     state = gave_description.end_turn(call_cap_hit=False)

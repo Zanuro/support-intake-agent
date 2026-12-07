@@ -344,7 +344,7 @@ async def test_a_rate_limited_answer_to_the_read_back_gets_the_apology_not_anoth
     model = FakeChatModel([FULL_CALL, limited, limited, update_ticket(urgency="medium")])
     channel = ScriptedChannel(
         [
-            "NG 123456, tent pole snapped on first use, asap",
+            "NG 123456, the tent pole snapped on first use, asap",
             "No, the urgency should be medium.",
             "No, the urgency should be medium.",
             "Yes, correct.",
@@ -373,7 +373,9 @@ SUBMIT = ModelResponse(tool_calls=[ToolCall(name="submit_ticket", arguments={})]
 
 async def test_read_back_then_yes_closes_complete_and_reads_the_ticket_id_back():
     repository = InMemoryConversationRepository()
-    channel = ScriptedChannel(["NG 123456, tent pole snapped on first use, asap", "Yes, correct"])
+    channel = ScriptedChannel(
+        ["NG 123456, the tent pole snapped on first use, asap", "Yes, correct"]
+    )
 
     record = await make_runner(FakeChatModel([FULL_CALL, SUBMIT]), repository).run(channel)
 
@@ -404,7 +406,7 @@ class StallsOnTheClosingLine(ScriptedChannel):
 async def test_ctrl_c_during_the_confirmed_closing_line_keeps_the_submitted_ticket():
     repository = InMemoryConversationRepository()
     channel = StallsOnTheClosingLine(
-        ["NG 123456, tent pole snapped on first use, asap", "Yes, correct"]
+        ["NG 123456, the tent pole snapped on first use, asap", "Yes, correct"]
     )
     runner = make_runner(FakeChatModel([FULL_CALL, SUBMIT]), repository)
     session = asyncio.create_task(runner.run(channel))
@@ -424,7 +426,7 @@ async def test_a_correction_answered_only_in_prose_is_never_confirmed_by_a_later
     repository = InMemoryConversationRepository()
     channel = ScriptedChannel(
         [
-            "NG 123456, tent pole snapped on first use, asap",
+            "NG 123456, the tent pole snapped on first use, asap",
             "Actually please make it medium urgency",
             "great, thanks",
         ]
@@ -446,7 +448,9 @@ async def test_a_correction_answered_only_in_prose_is_never_confirmed_by_a_later
 
 async def test_a_plain_yes_to_the_read_back_is_submitted_by_code_without_a_model_call():
     repository = InMemoryConversationRepository()
-    channel = ScriptedChannel(["NG 123456, tent pole snapped on first use, asap", "Yes, correct."])
+    channel = ScriptedChannel(
+        ["NG 123456, the tent pole snapped on first use, asap", "Yes, correct."]
+    )
     model = FakeChatModel([FULL_CALL])  # no submit_ticket scripted: code must do it
 
     record = await make_runner(model, repository).run(channel)

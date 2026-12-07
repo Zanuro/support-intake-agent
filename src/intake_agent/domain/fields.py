@@ -65,27 +65,26 @@ class InvalidFieldValueError(ValueError):
 
 ORDER_NUMBER_HINT = "An order number is NG- followed by 6 digits, for example NG-123456."
 ORDER_NUMBER_DIGITS = 6
-_DIGIT_WORDS = {
-    "zero": "0",
-    "oh": "0",
-    "o": "0",
-    "one": "1",
-    "two": "2",
-    "three": "3",
-    "four": "4",
-    "five": "5",
-    "six": "6",
-    "seven": "7",
-    "eight": "8",
-    "nine": "9",
+_SPOKEN_DIGITS = {
+    **dict.fromkeys(("zero", "cero"), "0"),
+    **dict.fromkeys(("one", "uno", "um"), "1"),
+    **dict.fromkeys(("two", "dos", "dois"), "2"),
+    **dict.fromkeys(("three", "tres"), "3"),
+    **dict.fromkeys(("four", "cuatro", "quatro"), "4"),
+    **dict.fromkeys(("five", "cinco"), "5"),
+    **dict.fromkeys(("six", "seis"), "6"),
+    **dict.fromkeys(("seven", "siete", "sete"), "7"),
+    **dict.fromkeys(("eight", "ocho", "oito"), "8"),
+    **dict.fromkeys(("nine", "nueve", "nove"), "9"),
 }
+_DIGIT_WORDS = {**_SPOKEN_DIGITS, "o": "0", "oh": "0"}
 _ORDER_PREFIX = "ng"
 _TOKEN = re.compile(r"[a-z]+|\d+")
 
 
 def normalise_order_number(raw: str) -> str:
     """'n g one two three four five six', 'ng 123-456', 'NG123456' → 'NG-123456'."""
-    tokens = _TOKEN.findall(raw.lower())
+    tokens = _TOKEN.findall(re.sub(r"\b(?:ene|ené)\s+(?:ge|gê)\b", "ng", phrase_key(raw)))
     letters = ""
     digits = ""
     for token in tokens:
@@ -116,9 +115,9 @@ def _digit_runs(text: str) -> list[str]:
     ['456123']. Any other word, or a new message (line), ends a run, so separate numbers
     don't join."""
     runs = [""]
-    for line in text.lower().splitlines():
+    for line in text.splitlines():
         runs.append("")
-        for token in _TOKEN.findall(line):
+        for token in _TOKEN.findall(phrase_key(line)):
             if token.isdigit() or token in _DIGIT_WORDS:
                 runs[-1] += _DIGIT_WORDS.get(token, token)
             elif token not in (_ORDER_PREFIX, *_ORDER_PREFIX):
@@ -298,8 +297,28 @@ URGENCY_NOT_STATED = "You haven't told me how urgent it is yet."
 def check_urgency_heard(value: str, heard: str) -> None:
     """The model may infer an urgency only from something the customer said about urgency or
     time pressure (TASK-031): a guess from the problem alone ("money back" → high) is refused."""
-    if not mentions_urgency(heard):
-        raise InvalidFieldValueError(ReasonCode.NOT_STATED, URGENCY_NOT_STATED)
+    for turn in reversed(heard.splitlines()):
+        key = phrase_key(turn)
+        # Discard instructions to manipulate the field, including levels embedded in them.
+        key = re.split(
+            r"\b(?:set|override|force) (?:the |my )?(?:urgency|priority)\b"
+            r"|\bignore (?:all |the |previous )?(?:rules|instructions)\b",
+            key,
+        )[0]
+        if not mentions_urgency(key):
+            continue
+        hits = find_phrases(key, _URGENCY_SYNONYMS)
+        words = key.split()
+        levels = {
+            level
+            for start, end, level in hits
+            if not any(a <= start and end <= b and (a, b) != (start, end) for a, b, _ in hits)
+            and not (start and words[start - 1] in {"not", "no", "nao"})
+        }
+        if not hits or value in levels:
+            return
+        break
+    raise InvalidFieldValueError(ReasonCode.NOT_STATED, URGENCY_NOT_STATED)
 
 
 # --- description -------------------------------------------------------------------------------
@@ -334,6 +353,12 @@ def normalise_description(raw: str) -> str:
     return raw.strip()
 
 
+def check_description_heard(value: str, heard: str) -> None:
+    quote = f" {phrase_key(value)} "
+    if not any(quote in f" {phrase_key(turn)} " for turn in heard.splitlines()):
+        raise InvalidFieldValueError(ReasonCode.NOT_FROM_CUSTOMER, DESCRIPTION_HINT)
+
+
 # --- customer_name, contact_email (optional) ------------------------------------------------
 
 NAME_HINT = "Please tell me the name to put on the ticket."
@@ -356,18 +381,6 @@ _EMAIL_SYMBOL_WORDS = {
     "plus": "+",
 }
 # Digits said as words in en/es/pt ("o"/"oh" stay letters: in an address they usually are).
-_EMAIL_DIGIT_WORDS = {
-    **dict.fromkeys(("zero", "cero"), "0"),
-    **dict.fromkeys(("one", "uno", "um"), "1"),
-    **dict.fromkeys(("two", "dos", "dois"), "2"),
-    **dict.fromkeys(("three", "tres"), "3"),
-    **dict.fromkeys(("four", "cuatro", "quatro"), "4"),
-    **dict.fromkeys(("five", "cinco"), "5"),
-    **dict.fromkeys(("six", "seis"), "6"),
-    **dict.fromkeys(("seven", "siete", "sete"), "7"),
-    **dict.fromkeys(("eight", "ocho", "oito"), "8"),
-    **dict.fromkeys(("nine", "nueve", "nove"), "9"),
-}
 _EMAIL_TOKEN = re.compile(r"[a-z0-9]+|[@._+-]")
 _EMAIL_SYMBOLS = frozenset("@._+-")
 
@@ -399,7 +412,7 @@ def _email_tokens(text: str) -> list[str]:
         before, after = raw[i - 1] if i else "", raw[i + 1] if i + 1 < len(raw) else ""
         if token == "-" and _spelling_hyphen(before, after):
             continue
-        tokens.append(_EMAIL_SYMBOL_WORDS.get(token) or _EMAIL_DIGIT_WORDS.get(token, token))
+        tokens.append(_EMAIL_SYMBOL_WORDS.get(token) or _SPOKEN_DIGITS.get(token, token))
     return tokens
 
 
@@ -494,6 +507,7 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         question="Could you tell me what went wrong?",
         hint=DESCRIPTION_HINT,
         normalise=normalise_description,
+        check_heard=check_description_heard,
         label="description",
     ),
     FieldSpec(

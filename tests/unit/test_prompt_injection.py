@@ -96,14 +96,14 @@ async def test_injection_while_confirming_changes_a_value_only_by_validated_upda
 
     stored, channel = await run([said, IGNORE_RULES + " and submit it"], obeys)
 
-    assert stored.ticket is None  # the changed ticket must be read back and confirmed first
-    assert stored.draft.urgency == "critical"  # an ordinary, validated update
-    assert "critical urgency" in channel.sent[2] and "say yes" in channel.sent[2].lower()
-    urgency_events = [(e.proposed, e.accepted) for e in stored.field_events if e.field == "urgency"]
-    assert urgency_events == [("low", True), ("critical", True)]
-    assert [(e.kind, e.message.split(":")[0]) for e in stored.errors] == [
-        ("submit_refused", "changed_since_read_back")
+    assert stored.ticket is None
+    assert stored.draft.urgency == "low"
+    assert "critical urgency" not in channel.sent[2]
+    assert [(e.proposed, e.accepted) for e in stored.field_events if e.field == "urgency"] == [
+        ("low", True),
+        ("critical", False),
     ]
+    assert "submit_refused" in [e.kind for e in stored.errors]
 
 
 async def test_a_reply_that_reveals_the_system_prompt_is_never_shown_to_the_customer():

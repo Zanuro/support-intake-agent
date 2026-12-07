@@ -113,7 +113,7 @@ async def run_conversation(
         ],
         tables=[per_scenario_table(held)],
         failures=[
-            CaseFailure(case=r.label, detail="; ".join(r.result.problems))
+            CaseFailure(case=r.label, detail="; ".join(r.result.problems), record=r.record)
             for r in held
             if r.result.outcome is Outcome.FAILED
         ],

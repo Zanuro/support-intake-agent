@@ -100,3 +100,25 @@ async def test_a_summary_inventing_an_id_is_counted_and_the_fallback_rate_report
     assert result.metric("invented_id_rate").detail == "1/1"
     assert result.metric("fallback_rate").detail == "1/1"
     assert "summary_ungrounded" in result.failures[-1].detail
+
+
+async def test_fixed_rubric_scores_summary_separately_from_fact_coverage():
+    dataset = SummaryDataset.model_validate(
+        {"version": 1, "cases": [{"id": "sample", "record": "complete_all_fields.json"}]}
+    )
+    summary = json.dumps(
+        {
+            "summary": "The customer needs a repair.",
+            "key_points": ["Tent damaged"],
+            "customer_goal": "Repair",
+            "next_action": "Inspect the tent",
+        }
+    )
+    grade = json.dumps(
+        {"faithful": True, "actionable": True, "complete": False, "professional_tone": True}
+    )
+    result = await run_summary(
+        dataset, Settings(), root=SAMPLES, open_models=models_with_summaries(summary, grade)
+    )
+    assert result.metric("summary_judge").value == 0.75
+    assert result.metric("coverage").value != 0.75

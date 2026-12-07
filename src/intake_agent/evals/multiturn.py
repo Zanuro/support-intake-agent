@@ -222,7 +222,7 @@ def _failures(run: Replay, verdict: MultiturnVerdict) -> list[CaseFailure]:
     problems = list(run.result.problems)
     problems += [f"asked again for accepted {name} (agent turn {i})" for i, name in verdict.reasks]
     problems += [f"early detail lost: {missing}" for missing in verdict.contains_missing]
-    return [CaseFailure(case=run.label, detail=p) for p in problems]
+    return [CaseFailure(case=run.label, detail=p, record=run.record) for p in problems]
 
 
 def _table(

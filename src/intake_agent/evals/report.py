@@ -34,7 +34,9 @@ def _suite(suite: SuiteResult) -> list[str]:
         lines += ["", *(f"- {note}" for note in suite.notes)]
     if suite.failures:
         lines += ["", "**Per-case failures**", ""]
-        lines += [f"- `{f.case}`: {f.detail}" for f in suite.failures]
+        for failure in suite.failures:
+            record = f" ([record]({failure.record_path}))" if failure.record_path else ""
+            lines.append(f"- `{failure.case}`: {failure.detail}{record}")
     return lines
 
 

@@ -255,7 +255,7 @@ def _reply_failures(
             problems.append(f"a read-back was not in {_name(language)}")
         if v.closing is False:
             problems.append(f"the closing line was not in {_name(language)}")
-    return [CaseFailure(case=f"reply {run.label}", detail=p) for p in problems]
+    return [CaseFailure(case=f"reply {run.label}", detail=p, record=run.record) for p in problems]
 
 
 # --- d. knowledge -------------------------------------------------------------------------------
@@ -287,7 +287,7 @@ async def _knowledge(
         metrics=_knowledge_metrics(verdicts),
         tables=[_knowledge_table(verdicts)],
         failures=[
-            CaseFailure(case=f"knowledge {r.label}", detail=p)
+            CaseFailure(case=f"knowledge {r.label}", detail=p, record=r.record)
             for r, _, v in verdicts
             for p in ([*r.result.problems, *v.problems] if v else r.result.problems)
         ],

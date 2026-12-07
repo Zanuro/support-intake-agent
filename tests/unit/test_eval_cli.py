@@ -56,7 +56,7 @@ def test_two_models_write_a_dated_report_and_json_each_plus_the_comparison(tmp_p
     assert code == 0
     today = date.today().isoformat()
     # a run of some suites is named after them, so it never overwrites the day's full report
-    assert sorted(p.name for p in out.iterdir()) == [
+    assert sorted(p.name for p in out.iterdir() if p.is_file()) == [
         f"{today}-comparison-extraction-summary.md",
         f"{today}-qwen3-4b-extraction-summary.json",
         f"{today}-qwen3-4b-extraction-summary.md",
@@ -87,3 +87,30 @@ def test_a_run_of_every_suite_is_named_after_the_model_only(tmp_path):
     assert [p.name for p in written] == ["2026-12-06-qwen3-8b.md", "2026-12-06-qwen3-8b.json"]
     assert report_tag(["language"]) == "language"
     assert report_tag(list(reversed(SUITES))) == ""
+
+
+def test_failed_replay_retains_ticket_and_transcript(tmp_path):
+    from intake_agent.domain.record import ConversationRecord
+    from intake_agent.evals.results import CaseFailure, SuiteResult
+
+    record = ConversationRecord.model_validate_json(
+        (ROOT / "docs/samples/complete_all_fields.json").read_text()
+    )
+    suite = SuiteResult(
+        suite="conversation",
+        failures=[CaseFailure(case="correction", detail="wrong category", record=record)],
+    )
+    run = EvalRun(
+        setting="test",
+        date="2026-12-07",
+        commit="abc",
+        machine="m",
+        duration_s=1,
+        settings={},
+        suites=[suite],
+    )
+    write_reports([run], tmp_path)
+    assert any(
+        ConversationRecord.model_validate_json(p.read_text()) == record
+        for p in (tmp_path / "records").rglob("*.json")
+    )

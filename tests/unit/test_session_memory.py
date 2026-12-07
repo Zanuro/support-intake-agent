@@ -586,3 +586,10 @@ async def test_complaint_about_explaining_again_preserves_details_and_asks_permi
         offered = await runner.step(start.snapshot, f"NG-123456. {complaint}")
         assert offered.snapshot.state.review_offered and not offered.snapshot.state.closed
         assert offered.snapshot.record.draft.order_number == "NG-123456"
+
+
+async def test_frustration_can_describe_something_that_never_arrived():
+    runner = World().runner()
+    start = await runner.start(ChannelKind.TEXT)
+    step = await runner.step(start.snapshot, "I'm frustrated my order never arrived.")
+    assert step.snapshot.state.review_offered and not step.snapshot.state.closed

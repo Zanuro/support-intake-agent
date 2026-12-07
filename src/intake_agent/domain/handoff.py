@@ -58,13 +58,12 @@ def review_intent(text: str, previous: tuple[str, ...] = ()) -> ReviewIntent | N
     complaint = False
     for clause in re.split(r"[.!?;,]|\b(?:but|pero|mas)\b", text, flags=re.IGNORECASE):
         words = phrase_key(clause.replace("\u2019", "'"))
-        if _NEGATIVE.search(words):
-            continue
-        if _REQUEST.search(words) or words in {
+        request = _REQUEST.search(words) or words in {
             "human please",
             "human agent please",
             "agent please",
-        }:
+        }
+        if request and not _NEGATIVE.search(words):
             return ReviewIntent.REQUEST
         if _FRUSTRATION.search(words) or _CONVERSATION_COMPLAINT.fullmatch(words):
             complaint = True

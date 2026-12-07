@@ -212,3 +212,19 @@ async def test_an_unsuccessful_tool_loop_answers_the_question_before_the_read_ba
     )
     assert "don't have that information" in agent_lines(record)[2]
     assert record.ticket is not None
+
+
+async def test_failed_search_cannot_lend_authority_to_a_numeric_claim():
+    model = FakeChatModel(
+        [
+            tool_call("search_knowledge_base", query="refund time"),
+            ModelResponse(text="A refund is guaranteed within 42 days."),
+        ]
+    )
+    record = await runner(
+        model,
+        InMemoryConversationRepository(),
+        FakeKnowledgeBase(error=KnowledgeSearchError("offline")),
+    ).run(ScriptedChannel([QUESTION]))
+    assert "42" not in agent_lines(record)[1]
+    assert "don't have that information" in agent_lines(record)[1]

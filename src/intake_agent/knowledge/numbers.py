@@ -62,7 +62,17 @@ _NUMBER_WORDS.update(
     }
 )
 for value, word in enumerate(
-    ["veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve"],
+    [
+        "veintiuno",
+        "veintidós",
+        "veintitrés",
+        "veinticuatro",
+        "veinticinco",
+        "veintiséis",
+        "veintisiete",
+        "veintiocho",
+        "veintinueve",
+    ],
     start=21,
 ):
     _NUMBER_WORDS[word] = str(value)

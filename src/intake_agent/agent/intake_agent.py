@@ -286,11 +286,13 @@ class _Turn:
         # Identifiers in intake prompts aren't numeric policy claims.
         policy_text = re.sub(r"\b(?:NG-\d{6}|TKT-[A-Z0-9]+)\b", "", text, flags=re.I)
         sources = [f"{p.title} {p.section} {p.text}" for p in cited]
-        unsupported = bool(self.lookups) and (
-            not cited or bool(invented_numbers(policy_text, sources))
-        )
         search_failed = any(p.kind == ProblemKind.KNOWLEDGE_SEARCH_FAILED for p in self.problems)
-        if unsupported or (self.policy_question and not self.lookups and not search_failed):
+        unsupported_numbers = (self.lookups or search_failed) and invented_numbers(
+            policy_text, sources
+        )
+        missing_citation = self.lookups and not cited
+        missed_search = self.policy_question and not self.lookups and not search_failed
+        if unsupported_numbers or missing_citation or missed_search:
             answer = line(Line.UNKNOWN_POLICY, self.language)
             question = (
                 field_words(self.state.missing[0], self.language).question
@@ -365,7 +367,6 @@ class _Turn:
             and not (self.model_failed or self.model_busy)
             and not kb_answer
             and not self.state.closed
-            and not any(lookup.article_ids for lookup in self.lookups)
             and not any(p.kind == ProblemKind.KNOWLEDGE_SEARCH_FAILED for p in self.problems)
         ):
             kb_answer = line(Line.UNKNOWN_POLICY, self.language)

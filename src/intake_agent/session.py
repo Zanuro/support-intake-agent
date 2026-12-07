@@ -27,7 +27,6 @@ from intake_agent.channels import (
     Utterance,
 )
 from intake_agent.clock import Clock, IdGenerator
-from intake_agent.domain.fields import FieldName
 from intake_agent.domain.intake_state import Caps, CloseReason, EndReason, IntakeState, Phase
 from intake_agent.domain.language import DEFAULT_LANGUAGE, turn_language
 from intake_agent.domain.memory import MemoryEntry, memory_keys
@@ -43,12 +42,11 @@ from intake_agent.domain.record import (
     SttInfo,
     Turn,
 )
-from intake_agent.domain.ticket import ProposedValues, TicketDraft, missing, to_ticket
+from intake_agent.domain.ticket import TicketDraft, missing, to_ticket
 from intake_agent.domain.utterances import (
     is_farewell,
     repair_spoken_order,
     same_issue_answer,
-    stated_values,
 )
 from intake_agent.error_log import record_error
 from intake_agent.llm import ChatModelErrorKind
@@ -319,7 +317,7 @@ class SessionRunner:
         call_cap_hit = any(p.kind is ProblemKind.LLM_CALL_CAP_EXCEEDED for p in outcome.problems)
         state = outcome.state
         if not (outcome.model_busy or outcome.model_failed):
-            state = self._stated_correction(record, state, text, turn=customer_turn.index)
+            state = self._stated_correction(record, state, turn=customer_turn.index)
             # A clear yes the model's turn left unsubmitted (TASK-031): a question it answered
             # from the knowledge base is said first, and the ticket read back again.
             if confirming and not state.closed and state.confirmed_by_yes and not outcome.lookups:
@@ -340,30 +338,16 @@ class SessionRunner:
         return state
 
     def _stated_correction(
-        self, record: ConversationRecord, state: IntakeState, said: str, *, turn: int
+        self, record: ConversationRecord, state: IntakeState, *, turn: int
     ) -> IntakeState:
         """A value the customer stated explicitly in answer to the read-back ("the urgency is high,
         not medium", "the category is a wrong item") that the model's turn left unsaved is saved by
         code, through the same validated update (TASK-025, TASK-031); code's read-back then shows
         it for the customer to confirm. Only for turns the model answered: a busy turn is resent.
         Noted at INFO, one entry per field."""
-        stated = {
-            field: value
-            for field, value in stated_values(said).items()
-            if (
-                state.answers_read_back
-                or field in {FieldName.ORDER_NUMBER, FieldName.CUSTOMER_NAME}
-            )
-            and (field != FieldName.ORDER_NUMBER or state.draft.order_number is None)
-            and getattr(state.draft, field.value) != value
-            and not any(
-                r.field == field and r.proposed == value and not r.accepted
-                for r in state.turn_results
-            )
-        }
-        if not stated or state.closed:
+        state, results = state.save_stated_values()
+        if not results:
             return state
-        state, results = state.update(ProposedValues(**{f.value: v for f, v in stated.items()}))
         record.field_events.extend(
             FieldEvent(
                 turn=turn,
@@ -375,8 +359,10 @@ class SessionRunner:
             for r in results
         )
         _sync(record, state)
-        for field in stated:
-            message = f"{field} stated by the customer and not saved by the model"
+        for result in results:
+            if not result.accepted:
+                continue
+            message = f"{result.field} stated by the customer and not saved by the model"
             self._error(record, ErrorStage.LLM, CORRECTION_SAVED_BY_CODE, message, logging.INFO)
         return state
 

@@ -232,6 +232,25 @@ class IntakeState(BaseModel):
         )
         return state, results
 
+    def save_stated_values(self) -> tuple["IntakeState", list[FieldResult]]:
+        """Recover unambiguous fields through the normal validator after the model's turn."""
+        stated = {
+            field: value
+            for field, value in stated_values(self.utterance).items()
+            if (
+                self.answers_read_back or field in {FieldName.ORDER_NUMBER, FieldName.CUSTOMER_NAME}
+            )
+            and (field != FieldName.ORDER_NUMBER or self.draft.order_number is None)
+            and getattr(self.draft, field.value) != value
+            and not any(
+                r.field == field and r.proposed == value and not r.accepted
+                for r in self.turn_results
+            )
+        }
+        if not stated or self.closed:
+            return self, []
+        return self.update(ProposedValues(**{f.value: v for f, v in stated.items()}))
+
     def submit(self) -> "IntakeState":
         """Close `complete`; refused unless every required field is valid and confirmed: read back
         unchanged (optional values may be added in the confirming message) and answered with a

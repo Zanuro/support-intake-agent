@@ -202,5 +202,18 @@ async def test_the_extraction_suite_reports_each_language_side_by_side():
     by_language = next(t for t in result.tables if t.title == "By language")
     assert by_language.rows == [
         ["en", "1", "1.00", "1.00", "1.00", "1/1", "0/0"],
-        ["es", "1", "-", "0.00", "0.00", "0/1", "0/0"],
+        ["es", "1", "1.00", "1.00", "1.00", "1/1", "0/0"],
     ]
+
+
+async def test_extraction_scores_the_values_the_session_recovers_when_the_model_omits_them():
+    cases = dataset(
+        case(
+            id="missed",
+            utterance="My name is Ana, my order is NG-482913.",
+            expected={"order_number": "NG-482913", "customer_name": "Ana"},
+        )
+    )
+    model = FakeChatModel([ModelResponse(text="What's your order number?")] * 2)
+    result = await run_extraction(cases, Settings(), open_models=models_from(model))
+    assert result.metric("case_accuracy").value == 1

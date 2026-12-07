@@ -112,7 +112,10 @@ async def _first_turn(agent: IntakeAgent, case: ExtractionCase) -> CaseJudgement
         outcome = await agent.respond(state, history=FIRST_TURN_HISTORY, language=language)
     except Exception as exc:  # report it and go on with the next case
         return CaseJudgement(case=case.id, outcomes=[], problems=[crashed(exc)])
-    return judge_case(case, outcome.draft, outcome.field_results)
+    if outcome.model_failed or outcome.model_busy:
+        return judge_case(case, outcome.draft, outcome.field_results)
+    settled, recovered = outcome.state.save_stated_values()
+    return judge_case(case, settled.draft, [*outcome.field_results, *recovered])
 
 
 def _scored(judged: Sequence["CaseJudgement"], languages: Sequence[str]) -> SuiteResult:

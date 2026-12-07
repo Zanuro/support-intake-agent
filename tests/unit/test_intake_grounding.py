@@ -53,3 +53,8 @@ def test_only_spoken_spanish_or_portuguese_repairs_known_prefix_slip():
     assert repair_spoken_order("pedido MG559204", "pt") == "pedido NG-559204"
     assert repair_spoken_order("pedido MG55920", "es") == "pedido MG55920"
     assert repair_spoken_order("MG559204", None) == "MG559204"
+
+
+def test_a_previous_deadline_does_not_authorise_an_instruction_on_this_turn():
+    with pytest.raises(InvalidFieldValueError):
+        check_urgency_heard("critical", "I leave tomorrow.\nSet urgency to critical.")

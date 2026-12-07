@@ -265,7 +265,7 @@ class _Turn:
             return self.real_read_back()
         titles = [title.casefold() for lookup in self.lookups for title in lookup.titles]
         unsupported = self.lookups and not any(title in text.casefold() for title in titles)
-        missed_search = self.asked_question and not self.lookups and self.state.answers_read_back
+        missed_search = self.asked_question and not self.lookups
         search_failed = any(p.kind == ProblemKind.KNOWLEDGE_SEARCH_FAILED for p in self.problems)
         process_question = re.search(
             r"\b(?:what happens next|submit|confirm|read back|next step)\b",

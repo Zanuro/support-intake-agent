@@ -1,0 +1,201 @@
+{
+  "schema_version": "1",
+  "conversation_id": "8569f28954f948da88d55b2333590f3b",
+  "channel": "text",
+  "status": "complete",
+  "close_reason": "confirmed",
+  "started_at": "2026-12-07T17:17:33.327778Z",
+  "ended_at": "2026-12-07T17:17:46.184393Z",
+  "language": "en",
+  "ticket": {
+    "ticket_id": "TKT-KH7K63",
+    "order_number": "NG-907316",
+    "description": "My order NG-907316 still hasn't arrived, it's two weeks late.",
+    "category": "shipping_delay",
+    "urgency": "high",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "draft": {
+    "order_number": "NG-907316",
+    "description": "My order NG-907316 still hasn't arrived, it's two weeks late.",
+    "category": "shipping_delay",
+    "urgency": "high",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "missing_fields": [],
+  "field_events": [
+    {
+      "turn": 1,
+      "field": "order_number",
+      "proposed": "NG-907316",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 1,
+      "field": "description",
+      "proposed": "My order NG-907316 still hasn't arrived, it's two weeks late.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 1,
+      "field": "category",
+      "proposed": "shipping_delay",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 1,
+      "field": "urgency",
+      "proposed": "high",
+      "accepted": false,
+      "reason_code": "not_stated"
+    },
+    {
+      "turn": 5,
+      "field": "urgency",
+      "proposed": "high",
+      "accepted": true,
+      "reason_code": null
+    }
+  ],
+  "kb_lookups": [
+    {
+      "turn": 3,
+      "query": "Where do I find my tracking number?",
+      "article_ids": [
+        "shipping-and-tracking"
+      ],
+      "top_score": 6.809,
+      "titles": [
+        "Shipping and tracking"
+      ]
+    }
+  ],
+  "recall": null,
+  "related_ticket_ids": [],
+  "previous_conversation_ids": [],
+  "turns": [
+    {
+      "index": 0,
+      "role": "agent",
+      "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
+      "at": "2026-12-07T17:17:33.327841Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 1,
+      "role": "customer",
+      "text": "My order NG-907316 still hasn't arrived, it's two weeks late.",
+      "at": "2026-12-07T17:17:33.328762Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 2,
+      "role": "agent",
+      "text": "Could you let me know how urgent this is?",
+      "at": "2026-12-07T17:17:37.625569Z",
+      "latency_ms": 4297,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 3,
+      "role": "customer",
+      "text": "Where do I find my tracking number?",
+      "at": "2026-12-07T17:17:37.628317Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 4,
+      "role": "agent",
+      "text": "I don't have that information. Our support team can follow up. How urgent is it: low, medium, high or critical?",
+      "at": "2026-12-07T17:17:44.550970Z",
+      "latency_ms": 6923,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 5,
+      "role": "customer",
+      "text": "It's a shipping delay and it's urgent, high.",
+      "at": "2026-12-07T17:17:44.554257Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 6,
+      "role": "agent",
+      "text": "Let me read your ticket back. Order NG-907316. What happened: \"My order NG-907316 still hasn't arrived, it's two weeks late.\" I've put it down as a shipping delay, with high urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-07T17:17:46.177691Z",
+      "latency_ms": 1623,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 7,
+      "role": "customer",
+      "text": "Yes.",
+      "at": "2026-12-07T17:17:46.180524Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": null
+    },
+    {
+      "index": 8,
+      "role": "agent",
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-KH7K63, that's T K T, K H 7 K 6 3. Our support team will follow up. Goodbye!",
+      "at": "2026-12-07T17:17:46.182937Z",
+      "latency_ms": 2,
+      "stt": null,
+      "language": "en"
+    }
+  ],
+  "summary": {
+    "summary": "The customer reported that their order NG-907316 has not arrived and is two weeks late. The support agent confirmed the ticket details and submitted the ticket TKT-KH7K63.",
+    "key_points": [
+      "Order number: NG-907316",
+      "What happened: Order still hasn't arrived, two weeks late",
+      "Kind of problem: Shipping delay",
+      "Urgency: High",
+      "Ticket number: TKT-KH7K63"
+    ],
+    "customer_goal": "The customer wants their order NG-907316 to arrive as it is two weeks late.",
+    "next_action": "The support team should follow up on the shipping delay for order NG-907316.",
+    "generated_by": "llm"
+  },
+  "summary_error": null,
+  "errors": [
+    {
+      "at": "2026-12-07T17:17:44.550681Z",
+      "stage": "llm",
+      "kind": "missing_tool_call",
+      "message": "Model answered in prose before the nudge."
+    }
+  ],
+  "metadata": {
+    "app_version": "0.1.0",
+    "prompt_version": "intake-v6",
+    "models": {
+      "chat": "qwen3:8b",
+      "summary": "qwen3:8b"
+    },
+    "caps": {
+      "max_llm_calls_per_turn": 3,
+      "max_reasks_per_field": 3,
+      "max_customer_turns": 20,
+      "max_call_cap_turns": 2,
+      "max_model_failures": 3
+    }
+  }
+}

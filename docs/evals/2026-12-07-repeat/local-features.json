@@ -1,0 +1,8 @@
+{
+  "commit": "f2901fe",
+  "provider": "Ollama qwen3:8b",
+  "checks": {
+    "full_file_resume": true,
+    "offer_and_accept": true
+  }
+}

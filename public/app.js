@@ -88,7 +88,9 @@ async function api(path, options) {
     const wait = response.headers.get("Retry-After");
     if (body && body.error === "daily_start_limit" && wait && /^\d+$/.test(wait)) {
       const now = Date.parse(response.headers.get("Date")) || Date.now();
-      const reset = new Date(now + Number(wait) * 1000);
+      // The daily window ends at UTC midnight. The HTTP date and wait have second precision.
+      const dayMs = 24 * 60 * 60 * 1000;
+      const reset = new Date(Math.round((now + Number(wait) * 1000) / dayMs) * dayMs);
       line += " Your local reset time is " +
         reset.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) + ".";
     }

@@ -77,3 +77,5 @@ TASK-047 repeated all ten suites locally and on the hosted provider. The [compar
 TASK-048 distinguishes the daily conversation-start cap from the one-minute request limit. The live page gives the reset time in the visitor’s local time zone.
 
 TASK-049 distinguishes a shared AI quota reached during a conversation from the public demo’s daily start limit. The reply asks the customer to resend the unprocessed message, gives the provider’s retry estimate when available, and names a phrase that requests human review in the conversation language.
+
+The production health smoke test blocks the browser’s automatic conversation start to preserve the daily allowance. The reset notice displays UTC midnight in the visitor’s time zone even when the response headers differ by a second.

@@ -236,7 +236,7 @@ def test_daily_limit_shows_reset_in_the_visitors_time_zone(page: Page, server: S
         lambda route: route.fulfill(
             status=429,
             content_type="application/json",
-            headers={"Retry-After": "60", "Date": "Mon, 07 Dec 2026 23:59:00 GMT"},
+            headers={"Retry-After": "60", "Date": "Mon, 07 Dec 2026 23:58:59 GMT"},
             body=json.dumps({"error": "daily_start_limit", "line": "Resets at 00:00 UTC."}),
         ),
     )

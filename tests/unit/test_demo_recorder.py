@@ -176,3 +176,19 @@ def test_a_fresh_memory_folder_is_blank_or_a_copy_of_the_earlier_one(tmp_path):
     fresh_memory(target, kept)
     assert sorted(p.name for p in target.iterdir()) == ["abc.json"]
     assert (kept / "abc.json").exists()  # the kept run's memory is copied, never moved
+
+
+def test_sentence_audio_is_joined_into_the_agent_turn_it_belongs_to(tmp_path):
+    from intake_agent.demo.recorder import reply_audio_by_turn
+    from intake_agent.speech import Audio
+    from intake_agent.speech.audio import read_wav, write_wav
+
+    record = held("complete").record
+    record.turns[0].text = "Hello. What happened?"
+    clips = []
+    for i in range(3):
+        path = tmp_path / f"sentence-{i}.wav"
+        write_wav(path, Audio(bytes([i, 0]), 16000))
+        clips.append(path)
+    turns = reply_audio_by_turn(record, clips, tmp_path)
+    assert [read_wav(p).pcm for p in turns] == [bytes([0, 0, 1, 0]), bytes([2, 0])]

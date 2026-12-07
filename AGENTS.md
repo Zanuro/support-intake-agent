@@ -52,7 +52,7 @@ Fast vs safe → safe. Clever vs simple → simple.
 9. **Proper error handling, always** — every failure path is handled with a specific exception, a
    sensible customer-facing line (or labelled startup message), an `errors[]` record, and a test.
    No bare `except`, no swallowed errors, no stack traces in front of the customer.
-10. **README after every task** — update **Progress** and **Key design decisions** in `README.md`.
+10. **Update the project docs** — record completed work in `docs/development-history.md` and decisions in `docs/design-notes.md`. Update the README when setup, capabilities or demo links change.
 
 ## Hard constraints
 

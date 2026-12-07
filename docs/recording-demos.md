@@ -2,7 +2,7 @@
 
 ## Demo
 
-**Recorded demo: <https://nimbus-intake-demo.vercel.app/demo/>** — a 5.7-minute captioned video of
+**Recorded demo: <https://nimbus-intake-demo.vercel.app/demo/>** — a 5 min 44 s captioned video of
 four real voice conversations on the **local open-source stack** (`qwen3:8b` via Ollama,
 faster-whisper `small`, Kokoro int8, all on one laptop; no hosted model), with each conversation's
 transcript and stored JSON record ([public/demo/records/](../public/demo/records/)). The customer is a
@@ -12,12 +12,11 @@ synthetic macOS voice (`say`) reading a script; everything after that is the pro
 Whisper heard it) and the live ticket filled from the record's `field_events`.
 
 1. **Happy path** (en): order number spoken digit by digit ("N G 4 8 2 9 1 3" → `NG-482913`) and an
-   email (`hiker@example.com`), a damaged camping stove, "quite urgent" → `high`, code's read-back, "yes" → `complete`, ticket id
+   email (`hiker@example.com`), a damaged camping stove, "quite urgent" → `high`, code's read-back, Dana gives her name at confirmation, ticket id
    spelled out.
 2. **Invalid order number, then a correction** (en): "N G 1 2 3 4 5" is refused by code
    (`wrong_length`, shown on the panel) and re-asked with the format, the valid number is accepted;
-   after the read-back "Actually, the urgency is medium, not high" → read back again → "yes" →
-   `complete` with `medium` (the earlier `high` stays in `field_events`).
+   the customer corrects the category to damaged item without naming the field and changes urgency from high to medium. Both changes appear in the read-back and the stored ticket.
 3. **Spanish + knowledge base** (es, `say -v Paulina`): replies and Kokoro's voice switch to Spanish;
    "¿Cuánto tarda un reembolso?" mid-intake is answered from the *Refund policy* article
    (`kb_lookups`), then the ticket is finished and confirmed with "Sí, correcto".
@@ -42,16 +41,11 @@ edited. Then `scripts/make_demo.py` (Pillow via uv
 inline metadata, not a project dependency) draws one frame per turn and ffmpeg builds
 `public/demo/nimbus-demo.mp4` + `poster.png`; the page `public/demo/index.html` is generated.
 `make demo ONLY=spanish_knowledge_base` re-records one conversation (`ONLY=happy_path` also re-records
-`returning_customer`, whose recall names happy path's ticket). Last run (TASK-027): every conversation kept on its first attempt, 5 min 40 s of video (73 / 97 / 85 / 85 s), 6.3 MB, `make demo` about 2.5 min on the development Mac.
+`returning_customer`, whose recall names happy path's ticket).
 
-**Walkthrough of the live site** (same page, second video, 1 min 54 s, TASK-029): a browser
-recording of <https://nimbus-intake-demo.vercel.app> on the hosted `qwen/qwen3.8-27b`. An invalid
-order number ("58312") re-asked with the format, a knowledge-base question ("how long do refunds
-take?") answered with "Sources: Refund policy", a correction after the read-back ("the urgency is
-medium, not high"), ticket TKT-2R3P6P filed with the summary and the JSON record on the page; then
-"New conversation" as a returning customer with the same order number and email: the earlier ticket
-and its issue are recalled, "same issue" links the new ticket TKT-H37Y7Y to it (`related_ticket_ids`
-shown in the record). Memory on Neon, nothing edited. Re-record: any browser recorder, saved as
-`public/demo/web-walkthrough.mp4` (the page shows it when the file is there).
-
-Try it yourself instead: `make chat` / `make voice` (local) or the [live demo](https://nimbus-intake-demo.vercel.app).
+**Browser walkthrough.** The 80-second recording follows two conversations on the production site.
+Robin corrects the category from wrong item to damaged item, asks about a loyalty program, and
+confirms the exact description of the torn seam. The browser shows the confirmed ticket
+`TKT-J3UR6H` and its summary. In the second conversation the agent recalls that ticket, recovers
+from a hosted-model rate limit, and files `TKT-F67PQK`. The last screen shows usage statistics.
+The [MP4](../public/demo/web-walkthrough.mp4) is 1280 × 800.

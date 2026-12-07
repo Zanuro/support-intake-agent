@@ -41,10 +41,10 @@
        page and it shows up; nothing else to change. -->
   <section id="walkthrough" class="demo-section" hidden>
     <h2>Walkthrough of the live site</h2>
-    <p>A browser recording of <a href="/">the live chat</a> on the hosted open-weight model:
-      an invalid order number re-asked, a knowledge-base question answered with its source, a
-      correction after the read-back, the ticket filed; then a returning customer with the same
-      order number and email hears the earlier ticket and the new record is linked to it.</p>
+    <p>In the <a href="/">live chat</a>, a customer corrects a category, asks about a loyalty
+      program, and files a ticket with the torn seam described in their own words. The app
+      recognises the returning customer by order number and email. The walkthrough ends on the
+      usage statistics page.</p>
     <video controls preload="metadata" width="1280" height="800">
       <source src="web-walkthrough.mp4" type="video/mp4">
       Your browser can't play this video: <a href="web-walkthrough.mp4">download the MP4</a>.
@@ -56,19 +56,19 @@
       <h2>1. Happy path</h2>
       <span class="status" data-status="complete">complete</span>
     </div>
-    <ul class="demo-shows"><li>Order number spoken digit by digit and an email, heard by Whisper</li><li>Damaged item, &quot;quite urgent&quot; mapped to high</li><li>Read-back, a spoken yes, the ticket id spelled out</li></ul>
-    <p class="phase">Voice conversation recorded on the first attempt · ticket <strong>TKT-7XJK9H</strong> ·
+    <ul class="demo-shows"><li>Order number spoken digit by digit and an email, heard by Whisper</li><li>Damaged item, &quot;quite urgent&quot; mapped to high</li><li>A name added at confirmation, the closing line and the spoken ticket ID</li></ul>
+    <p class="phase">Voice conversation recorded on the first attempt · ticket <strong>TKT-TYMHX6</strong> ·
       <a href="records/happy_path.json">stored record (JSON)</a></p>
     <details class="record">
       <summary>Transcript (7 turns, as heard and said)</summary>
       <ol class="transcript demo-transcript">
         <li class="msg agent">Hi, this is Nimbus Gear support. I&#x27;ll need your order number, what went wrong and how urgent it is. Let&#x27;s start with your order number: it looks like NG-123456.</li>
         <li class="msg customer">Hi, my order number is ng482913 and my email is hiker at example.com</li>
-        <li class="msg agent">Could you tell me what went wrong with your order? Please describe the issue in one sentence, like which item and what is wrong.</li>
+        <li class="msg agent">Could you tell me what went wrong with your order? Please include the item and the problem.</li>
         <li class="msg customer">The camping stove I received leaks gas at the valve, so it is a damaged item. It is quite urgent.</li>
         <li class="msg agent">Let me read your ticket back. Order NG-482913. What happened: &quot;The camping stove I received leaks gas at the valve, so it is a damaged item.&quot; I&#x27;ve put it down as a damaged item, with high urgency. Email: hiker@example.com. Is that all correct? Say yes and I&#x27;ll submit it, or tell me what to change.</li>
-        <li class="msg customer">Yes, that is correct.</li>
-        <li class="msg agent">Thank you, your ticket is submitted. Your ticket number is TKT-7XJK9H, that&#x27;s T K T, 7 X J K 9 H. Our support team will follow up. Goodbye!</li>
+        <li class="msg customer">Yes, that is correct, and my name is Dana.</li>
+        <li class="msg agent">I&#x27;ve put the ticket under the name Dana. Thank you, your ticket is submitted. Your ticket number is TKT-TYMHX6, that&#x27;s T K T, T Y M H X 6. Our support team will follow up. Goodbye!</li>
       </ol>
     </details>
   </section>
@@ -77,21 +77,21 @@
       <h2>2. Invalid order number, then a correction</h2>
       <span class="status" data-status="complete">complete</span>
     </div>
-    <ul class="demo-shows"><li>A 5-digit order number refused by code, with the format hint</li><li>The valid number accepted on the next try</li><li>&quot;Actually, the urgency is medium&quot; after the read-back: read back again, then filed</li></ul>
-    <p class="phase">Voice conversation recorded on the first attempt · ticket <strong>TKT-5RHPR7</strong> ·
+    <ul class="demo-shows"><li>A 5-digit order number refused by code, with the format hint</li><li>The valid number accepted on the next try</li><li>Two corrections after the read-back, including a category corrected without naming the field</li></ul>
+    <p class="phase">Voice conversation recorded on the first attempt · ticket <strong>TKT-68YYDK</strong> ·
       <a href="records/messy_correction.json">stored record (JSON)</a></p>
     <details class="record">
       <summary>Transcript (9 turns, as heard and said)</summary>
       <ol class="transcript demo-transcript">
         <li class="msg agent">Hi, this is Nimbus Gear support. I&#x27;ll need your order number, what went wrong and how urgent it is. Let&#x27;s start with your order number: it looks like NG-123456.</li>
         <li class="msg customer">My order number is NG12345.</li>
-        <li class="msg agent">I noticed the order number you provided is NG12345, but it should be NG- followed by 6 digits, like NG-123456. Could you please provide the correct order number?</li>
+        <li class="msg agent">I noticed the order number you provided is NG12345, but it should be NG- followed by 6 digits. Could you please provide the correct order number?</li>
         <li class="msg customer">Sorry, it is ng123457. My hiking boots came in the wrong size, so it is a wrong item. High urgency.</li>
-        <li class="msg agent">Let me read your ticket back. Order NG-123457. What happened: &quot;My hiking boots came in the wrong size, so it is a wrong item.&quot; I&#x27;ve put it down as a wrong item, with high urgency. Is that all correct? Say yes and I&#x27;ll submit it, or tell me what to change.</li>
-        <li class="msg customer">Actually, the urgency is medium, not high.</li>
-        <li class="msg agent">Let me read your ticket back. Order NG-123457. What happened: &quot;My hiking boots came in the wrong size, so it is a wrong item.&quot; I&#x27;ve put it down as a wrong item, with medium urgency. Is that all correct? Say yes and I&#x27;ll submit it, or tell me what to change.</li>
+        <li class="msg agent">Let me read your ticket back. Order NG-123457. What happened: &quot;my hiking boots came in the wrong size, so it is a wrong item&quot;. I&#x27;ve put it down as a wrong item, with high urgency. Is that all correct? Say yes and I&#x27;ll submit it, or tell me what to change.</li>
+        <li class="msg customer">Actually, it&#x27;s a damaged item, not a wrong item. The urgency is medium, not high.</li>
+        <li class="msg agent">Let me read your ticket back. Order NG-123457. What happened: &quot;my hiking boots came in the wrong size, so it is a wrong item&quot;. I&#x27;ve put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I&#x27;ll submit it, or tell me what to change.</li>
         <li class="msg customer">Yes, that is right.</li>
-        <li class="msg agent">Thank you, your ticket is submitted. Your ticket number is TKT-5RHPR7, that&#x27;s T K T, 5 R H P R 7. Our support team will follow up. Goodbye!</li>
+        <li class="msg agent">Thank you, your ticket is submitted. Your ticket number is TKT-68YYDK, that&#x27;s T K T, 6 8 Y Y D K. Our support team will follow up. Goodbye!</li>
       </ol>
     </details>
   </section>
@@ -101,7 +101,7 @@
       <span class="status" data-status="complete">complete</span>
     </div>
     <ul class="demo-shows"><li>The customer speaks Spanish: replies and voice switch to Spanish</li><li>&quot;¿Cuánto tarda un reembolso?&quot; mid-intake: answered from the Refund policy article</li><li>Back to the ticket, confirmed with &quot;Sí, correcto&quot;</li></ul>
-    <p class="phase">Voice conversation recorded on the first attempt · ticket <strong>TKT-D8P6RP</strong> ·
+    <p class="phase">Voice conversation recorded on the first attempt · ticket <strong>TKT-V23KU8</strong> ·
       <a href="records/spanish_knowledge_base.json">stored record (JSON)</a></p>
     <details class="record">
       <summary>Transcript (9 turns, as heard and said)</summary>
@@ -110,11 +110,11 @@
         <li class="msg customer">Hola, mi número de pedido es ng604218.</li>
         <li class="msg agent">¿Me puede decir qué problema tuvo con su pedido y cuán urgente es?</li>
         <li class="msg customer">Antes de eso, ¿cuánto tarda un reembolso?</li>
-        <li class="msg agent">De acuerdo con nuestro artículo **Refund policy**, los reembolsos suelen tardar entre 5 y 10 días laborales una vez que el depósito bancario se procesa. Sin embargo, este proceso puede variar según el banco. ¿Me puede contar qué salió mal con su pedido?</li>
+        <li class="msg agent">Nuestra política de reembolsos indica que el reembolso se realizará el día en que el almacén apruebe la inspección del producto, lo cual ocurre dentro de 3 días hábiles de recibirlo. El reembolso se devuelve al método de pago original. Esto se describe en el artículo &quot;Refund policy&quot;. ¿Me puede contar qué salió mal?</li>
         <li class="msg customer">La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado. La urgencia es media.</li>
         <li class="msg agent">Le leo su ticket. Pedido NG-604218. Lo que pasó: &quot;La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado.&quot; Lo he registrado como un artículo dañado, con urgencia media. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.</li>
         <li class="msg customer">Sí, correcto.</li>
-        <li class="msg agent">Gracias, su ticket está enviado. Su número de ticket es TKT-D8P6RP, es decir, T K T, D 8 P 6 R P. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!</li>
+        <li class="msg agent">Gracias, su ticket está enviado. Su número de ticket es TKT-V23KU8, es decir, T K T, V 2 3 K U 8. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!</li>
       </ol>
     </details>
   </section>
@@ -124,18 +124,20 @@
       <span class="status" data-status="complete">complete</span>
     </div>
     <ul class="demo-shows"><li>The customer from conversation 1 calls back with the same order number and email</li><li>Memory recalls the earlier ticket and what it was about, and asks: same issue or new?</li><li>&quot;Yes, it&#x27;s the same stove&quot;: the new ticket is linked to the earlier one</li></ul>
-    <p class="phase">Voice conversation recorded on the first attempt · ticket <strong>TKT-85UP7T</strong> · linked to earlier ticket <strong>TKT-7XJK9H</strong> ·
+    <p class="phase">Voice conversation recorded on the first attempt · ticket <strong>TKT-YQUKMX</strong> · linked to earlier ticket <strong>TKT-TYMHX6</strong> ·
       <a href="records/returning_customer.json">stored record (JSON)</a></p>
     <details class="record">
-      <summary>Transcript (7 turns, as heard and said)</summary>
+      <summary>Transcript (9 turns, as heard and said)</summary>
       <ol class="transcript demo-transcript">
         <li class="msg agent">Hi, this is Nimbus Gear support. I&#x27;ll need your order number, what went wrong and how urgent it is. Let&#x27;s start with your order number: it looks like NG-123456.</li>
-        <li class="msg customer">Hi, it&#x27;s me again. My order number is ng482913 and my email is hiker at example.com</li>
-        <li class="msg agent">I see you contacted us earlier today about a damaged item: ticket TKT-7XJK9H, &quot;The camping stove I received leaks gas at the valve, so it is a damaged item&quot;. Is this about the same issue, or something new?</li>
-        <li class="msg customer">Yes, it&#x27;s the same stove, it still leaks gas at the valve, so it is a damaged item, and it is quite urgent.</li>
-        <li class="msg agent">Let me read your ticket back. Order NG-482913. What happened: &quot;The camping stove I received leaks gas at the valve, so it is a damaged item&quot;. I&#x27;ve put it down as a damaged item, with high urgency. Email: hiker@example.com. Is that all correct? Say yes and I&#x27;ll submit it, or tell me what to change.</li>
+        <li class="msg customer">Hi, it&#x27;s me again. My order number is NG 482913 and my email is hiker at example.com</li>
+        <li class="msg agent">I see you contacted us earlier today about a damaged item: ticket TKT-TYMHX6, &quot;The camping stove I received leaks gas at the valve, so it is a damaged item&quot;. Is this about the same issue, or something new?</li>
+        <li class="msg customer">Yes, it&#x27;s the same stove.</li>
+        <li class="msg agent">I see you mentioned the same issue as before. Could you tell me what went wrong?</li>
+        <li class="msg customer">The valve on my camping stove still leaks gas, it is a damaged item, it is quite urgent.</li>
+        <li class="msg agent">Let me read your ticket back. Order NG-482913. What happened: &quot;The valve on my camping stove still leaks gas, it is a damaged item, it is quite urgent.&quot; I&#x27;ve put it down as a damaged item, with high urgency. Email: hiker@example.com. Is that all correct? Say yes and I&#x27;ll submit it, or tell me what to change.</li>
         <li class="msg customer">Yes, that is correct.</li>
-        <li class="msg agent">Thank you, your ticket is submitted. Your ticket number is TKT-85UP7T, that&#x27;s T K T, 8 5 U P 7 T. Our support team will follow up. Goodbye!</li>
+        <li class="msg agent">Thank you, your ticket is submitted. Your ticket number is TKT-YQUKMX, that&#x27;s T K T, Y Q U K M X. Our support team will follow up. Goodbye!</li>
       </ol>
     </details>
   </section>

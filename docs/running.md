@@ -67,6 +67,7 @@ reply, the turn ends after `INTAKE_VOICE_SILENCE_S` (0.8 s) of silence, gives up
 talk or type). On the web page, tick **Hands-free** (off on every visit; it needs the click before the
 browser lets it listen): the microphone opens after each spoken reply and sends after 0.8 s of
 silence; with nothing said in 8 s it switches the microphone off and says so.
+
 ### Live voice and interruptions
 
 Terminal hands-free mode prints provisional Whisper transcripts while the microphone is open. The final transcription of the complete utterance drives intake. With headphones, run `INTAKE_VOICE_HEADSET=true make voice HANDS_FREE=1` to interrupt a spoken reply by talking. Headphones isolate playback from the terminal microphone. Enter still interrupts playback with speakers.

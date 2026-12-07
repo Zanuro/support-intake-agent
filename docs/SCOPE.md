@@ -39,7 +39,7 @@ Derived per conversation: `language`, `sentiment` / frustration level, `summary`
 ### Core (must ship)
 
 Status after PRD 001 (TASK-011): all core items shipped; where each is satisfied is mapped in
-[README → Requirements coverage](evaluation-notes.md#requirements-coverage).
+[Requirements coverage](evaluation-notes.md#requirements-coverage).
 
 - [x] **C1 Natural conversation** — multi-turn dialogue, one question at a time, handles answers that
       carry several fields at once or arrive out of order.
@@ -60,7 +60,7 @@ Status after PRD 001 (TASK-011): all core items shipped; where each is satisfied
 
 ### Bonus (in priority order — value to the grader ÷ effort)
 
-- [ ] **B1 Sentiment / frustration** — *(not built; extension point in README → Potential improvements)* per-turn signal; changes tone (apologise, shorten) and can
+- [ ] **B1 Sentiment / frustration** — *(not built; extension in [Potential improvements](evaluation-notes.md#potential-improvements))* per-turn signal; changes tone (apologise, shorten) and can
       raise urgency or flag escalation. Cheap if it rides on the extraction call.
 - [x] **B2 Multi-language** — *(built in TASK-018, PRD 003: sticky per-turn language decision (word-list detector for text, Whisper for voice), reply language in the state brief, en/es/pt catalog for every code-written line, es/pt intent words + synonyms, voice in the decided language; summary stays English)* at least en / es / pt: detect, reply in the customer's language,
       TTS voice that speaks it. Field values stay canonical (enums in English).
@@ -73,7 +73,7 @@ Status after PRD 001 (TASK-011): all core items shipped; where each is satisfied
 
 - [x] Git repo (this one, private on GitHub)
 - [x] README: setup, architecture overview, key design decisions, potential improvements (+ evaluation results, requirements coverage)
-- [ ] Demo video URL *(needs a human recording; suggested scripts in README → Demo)*: 2–3 sample conversations (happy path, messy/invalid input + correction,
+- [x] [Demo videos](https://nimbus-intake-demo.vercel.app/demo/) covering 2–3 sample conversations (happy path, messy/invalid input + correction,
       a bonus: Spanish/Portuguese, frustrated customer, KB question)
 
 ## 4. Out of scope

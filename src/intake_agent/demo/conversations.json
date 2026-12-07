@@ -6,12 +6,12 @@
       "shows": [
         "Order number spoken digit by digit and an email, heard by Whisper",
         "Damaged item, \"quite urgent\" mapped to high",
-        "Read-back, a spoken yes, the ticket id spelled out"
+        "A name added at confirmation, the closing line and the spoken ticket ID"
       ],
       "spoken": [
-        "Hi, my order number is N G 4 8 2 9 1 3, and my email is hiker@example.com.",
+        "Hi, my order number is N G, 4 8 2, 9 1 3, and my email is hiker@example.com.",
         "The camping stove I received leaks gas at the valve, so it is a damaged item. It is quite urgent.",
-        "Yes, that is correct."
+        "Yes, that is correct, and my name is Dana."
       ],
       "expected": {
         "status": "complete",
@@ -22,14 +22,13 @@
           "order_number": "NG-482913",
           "category": "damaged_item",
           "urgency": "high",
-          "contact_email": "hiker@example.com"
+          "contact_email": "hiker@example.com",
+          "customer_name": "Dana"
         },
         "present": [
           "description"
         ],
-        "absent": [
-          "customer_name"
-        ],
+        "absent": [],
         "missing": []
       },
       "never_accepted": {
@@ -46,12 +45,12 @@
       "shows": [
         "A 5-digit order number refused by code, with the format hint",
         "The valid number accepted on the next try",
-        "\"Actually, the urgency is medium\" after the read-back: read back again, then filed"
+        "Two corrections after the read-back, including a category corrected without naming the field"
       ],
       "spoken": [
         "My order number is N G 1 2 3 4 5.",
         "Sorry, it is N G 1 2 3 4 5 7. My hiking boots came in the wrong size, so it is a wrong item. High urgency.",
-        "Actually, the urgency is medium, not high.",
+        "Actually, it's a damaged item, not a wrong item. The urgency is medium, not high.",
         "Yes, that is right."
       ],
       "expected": {
@@ -61,7 +60,7 @@
         ],
         "fields": {
           "order_number": "NG-123457",
-          "category": "wrong_item",
+          "category": "damaged_item",
           "urgency": "medium"
         },
         "present": [
@@ -75,7 +74,8 @@
           "order_number"
         ],
         "corrected": {
-          "urgency": "high"
+          "urgency": "high",
+          "category": "wrong_item"
         },
         "missing": []
       },
@@ -145,7 +145,8 @@
       ],
       "spoken": [
         "Hi, it's me again. My order number is N G, 4 8 2, 9 1 3, and my email is hiker@example.com.",
-        "Yes, it's the same stove. It still leaks gas at the valve, so it is a damaged item, and it is quite urgent.",
+        "Yes, it's the same stove.",
+        "The valve on my camping stove still leaks gas. It is a damaged item. It is quite urgent.",
         "Yes, that is correct."
       ],
       "expected": {

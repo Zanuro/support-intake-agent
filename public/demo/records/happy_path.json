@@ -1,19 +1,19 @@
 {
   "schema_version": "1",
-  "conversation_id": "bd82dbc8dfe64538827c3f8ea2662319",
+  "conversation_id": "3f32379d9821455b83ac3a00af30c24e",
   "channel": "voice",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-06T18:00:48.004956Z",
-  "ended_at": "2026-12-06T18:01:06.430678Z",
+  "started_at": "2026-12-07T13:47:56.221373Z",
+  "ended_at": "2026-12-07T13:48:30.836202Z",
   "language": "en",
   "ticket": {
-    "ticket_id": "TKT-7XJK9H",
+    "ticket_id": "TKT-TYMHX6",
     "order_number": "NG-482913",
     "description": "The camping stove I received leaks gas at the valve, so it is a damaged item.",
     "category": "damaged_item",
     "urgency": "high",
-    "customer_name": null,
+    "customer_name": "Dana",
     "contact_email": "hiker@example.com"
   },
   "draft": {
@@ -21,7 +21,7 @@
     "description": "The camping stove I received leaks gas at the valve, so it is a damaged item.",
     "category": "damaged_item",
     "urgency": "high",
-    "customer_name": null,
+    "customer_name": "Dana",
     "contact_email": "hiker@example.com"
   },
   "missing_fields": [],
@@ -60,6 +60,13 @@
       "proposed": "urgent",
       "accepted": true,
       "reason_code": null
+    },
+    {
+      "turn": 5,
+      "field": "customer_name",
+      "proposed": "Dana",
+      "accepted": true,
+      "reason_code": null
     }
   ],
   "kb_lookups": [],
@@ -71,7 +78,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-06T18:00:48.005054Z",
+      "at": "2026-12-07T13:47:56.221475Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -80,21 +87,21 @@
       "index": 1,
       "role": "customer",
       "text": "Hi, my order number is ng482913 and my email is hiker at example.com",
-      "at": "2026-12-06T18:00:51.725069Z",
+      "at": "2026-12-07T13:47:58.991289Z",
       "latency_ms": null,
       "stt": {
-        "confidence": 0.7597483001010028,
+        "confidence": 0.7540826319176046,
         "language": "en",
-        "audio_ms": 7622
+        "audio_ms": 8423
       },
       "language": "en"
     },
     {
       "index": 2,
       "role": "agent",
-      "text": "Could you tell me what went wrong with your order? Please describe the issue in one sentence, like which item and what is wrong.",
-      "at": "2026-12-06T18:00:55.398927Z",
-      "latency_ms": 3674,
+      "text": "Could you tell me what went wrong with your order? Please include the item and the problem.",
+      "at": "2026-12-07T13:48:08.767495Z",
+      "latency_ms": 9776,
       "stt": null,
       "language": "en"
     },
@@ -102,10 +109,10 @@
       "index": 3,
       "role": "customer",
       "text": "The camping stove I received leaks gas at the valve, so it is a damaged item. It is quite urgent.",
-      "at": "2026-12-06T18:00:58.506140Z",
+      "at": "2026-12-07T13:48:11.386587Z",
       "latency_ms": null,
       "stt": {
-        "confidence": 0.827560422040174,
+        "confidence": 0.8237563116051075,
         "language": "en",
         "audio_ms": 5887
       },
@@ -115,49 +122,62 @@
       "index": 4,
       "role": "agent",
       "text": "Let me read your ticket back. Order NG-482913. What happened: \"The camping stove I received leaks gas at the valve, so it is a damaged item.\" I've put it down as a damaged item, with high urgency. Email: hiker@example.com. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-06T18:01:01.391657Z",
-      "latency_ms": 2886,
+      "at": "2026-12-07T13:48:15.485827Z",
+      "latency_ms": 4099,
       "stt": null,
       "language": "en"
     },
     {
       "index": 5,
       "role": "customer",
-      "text": "Yes, that is correct.",
-      "at": "2026-12-06T18:01:05.337580Z",
+      "text": "Yes, that is correct, and my name is Dana.",
+      "at": "2026-12-07T13:48:20.164092Z",
       "latency_ms": null,
       "stt": {
-        "confidence": 0.6624219765878813,
+        "confidence": 0.7399551275884481,
         "language": "en",
-        "audio_ms": 1700
+        "audio_ms": 2988
       },
       "language": "en"
     },
     {
       "index": 6,
       "role": "agent",
-      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-7XJK9H, that's T K T, 7 X J K 9 H. Our support team will follow up. Goodbye!",
-      "at": "2026-12-06T18:01:05.338471Z",
-      "latency_ms": 1,
+      "text": "I've put the ticket under the name Dana. Thank you, your ticket is submitted. Your ticket number is TKT-TYMHX6, that's T K T, T Y M H X 6. Our support team will follow up. Goodbye!",
+      "at": "2026-12-07T13:48:29.247486Z",
+      "latency_ms": 9083,
       "stt": null,
       "language": "en"
     }
   ],
   "summary": {
-    "summary": "The customer reported that the camping stove they received leaks gas at the valve, which they consider a damaged item. The conversation ended with the ticket submitted and confirmed by the customer.",
+    "summary": "The customer reported that the camping stove they received leaks gas at the valve, which is a damaged item. The ticket was submitted and confirmed by the customer.",
     "key_points": [
       "Order number: NG-482913",
-      "What happened: The camping stove leaks gas at the valve, so it is a damaged item",
+      "What happened: The camping stove leaks gas at the valve, so it is a damaged item.",
       "Kind of problem: damaged item",
       "Urgency: high",
-      "Email address: hiker@example.com"
+      "Customer name: Dana"
     ],
-    "customer_goal": "The customer wants to report a damaged camping stove and have it resolved.",
-    "next_action": "The support team should follow up on the submitted ticket TKT-7XJK9H to address the damaged item and resolve the issue.",
+    "customer_goal": "The customer wants to report a damaged camping stove and have it replaced or repaired.",
+    "next_action": "The support team should follow up with the customer to confirm the resolution and provide further assistance.",
     "generated_by": "llm"
   },
   "summary_error": null,
-  "errors": [],
+  "errors": [
+    {
+      "at": "2026-12-07T13:48:29.247047Z",
+      "stage": "llm",
+      "kind": "submit_refused",
+      "message": "changed_since_read_back: Save the stated value before submitting."
+    },
+    {
+      "at": "2026-12-07T13:48:29.247270Z",
+      "stage": "llm",
+      "kind": "correction_saved_by_code",
+      "message": "customer_name stated by the customer and not saved by the model"
+    }
+  ],
   "metadata": {
     "app_version": "0.1.0",
     "prompt_version": "intake-v6",

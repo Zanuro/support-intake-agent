@@ -23,7 +23,11 @@ def test_the_committed_demo_shows_the_happy_path_a_correction_and_spanish_with_t
     assert list(by_name)[:3] == ["happy_path", "messy_correction", "spanish_knowledge_base"]
     assert by_name["happy_path"].expected.status == "complete"
     assert by_name["messy_correction"].expected.rejected == ["order_number"]
-    assert by_name["messy_correction"].expected.corrected == {"urgency": "high"}
+    assert by_name["messy_correction"].expected.corrected == {
+        "urgency": "high",
+        "category": "wrong_item",
+    }
+    assert by_name["happy_path"].expected.fields[FieldName.CUSTOMER_NAME] == "Dana"
     spanish = by_name["spanish_knowledge_base"]
     assert spanish.voice == "Paulina" and spanish.expected.language == "es"
     assert spanish.expected.looked_up == ["refund-policy"]

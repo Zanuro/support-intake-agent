@@ -33,7 +33,8 @@ from intake_agent.domain.intake_state import IntakeState, Phase
 from intake_agent.domain.language import DEFAULT_LANGUAGE
 from intake_agent.domain.record import FieldEvent, Recall, Speaker, Turn
 from intake_agent.domain.ticket import FieldResult, TicketDraft, missing
-from intake_agent.knowledge import KnowledgeBase, NoKnowledge
+from intake_agent.knowledge import KnowledgeBase, NoKnowledge, Passage
+from intake_agent.knowledge.numbers import invented_numbers
 from intake_agent.llm import (
     ChatMessage,
     ChatModel,
@@ -201,6 +202,7 @@ class _Turn:
         self.language = language
         self.field_results: list[FieldResult] = []
         self.lookups: list[KnowledgeLookup] = []
+        self.passages: list[Passage] = []
         self.problems: list[TurnProblem] = []
         self.called_tools = False
         self.nudged = False
@@ -230,6 +232,17 @@ class _Turn:
     @property
     def asked_question(self) -> bool:
         return self.state.utterance.rstrip().endswith("?")
+
+    @property
+    def policy_question(self) -> bool:
+        process = re.fullmatch(
+            r"(?:what happens next|what is the next step|how (?:do|can) i (?:submit|confirm)"
+            r"(?: (?:it|this|the ticket))?|(?:can you )?read (?:it|the ticket) back|"
+            r"tudo certo|est[aá] (?:todo )?(?:certo|correcto)|qu[eé] sigue|"
+            r"qual o pr[oó]ximo passo)",
+            self.state.utterance.strip(" ¿?!.").casefold(),
+        )
+        return self.asked_question and process is None
 
     def nudge(self, response: ModelResponse) -> list[ChatMessage]:
         self.nudged = True
@@ -269,16 +282,15 @@ class _Turn:
             )
         if imitates_read_back(text):  # only code reads the ticket back, from the real draft
             return self.real_read_back()
-        titles = [title.casefold() for lookup in self.lookups for title in lookup.titles]
-        unsupported = self.lookups and not any(title in text.casefold() for title in titles)
-        missed_search = self.asked_question and not self.lookups
-        search_failed = any(p.kind == ProblemKind.KNOWLEDGE_SEARCH_FAILED for p in self.problems)
-        process_question = re.search(
-            r"\b(?:what happens next|submit|confirm|read back|next step)\b",
-            self.state.utterance,
-            re.I,
+        cited = [p for p in self.passages if p.title.casefold() in text.casefold()]
+        # Identifiers in intake prompts aren't numeric policy claims.
+        policy_text = re.sub(r"\b(?:NG-\d{6}|TKT-[A-Z0-9]+)\b", "", text, flags=re.I)
+        sources = [f"{p.title} {p.section} {p.text}" for p in cited]
+        unsupported = bool(self.lookups) and (
+            not cited or bool(invented_numbers(policy_text, sources))
         )
-        if (unsupported or (missed_search and not process_question)) and not search_failed:
+        search_failed = any(p.kind == ProblemKind.KNOWLEDGE_SEARCH_FAILED for p in self.problems)
+        if unsupported or (self.policy_question and not self.lookups and not search_failed):
             answer = line(Line.UNKNOWN_POLICY, self.language)
             question = (
                 field_words(self.state.missing[0], self.language).question
@@ -310,6 +322,7 @@ class _Turn:
                 self.problems.append(tool.problem)
             if tool.lookup is not None:
                 self.lookups.append(tool.lookup)
+                self.passages.extend(tool.passages)
             messages.append(ChatMessage(role=Role.TOOL, content=tool.content, tool_name=call.name))
         return messages
 
@@ -348,11 +361,12 @@ class _Turn:
         # A guard or the tool-call limit can end a turn before the model explains an empty
         # search. The confirmation path reads kb_answer even when the reply is code-written.
         if (
-            self.asked_question
-            and self.lookups
+            self.policy_question
+            and not (self.model_failed or self.model_busy)
             and not kb_answer
             and not self.state.closed
             and not any(lookup.article_ids for lookup in self.lookups)
+            and not any(p.kind == ProblemKind.KNOWLEDGE_SEARCH_FAILED for p in self.problems)
         ):
             kb_answer = line(Line.UNKNOWN_POLICY, self.language)
             reply = f"{kb_answer} {reply}".strip()

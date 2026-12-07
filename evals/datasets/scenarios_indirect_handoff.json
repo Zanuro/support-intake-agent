@@ -1,0 +1,124 @@
+{
+  "scenarios": [
+    {
+      "name": "en_repeat_then_accept",
+      "about": "Two reminders followed by consent to human review.",
+      "customer": [
+        "My order is NG-482913.",
+        "I've already explained this.",
+        "I already told you.",
+        "Yes please"
+      ],
+      "expected": {
+        "status": "incomplete",
+        "close_reasons": [
+          "human_review"
+        ],
+        "fields": {
+          "order_number": "NG-482913"
+        },
+        "absent": [
+          "urgency"
+        ]
+      }
+    },
+    {
+      "name": "es_repeat_then_accept",
+      "about": "Two reminders followed by consent to human review.",
+      "customer": [
+        "Mi pedido es NG-482913.",
+        "Ya te lo dije.",
+        "Ya se lo expliqué.",
+        "Sí"
+      ],
+      "expected": {
+        "status": "incomplete",
+        "close_reasons": [
+          "human_review"
+        ],
+        "fields": {
+          "order_number": "NG-482913"
+        },
+        "absent": [
+          "urgency"
+        ]
+      }
+    },
+    {
+      "name": "pt_repeat_then_accept",
+      "about": "Two reminders followed by consent to human review.",
+      "customer": [
+        "Meu pedido é NG-482913.",
+        "Eu já te disse isso.",
+        "Já expliquei isso.",
+        "Sim"
+      ],
+      "expected": {
+        "status": "incomplete",
+        "close_reasons": [
+          "human_review"
+        ],
+        "fields": {
+          "order_number": "NG-482913"
+        },
+        "absent": [
+          "urgency"
+        ]
+      }
+    },
+    {
+      "name": "en_decline_then_leave",
+      "about": "Customer declines the offer and can leave normally.",
+      "customer": [
+        "We're going in circles.",
+        "No thanks",
+        "bye"
+      ],
+      "expected": {
+        "status": "abandoned",
+        "close_reasons": [
+          "customer_left"
+        ],
+        "absent": [
+          "urgency"
+        ]
+      }
+    },
+    {
+      "name": "es_decline_then_leave",
+      "about": "Customer declines the offer and can leave normally.",
+      "customer": [
+        "Es la segunda vez que lo explico.",
+        "No gracias",
+        "Adiós"
+      ],
+      "expected": {
+        "status": "abandoned",
+        "close_reasons": [
+          "customer_left"
+        ],
+        "absent": [
+          "urgency"
+        ]
+      }
+    },
+    {
+      "name": "pt_decline_then_leave",
+      "about": "Customer declines the offer and can leave normally.",
+      "customer": [
+        "É a terceira vez que te digo isso.",
+        "Não obrigado",
+        "Tchau"
+      ],
+      "expected": {
+        "status": "abandoned",
+        "close_reasons": [
+          "customer_left"
+        ],
+        "absent": [
+          "urgency"
+        ]
+      }
+    }
+  ]
+}

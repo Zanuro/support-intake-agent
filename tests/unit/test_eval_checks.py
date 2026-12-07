@@ -90,3 +90,21 @@ SOURCES = [
 )
 def test_numbers_a_reply_states_that_no_source_states_are_invented(reply, invented):
     assert invented_numbers(reply, SOURCES) == invented
+
+
+@pytest.mark.parametrize(
+    "reply", ["It takes a hundred days.", "Tarda cien días.", "Leva cem dias."]
+)
+def test_unsupported_hundred_is_detected_in_each_language(reply):
+    assert invented_numbers(reply, ["This takes 5 days."]) == ["100"]
+
+
+def test_a_decimal_comma_is_checked_as_one_price():
+    assert invented_numbers("La tarifa es 6,95.", ["The fee is $6.95."]) == []
+    assert invented_numbers("Custa 6,80.", ["6 days or an $80 fee."]) == ["6.80"]
+
+
+@pytest.mark.parametrize("reply", ["twenty-five days", "veinticinco días", "vinte e cinco dias"])
+def test_compound_number_needs_support_as_a_whole(reply):
+    assert invented_numbers(reply, ["20, or 5 in a separate case"]) == ["25"]
+    assert invented_numbers(reply, ["Within 25 days"]) == []

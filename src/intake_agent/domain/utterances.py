@@ -210,6 +210,37 @@ def arrival_category(utterance: str) -> str | None:
     return categories.pop() if len(categories) == 1 else None
 
 
+def declared_category(text: str) -> str | None:
+    """A direct classification such as "es un producto equivocado" before the read-back."""
+    if "?" in text or "¿" in text:
+        return None
+    categories = set()
+    for clause in re.split(r"[.,;!]", text):
+        match = re.fullmatch(r"(?:es|e) (?:un|una|um|uma) (.+)", phrase_key(clause))
+        if match:
+            categories.update(
+                category
+                for start, end, category in category_mentions(match[1])
+                if start == 0 and end == len(match[1].split())
+            )
+    return categories.pop().value if len(categories) == 1 else None
+
+
+def described_damage(utterance: str) -> bool:
+    """A customer describes a product part breaking, in Spanish or Portuguese."""
+    if "?" in utterance or "¿" in utterance:
+        return False
+    for clause in re.split(r"[.,;!]", utterance):
+        key = phrase_key(clause)
+        if re.match(
+            r"^(?:(?:a|o|la|el|minha|meu|mi) )?(?:fivela|hebilla|ziper|cremallera|alca|correa)"
+            r"(?: (?:da|do|de la|del) [a-z]+)? (?:quebrou|arrebentou|se rompio)\b",
+            key,
+        ):
+            return True
+    return False
+
+
 def stated_email(utterance: str) -> str | None:
     """'Yes, and my email is dana@example.com' → 'dana@example.com'; None for a question, or not
     exactly one whole typed address (TASK-031)."""

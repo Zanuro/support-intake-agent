@@ -8,10 +8,12 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
-from intake_agent.domain.fields import SPECS_BY_NAME, FieldName
+from intake_agent.domain.fields import SPECS_BY_NAME, Category, FieldName, declared_urgency
 from intake_agent.domain.ticket import FieldResult, ProposedValues, TicketDraft, apply, missing
 from intake_agent.domain.utterances import (
     arrival_category,
+    declared_category,
+    described_damage,
     is_clear_yes,
     is_plain_yes,
     stated_values,
@@ -252,6 +254,12 @@ class IntakeState(BaseModel):
             }
         if self.draft.category is None and (category := arrival_category(self.utterance)):
             candidates.setdefault(FieldName.CATEGORY, category)
+        if urgency := declared_urgency(self.utterance):
+            candidates[FieldName.URGENCY] = urgency
+        if stated_category := declared_category(self.utterance):
+            candidates[FieldName.CATEGORY] = stated_category
+        elif self.draft.category in (None, Category.OTHER) and described_damage(self.utterance):
+            candidates[FieldName.CATEGORY] = Category.DAMAGED_ITEM
         stated = {
             field: value
             for field, value in candidates.items()

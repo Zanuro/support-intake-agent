@@ -528,3 +528,61 @@ async def test_short_portuguese_frustration_is_acknowledged_in_portuguese():
     step = await runner.start(ChannelKind.TEXT)
     offer = await runner.step(step.snapshot, "Estou frustrado")
     assert "pessoa" in offer.replies[0]
+
+
+async def test_repeated_indirect_frustration_offers_review_only_with_consent():
+    for first, second, yes in [
+        ("I already explained that.", "I already told you that.", "yes"),
+        ("Ya se lo expliqué.", "Ya te lo dije.", "sí"),
+        ("Eu já expliquei isso.", "Eu já te disse isso.", "sim"),
+    ]:
+        runner = World().runner()
+        start = await runner.start(ChannelKind.TEXT)
+        reminder = await runner.step(start.snapshot, first)
+        assert not reminder.snapshot.state.review_offered
+        offered = await runner.step(reminder.snapshot, second)
+        assert offered.snapshot.state.review_offered and not offered.snapshot.state.closed
+        result = await runner.step(offered.snapshot, yes)
+        assert result.snapshot.record.close_reason == "human_review"
+
+
+async def test_asking_why_the_customer_has_to_repeat_themselves_offers_review():
+    for text in [
+        "Why do I have to repeat myself?",
+        "¿Por qué tengo que repetirlo?",
+        "Por que tenho que repetir isso?",
+    ]:
+        runner = World().runner()
+        start = await runner.start(ChannelKind.TEXT)
+        result = await runner.step(start.snapshot, text)
+        assert result.snapshot.state.review_offered and result.snapshot.record.ticket is None
+
+
+async def test_neutral_repetition_and_declining_an_offer_do_not_trigger_escalation():
+    runner = World().runner()
+    step = await runner.start(ChannelKind.TEXT)
+    for text in [
+        "I already told the courier.",
+        "I already told the courier.",
+        "Actually, the order is NG-123456.",
+        "Actually, the order is NG-123456.",
+    ]:
+        step = await runner.step(step.snapshot, text)
+        assert not step.snapshot.state.review_offered and not step.snapshot.state.closed
+    step = await runner.step(step.snapshot, "Why do I have to repeat myself?")
+    step = await runner.step(step.snapshot, "No thanks")
+    step = await runner.step(step.snapshot, "I already explained that.")
+    assert not step.snapshot.state.review_offered and step.snapshot.record.ticket is None
+
+
+async def test_complaint_about_explaining_again_preserves_details_and_asks_permission():
+    for complaint in [
+        "This is the third time I've explained this.",
+        "Es la tercera vez que lo explico.",
+        "É a terceira vez que explico isso.",
+    ]:
+        runner = World().runner()
+        start = await runner.start(ChannelKind.TEXT)
+        offered = await runner.step(start.snapshot, f"NG-123456. {complaint}")
+        assert offered.snapshot.state.review_offered and not offered.snapshot.state.closed
+        assert offered.snapshot.record.draft.order_number == "NG-123456"

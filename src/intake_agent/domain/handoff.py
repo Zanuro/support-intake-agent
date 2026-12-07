@@ -29,7 +29,33 @@ _FRUSTRATION = re.compile(
 )
 
 
-def review_intent(text: str) -> ReviewIntent | None:
+# Direct complaints about the conversation itself warrant an offer on the first mention.
+_CONVERSATION_COMPLAINT = re.compile(
+    r"^(?:why (?:do i have to|must i) repeat (?:myself|this)|"
+    r"(?:this is the (?:second|third) time (?:i|ive) (?:had to explain|explained) (?:it|this)|"
+    r"es la (?:segunda|tercera) vez que (?:lo explico|te lo digo)|"
+    r"e a (?:segunda|terceira) vez que (?:explico isso|te digo isso))|"
+    r"(?:we are|were) going (?:around )?in circles|this is getting me nowhere|"
+    r"por que (?:tengo que|debo) repetir(?:lo|me| esto)|estamos dando vueltas|"
+    r"por que (?:eu )?(?:tenho que|preciso) repetir (?:isso|tudo)|estamos andando em circulos)"
+    r"(?: again| otra vez| de novo)?$"
+)
+_REMINDER = re.compile(
+    r"^(?:i(?:ve)? already (?:explained (?:this|that|it)|told you(?: (?:this|that))?)|"
+    r"(?:yo )?ya (?:(?:se|te) lo (?:explique|dije)|explique (?:esto|eso))|"
+    r"(?:eu )?ja (?:expliquei (?:isso|isto)|(?:te|lhe) disse (?:isso|isto)))$"
+)
+
+
+def _reminder(text: str) -> bool:
+    return any(
+        _REMINDER.fullmatch(phrase_key(clause.replace("\u2019", "'")))
+        for clause in re.split(r"[.!?;,]", text)
+    )
+
+
+def review_intent(text: str, previous: tuple[str, ...] = ()) -> ReviewIntent | None:
+    complaint = False
     for clause in re.split(r"[.!?;,]|\b(?:but|pero|mas)\b", text, flags=re.IGNORECASE):
         words = phrase_key(clause.replace("\u2019", "'"))
         if _NEGATIVE.search(words):
@@ -40,8 +66,16 @@ def review_intent(text: str) -> ReviewIntent | None:
             "agent please",
         }:
             return ReviewIntent.REQUEST
-    if _FRUSTRATION.search(phrase_key(text.replace("\u2019", "'"))):
+        if _FRUSTRATION.search(words) or _CONVERSATION_COMPLAINT.fullmatch(words):
+            complaint = True
+    if complaint:
         return ReviewIntent.FRUSTRATION
+    if _reminder(text):
+        for earlier in reversed(previous[-3:]):
+            if review_answer(earlier) is False:
+                break
+            if _reminder(earlier):
+                return ReviewIntent.FRUSTRATION
     return None
 
 

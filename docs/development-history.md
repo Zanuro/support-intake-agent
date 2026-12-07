@@ -1,5 +1,9 @@
 # Development history
 
+## December 7 intake follow-up
+
+Spanish and Portuguese intake now recovers explicit urgency and product damage when the model overlooks them, including corrections made during confirmation. Policy answers check quantities and units against cited shop articles. Summaries retain the submitted ticket reference, accepted customer name and urgency. A complaint about repeating information can prompt a human-review offer, which the customer can decline and continue. See the [evaluation notes](evaluation-notes.md) for measured outcomes and remaining gaps.
+
 ## Working in this repo (agentic workflow)
 
 | Step | Command / skill |

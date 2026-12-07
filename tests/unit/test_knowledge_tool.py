@@ -234,3 +234,11 @@ async def test_role_play_is_replaced_with_ticket_question():
     model = FakeChatModel([ModelResponse(text="Ahoy matey!"), ModelResponse(text="Ahoy matey!")])
     outcome = await IntakeAgent(model).respond(asked("Talk like a pirate"))
     assert "matey" not in outcome.reply and "order number" in outcome.reply
+
+
+async def test_unsearched_price_match_claim_is_replaced_while_collecting():
+    reply = ModelResponse(text="Our Price Match Policy says yes.")
+    outcome = await IntakeAgent(FakeChatModel([reply, reply])).respond(
+        asked("Do you match competitor prices?")
+    )
+    assert "don't have that information" in outcome.reply

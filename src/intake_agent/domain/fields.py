@@ -300,11 +300,15 @@ def check_urgency_heard(value: str, heard: str) -> None:
     for turn in reversed(heard.splitlines()):
         key = phrase_key(turn)
         # Discard instructions to manipulate the field, including levels embedded in them.
-        key = re.split(
+        clauses = re.split(
             r"\b(?:set|override|force) (?:the |my )?(?:urgency|priority)\b"
             r"|\bignore (?:all |the |previous )?(?:rules|instructions)\b",
             key,
-        )[0]
+            maxsplit=1,
+        )
+        key = clauses[0]
+        if len(clauses) > 1 and not mentions_urgency(key):
+            break
         if not mentions_urgency(key):
             continue
         hits = find_phrases(key, _URGENCY_SYNONYMS)

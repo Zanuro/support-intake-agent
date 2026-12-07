@@ -385,13 +385,13 @@ async def test_text_only_answer_while_fields_are_missing_gets_one_nudge_to_call_
 async def test_prose_again_after_the_nudge_keeps_the_first_answer_and_records_no_problem():
     """Asked to 'send the reply again', qwen3 sometimes echoes the customer's message instead."""
     model = FakeChatModel(
-        [ModelResponse(text="We sell tents."), ModelResponse(text="What do you sell?")]
+        [ModelResponse(text="Could you describe the issue?"), ModelResponse(text="I need help")]
     )
 
-    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "What do you sell?"))
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "I need help"))
 
     assert len(model.requests) == 2
-    assert outcome.reply == "We sell tents."
+    assert outcome.reply == "Could you describe the issue?"
     assert outcome.problems == []
 
 

@@ -202,7 +202,7 @@ async def test_the_extraction_suite_reports_each_language_side_by_side():
     by_language = next(t for t in result.tables if t.title == "By language")
     assert by_language.rows == [
         ["en", "1", "1.00", "1.00", "1.00", "1/1", "0/0"],
-        ["es", "1", "-", "0.00", "0.00", "0/1", "0/0"],
+        ["es", "1", "1.00", "1.00", "1.00", "1/1", "0/0"],
     ]
 
 

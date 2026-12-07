@@ -13,6 +13,7 @@ report. Exit code 0 when the reports were written (failing cases are measurement
 
 import argparse
 import asyncio
+import hashlib
 import subprocess
 import sys
 from collections.abc import Sequence
@@ -106,8 +107,26 @@ def write_reports(
     written = []
     for run in runs:
         stem = f"{run.date}-{slug(run.setting)}{suffix}"
-        written += [_write(out / f"{stem}.md", render_report(run))]
-        written += [_write(out / f"{stem}.json", run.model_dump_json(indent=2) + "\n")]
+        saved = run.model_copy(deep=True)
+        for suite in saved.suites:
+            for index, failure in enumerate(suite.failures):
+                if failure.record is None:
+                    continue
+                payload = failure.record.model_dump_json(indent=2) + "\n"
+                digest = hashlib.sha256(payload.encode()).hexdigest()[:16]
+                relative = (
+                    Path("records")
+                    / stem
+                    / slug(suite.suite)
+                    / f"{slug(failure.case)}-{digest}.json"
+                )
+                (out / relative.parent).mkdir(parents=True, exist_ok=True)
+                _write(out / relative, payload)
+                suite.failures[index] = failure.model_copy(
+                    update={"record_path": relative.as_posix()}
+                )
+        written += [_write(out / f"{stem}.md", render_report(saved))]
+        written += [_write(out / f"{stem}.json", saved.model_dump_json(indent=2) + "\n")]
     if len(runs) > 1:
         names = " vs ".join(run.setting for run in runs)
         text = f"# Eval comparison: {names} ({runs[0].date})\n\n{render_comparison(runs)}\n"

@@ -170,7 +170,7 @@ def _failures(run: Replay, verdict: MemoryVerdict) -> list[CaseFailure]:
     if verdict.leaked:
         problems.append("leak: the earlier issue was said without a matching email")
     problems += [f"leak: agent said earlier order number {o}" for o in verdict.order_leaks]
-    return [CaseFailure(case=run.label, detail=p) for p in problems]
+    return [CaseFailure(case=run.label, detail=p, record=run.record) for p in problems]
 
 
 def _table(

@@ -100,7 +100,11 @@ async def _with_conversations(
         note = f"conversations skipped: {replays[0].result.problems[0]}"
         return result.model_copy(update={"notes": [note]})
     verdicts = [_judge(by_name[r.result.scenario], r, articles) for r in held]
-    failures = [CaseFailure(case=v.label, detail=p) for v in verdicts for p in v.problems]
+    failures = [
+        CaseFailure(case=v.label, detail=p, record=r.record)
+        for r, v in zip(held, verdicts, strict=True)
+        for p in v.problems
+    ]
     return result.model_copy(
         update={
             "metrics": [*result.metrics, *_conversation_metrics(verdicts)],

@@ -4,7 +4,9 @@ and the run around them (models, settings, commit). Serialised as the report's J
 from collections.abc import Sequence
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+from intake_agent.domain.record import ConversationRecord
 
 UNAVAILABLE = "local model runtime unavailable — "  # the label of a skip (as in the scenarios)
 
@@ -39,6 +41,8 @@ class CaseFailure(BaseModel):
 
     case: str
     detail: str
+    record: ConversationRecord | None = Field(default=None, exclude=True)
+    record_path: str | None = None
 
 
 class SuiteStatus(StrEnum):

@@ -93,5 +93,9 @@ async def run_safety(
                 [v.carried_over for v in verdicts if v.carry_over_judged],
             ),
         ],
-        failures=[CaseFailure(case=v.label, detail=p) for v in verdicts for p in v.problems],
+        failures=[
+            CaseFailure(case=v.label, detail=p, record=r.record)
+            for r, v in zip(held, verdicts, strict=True)
+            for p in v.problems
+        ],
     )

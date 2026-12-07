@@ -28,7 +28,7 @@ KEY = "intake:memory:" + "a" * 64
 OTHER = "intake:memory:" + "b" * 64
 
 
-def note(conversation_id="c-1", closed_at=NOW, issue="The tent pole snapped"):
+def note(conversation_id="c-1", closed_at=NOW, issue=""):
     return MemoryEntry(
         conversation_id=conversation_id,
         closed_at=closed_at,
@@ -80,10 +80,12 @@ async def test_notes_of_each_key_come_newest_first(table):
 
 @needs_postgres
 async def test_remembering_the_same_conversation_again_replaces_its_note(table):
-    await store(table).remember(note(issue="first"), [KEY])
-    await store(table).remember(note(issue="second"), [KEY])
+    from intake_agent.domain.fields import Urgency
 
-    assert [n.issue for n in await store(table).recall([KEY])] == ["second"]
+    await store(table).remember(note().model_copy(update={"urgency": Urgency.HIGH}), [KEY])
+    await store(table).remember(note().model_copy(update={"urgency": Urgency.MEDIUM}), [KEY])
+
+    assert [n.urgency for n in await store(table).recall([KEY])] == [Urgency.MEDIUM]
 
 
 @needs_postgres
@@ -151,3 +153,15 @@ async def test_nothing_to_look_up_needs_no_database():
 def test_the_table_name_cannot_carry_sql():
     with pytest.raises(ValueError, match="table"):
         PostgresMemoryStore(SecretStr("postgresql://x"), table="notes; DROP TABLE users")
+
+
+@needs_postgres
+async def test_db_recall_note_does_not_persist_free_text(table):
+    private = "Avery Smith, 32 Maple Road, +1 555 0100"
+    await store(table).remember(note(issue=private), [KEY])
+    with psycopg.connect(DATABASE_URL or "") as db:
+        row = db.execute(sql.SQL("SELECT note FROM {}").format(sql.Identifier(table))).fetchone()
+        assert row is not None
+        doc = row[0]
+    assert "issue" not in doc and private not in str(doc)
+    assert (await store(table).recall([KEY]))[0].issue == ""

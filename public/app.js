@@ -36,6 +36,7 @@ const ui = {
   banner: el("banner"),
   modelName: el("model-name"),
   memoryNote: el("memory-note"),
+  eventNote: el("event-note"),
   status: el("status"),
   phase: el("phase"),
   fields: el("fields"),
@@ -735,6 +736,7 @@ async function checkHealth() {
     ui.modelName.textContent = health.chat_fallback_model
       ? `${health.chat_model}, falls back to ${health.chat_fallback_model}`
       : health.chat_model;
+    ui.eventNote.hidden = !health.event_archive_days;
     ui.memoryNote.hidden = !health.memory || health.memory === "off";
     setUpBotCheck(health.turnstile_site_key);
     return true;

@@ -105,6 +105,10 @@ class Settings(BaseSettings):
     turnstile_secret: SecretStr | None = None
     turnstile_timeout_s: float = Field(default=3.0, gt=0)  # slower = Turnstile down: fail open
     # Daily aggregate counters (TASK-033): off, or postgres (memory_database_url) for /api/stats.
+    event_archive: Literal["off", "postgres"] = "off"
+    archive_cron_secret: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("CRON_SECRET", "INTAKE_ARCHIVE_CRON_SECRET")
+    )
     stats: Literal["off", "postgres"] = "off"
     # Optional error reporting (TASK-033): Sentry's own variable names; empty DSN = off.
     sentry_dsn: SecretStr | None = Field(

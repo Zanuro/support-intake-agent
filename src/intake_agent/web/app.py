@@ -7,6 +7,7 @@ browser (nothing is stored on the server).
 
 import logging
 import math
+import secrets
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
@@ -24,6 +25,7 @@ from intake_agent.domain.record import ChannelKind, ConversationRecord, ErrorSta
 from intake_agent.error_log import record_error
 from intake_agent.session import SessionRunner, SessionSnapshot, SessionStep
 from intake_agent.speech import RecordedAudio, RecordingToText, SpeechError, Transcript
+from intake_agent.storage.port import StorageError
 from intake_agent.web.bot_check import BotCheck, NoBotCheck, Verdict
 from intake_agent.web.errors import (
     HTTP_BAD_REQUEST,
@@ -81,7 +83,12 @@ class Health(BaseModel):
     turnstile_site_key: str | None = None
     memory: str = "off"  # memory across sessions (PRD 005): off, files, postgres or upstash
     rate_limit: str = "memory"  # where the per-client limits are counted (TASK-033)
+    event_archive_days: int | None = None
     stats: str = "off"  # daily aggregate counters (TASK-033): off or postgres
+
+
+class ExpiringArchive(Protocol):
+    async def purge_expired(self) -> int: ...
 
 
 class RequestLimiter(Protocol):
@@ -107,6 +114,9 @@ class WebServices:
     bot_check: BotCheck = field(default_factory=NoBotCheck)
     # Daily aggregate counters (TASK-033); None = off (`/api/stats` says so).
     stats: StatsStore | None = None
+    archived_runner: Callable[[], AbstractAsyncContextManager[SessionRunner]] | None = None
+    archive_cleanup: ExpiringArchive | None = None
+    cron_secret: SecretStr | None = None
 
 
 def client_address(request: Request) -> str:
@@ -159,6 +169,7 @@ def create_app(services: WebServices) -> FastAPI:
     api = _Conversations(services)
     limited = [Depends(api.available), Depends(api.within_limit)]
     starting = [Depends(api.available), Depends(api.within_start_limit)]
+    app.add_api_route("/api/ops/expire-events", api.expire_events, methods=["GET"])
     app.add_api_route("/api/health", api.health, methods=["GET"])
     app.add_api_route(
         "/api/stats", api.stats, methods=["GET"], dependencies=[Depends(api.within_limit)]
@@ -202,6 +213,23 @@ class _Conversations:
         status = 200 if report.ok else HTTP_UNAVAILABLE
         return JSONResponse(report.model_dump(), status_code=status)
 
+    async def expire_events(self, request: Request) -> JSONResponse:
+        secret = self._services.cron_secret
+        header = request.headers.get("authorization", "")
+        if secret is None or not secrets.compare_digest(
+            header.encode(), f"Bearer {secret.get_secret_value()}".encode()
+        ):
+            raise RequestRefusedError(HTTP_FORBIDDEN, "forbidden", "Unauthorized.")
+        count = 0
+        if self._services.archive_cleanup is not None:
+            try:
+                count = await self._services.archive_cleanup.purge_expired()
+            except StorageError as exc:
+                raise RequestRefusedError(
+                    HTTP_UNAVAILABLE, "archive_unavailable", UNAVAILABLE
+                ) from exc
+        return JSONResponse({"deleted": count}, headers={"Cache-Control": "no-store"})
+
     async def stats(self) -> JSONResponse:
         """Aggregates only (`DayStats`), the last STATS_DAYS days, newest first."""
         report = StatsReport(enabled=False)
@@ -221,9 +249,11 @@ class _Conversations:
     async def start(self, request: Request, body: StartRequest | None = None) -> StepResponse:
         notes = notes_of(request)
         await self._check_bot(body.turnstile_token if body is not None else None, notes)
-        async with self._services.open_runner() as runner:
+        archived = self._services.archived_runner
+        async with (archived or self._services.open_runner)() as runner:
             models = {"stt": self._services.recogniser.model_id}
             step = await runner.start(ChannelKind.TEXT, models=models)
+        step.snapshot.archive_events = archived is not None
         return self._respond(step, None, notes)
 
     async def _check_bot(self, token: str | None, notes: RequestNotes) -> None:
@@ -240,14 +270,16 @@ class _Conversations:
         _check_message(body.text)
         snapshot = self._snapshot_in(body.token)
         before = snapshot.model_copy(deep=True)  # the runner changes the snapshot it is given
-        async with self._services.open_runner() as runner:
+        opener = self._services.archived_runner if snapshot.archive_events else None
+        async with (opener or self._services.open_runner)() as runner:
             step = await runner.step(snapshot, Utterance(text=body.text, stt=body.stt))
         return self._respond(step, before, notes_of(request))
 
     async def end(self, request: Request, body: EndRequest) -> StepResponse:
         snapshot = self._snapshot_in(body.token)
         before = snapshot.model_copy(deep=True)
-        async with self._services.open_runner() as runner:
+        opener = self._services.archived_runner if snapshot.archive_events else None
+        async with (opener or self._services.open_runner)() as runner:
             step = await runner.end(snapshot)
         return self._respond(step, before, notes_of(request))
 
@@ -308,6 +340,8 @@ class _Conversations:
     def _respond(
         self, step: SessionStep, before: SessionSnapshot | None, notes: RequestNotes
     ) -> StepResponse:
+        if before is not None:
+            step.snapshot.archive_events = before.archive_events
         notes.step(before, step.snapshot)
         token = session_token.encode(step.snapshot, self._secret, self._services.clock.now())
         closed = step.snapshot.state.closed

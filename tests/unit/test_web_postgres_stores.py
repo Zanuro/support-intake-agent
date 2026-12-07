@@ -163,3 +163,112 @@ async def test_an_unreachable_stats_database_is_a_store_error_without_the_passwo
         await store.read(TODAY)
 
     assert "sup3r-secret-pw" not in str(raised.value)
+
+
+@needs_postgres
+async def test_event_archive_keeps_closed_events_across_instances_without_free_text(table):
+    from pathlib import Path
+
+    from intake_agent.domain.record import ConversationRecord
+    from intake_agent.storage.archive import private_record
+    from intake_agent.storage.port import StorageError
+    from intake_agent.web.postgres_stores import PostgresEventArchive
+
+    url = SecretStr(DATABASE_URL or "")
+    secret = SecretStr("private-test-key")
+    closed = ConversationRecord.model_validate_json(
+        await asyncio.to_thread(Path("public/demo/records/happy_path.json").read_bytes)
+    )
+    closed.started_at = datetime.now(UTC)
+    early = closed.model_copy(deep=True)
+    from intake_agent.domain.intake_state import ConversationStatus
+
+    early.summary = None
+    early.ended_at = None
+    early.close_reason = None
+    early.status = ConversationStatus.IN_PROGRESS
+    early.turns = early.turns[:1]
+    early.field_events = []
+    first = PostgresEventArchive(url, secret, table=table)
+    assert await first.save(early)
+    restarted = PostgresEventArchive(url, secret, table=table)
+    before_summary = closed.model_copy(update={"summary": None})
+    await restarted.save(before_summary)
+    await restarted.save(closed)
+    await restarted.save(closed)
+    with pytest.raises(StorageError):
+        await restarted.save(early)
+    async with await psycopg.AsyncConnection.connect(url.get_secret_value()) as db:
+        cursor = await db.execute(
+            sql.SQL("SELECT archive_id, events FROM {}").format(sql.Identifier(table))
+        )
+        rows = await cursor.fetchall()
+    assert len(rows) == 1
+    key, events = rows[0]
+    assert len(key) == 64 and key != closed.conversation_id
+    assert events == private_record(closed).model_dump(mode="json")
+
+    async with await psycopg.AsyncConnection.connect(url.get_secret_value(), autocommit=True) as db:
+        await db.execute(
+            sql.SQL("INSERT INTO {} VALUES (%s, now() - interval '1 minute', %s)").format(
+                sql.Identifier(table)
+            ),
+            ("expired", "{}"),
+        )
+    assert await restarted.purge_expired() == 1
+    assert await restarted.purge_expired() == 0
+
+
+@needs_postgres
+def test_web_stores_new_sessions_as_private_events_and_protects_cleanup():
+    from fastapi.testclient import TestClient
+    from psycopg.conninfo import make_conninfo
+
+    from intake_agent.config import Settings
+    from intake_agent.web.composition import app_from_settings
+
+    schema = f"intake_archive_test_{uuid.uuid4().hex[:12]}"
+    with psycopg.connect(DATABASE_URL or "", autocommit=True) as db:
+        db.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+        try:
+            url = make_conninfo(DATABASE_URL or "", options=f"-c search_path={schema}")
+            settings = Settings(
+                use_fakes=True, session_secret=SecretStr("local-test-only")
+            ).model_copy(
+                update={
+                    "event_archive": "postgres",
+                    "memory_database_url": SecretStr(url),
+                    "archive_cron_secret": SecretStr("private-cron"),
+                }
+            )
+            web = TestClient(app_from_settings(settings))
+            assert web.get("/api/health").json()["event_archive_days"] == 90
+            first = web.post("/api/start").json()
+            message = "My name is Avery, my email is avery@example.com, my order is NG-482913."
+            turn = web.post("/api/turn", json={"token": first["token"], "text": message}).json()
+            assert turn["token"]
+            table = sql.Identifier(schema, "intake_conversation_events")
+            scan = sql.SQL("SELECT events, expires_at FROM {}").format(table)
+            partial = db.execute(scan).fetchone()
+            assert partial and len(partial[0]["turns"]) >= 3
+            closing = web.post("/api/end", json={"token": turn["token"]}).json()
+            assert closing["record"]["ended_at"]
+            row = db.execute(scan).fetchone()
+            assert row and row[0]["summarised"] and row[0]["status"] == closing["record"]["status"]
+            assert "Avery" not in str(row) and "avery@" not in str(row) and "482913" not in str(row)
+            assert len(row[0]["turns"]) == len(closing["record"]["turns"])
+            # Existing browser-only tokens continue privately after the operator enables archiving.
+            old = TestClient(
+                app_from_settings(settings.model_copy(update={"event_archive": "off"}))
+            )
+            old_token = old.post("/api/start").json()["token"]
+            assert web.post("/api/end", json={"token": old_token}).is_success
+            assert len(db.execute(scan).fetchall()) == 1
+            db.execute(sql.SQL("UPDATE {} SET expires_at = now()").format(table))
+            assert web.get("/api/ops/expire-events").status_code == 403
+            assert web.get(
+                "/api/ops/expire-events", headers={"Authorization": "Bearer private-cron"}
+            ).json() == {"deleted": 1}
+            assert db.execute(scan).fetchall() == []
+        finally:
+            db.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))

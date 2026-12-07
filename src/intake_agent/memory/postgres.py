@@ -52,7 +52,9 @@ class PostgresMemoryStore:
         ).format(self._table)
         notes = await self._run(lambda c: _notes(c, query, (list(keys), list(keys))))
         try:
-            return _NOTES.validate_python(notes)
+            return [
+                entry.model_copy(update={"issue": ""}) for entry in _NOTES.validate_python(notes)
+            ]
         except ValidationError as exc:
             message = f"stored notes are unreadable ({exc.error_count()} errors)"
             raise MemoryBadDataError(message) from exc
@@ -71,7 +73,7 @@ class PostgresMemoryStore:
             "ORDER BY closed_at DESC OFFSET %s))"
         ).format(table=self._table)
         oldest = entry.closed_at - self._retention.max_age
-        note = entry.model_dump_json()
+        note = entry.model_dump_json(exclude={"issue"})
 
         async def write(connection: psycopg.AsyncConnection) -> None:
             async with connection.transaction():

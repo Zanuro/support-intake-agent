@@ -71,6 +71,7 @@ class SessionSnapshot(BaseModel):
 
     record: ConversationRecord
     state: IntakeState
+    archive_events: bool = False  # signed at start; older browser sessions keep their storage mode
     saving: SavingState = SavingState()  # e.g. saves moved to the fallback store
 
 

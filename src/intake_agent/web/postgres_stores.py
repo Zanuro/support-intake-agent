@@ -7,14 +7,18 @@ message with the error class and SQLSTATE only: the URL holds the password.
 """
 
 import asyncio
+import hmac
 import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import psycopg
 from psycopg import sql
 from pydantic import SecretStr
 
+from intake_agent.domain.record import ConversationRecord
+from intake_agent.storage.archive import private_record
+from intake_agent.storage.port import StorageError
 from intake_agent.web.ratelimit import DEFAULT_TIMEOUT_S, Counter, RateLimitStoreError
 from intake_agent.web.stats import MetricCount, StatsStoreError
 
@@ -177,3 +181,79 @@ def _described(error: psycopg.Error) -> str:
     repeat the URL."""
     state = getattr(error, "sqlstate", None)
     return f"{type(error).__name__}" + (f" (SQLSTATE {state})" if state else "")
+
+
+EVENT_RETENTION_DAYS = 90
+
+
+class PostgresEventArchive:
+    """An archive of validated, structured events. The full record never enters SQL."""
+
+    def __init__(
+        self,
+        url: SecretStr,
+        secret: SecretStr,
+        *,
+        table: str = "intake_conversation_events",
+        timeout_s: float = DEFAULT_TIMEOUT_S,
+    ) -> None:
+        self._table = _table(table)
+        self._secret = secret
+        schema = [
+            sql.SQL(
+                "CREATE TABLE IF NOT EXISTS {} (archive_id text PRIMARY KEY, "
+                "expires_at timestamptz NOT NULL, events jsonb NOT NULL)"
+            ).format(self._table),
+            sql.SQL("CREATE INDEX IF NOT EXISTS {} ON {} (expires_at)").format(
+                _table(f"{table}_expiry"), self._table
+            ),
+        ]
+        self._db = _Database(url, timeout_s, schema)
+
+    async def save(self, record: ConversationRecord) -> str:
+        key = hmac.digest(
+            self._secret.get_secret_value().encode(),
+            f"nimbus-event-archive:{record.conversation_id}".encode(),
+            "sha256",
+        ).hex()
+        expires = record.started_at + timedelta(days=EVENT_RETENTION_DAYS)
+        events = private_record(record)
+        statement = sql.SQL(
+            "INSERT INTO {} AS saved (archive_id, expires_at, events) "
+            "SELECT %s, %s, %s::jsonb WHERE %s > CURRENT_TIMESTAMP "
+            "ON CONFLICT (archive_id) DO UPDATE SET events = EXCLUDED.events "
+            "WHERE (saved.events->>'status' = 'in_progress' "
+            "OR saved.events->>'status' = EXCLUDED.events->>'status') "
+            "AND (EXCLUDED.events->'turns') @> (saved.events->'turns') "
+            "AND (EXCLUDED.events->'field_events') @> (saved.events->'field_events') "
+            "AND (EXCLUDED.events->'error_stages') @> (saved.events->'error_stages') "
+            "AND ((saved.events->>'summarised')::boolean = false "
+            "OR (EXCLUDED.events->>'summarised')::boolean) RETURNING events"
+        ).format(self._table)
+
+        async def write(connection: psycopg.AsyncConnection) -> bool:
+            cursor = await connection.execute(
+                statement, (key, expires, events.model_dump_json(), expires)
+            )
+            stored = await cursor.fetchone()
+            return stored is not None and stored[0] == events.model_dump(mode="json")
+
+        try:
+            saved = await self._db.run(write)
+        except _DatabaseError as exc:
+            raise StorageError(f"event archive {exc}") from exc
+        if not saved:
+            raise StorageError("Event archive refused an expired, stale or conflicting update.")
+        return "postgres-events"
+
+    async def purge_expired(self) -> int:
+        async def purge(connection: psycopg.AsyncConnection) -> int:
+            cursor = await connection.execute(
+                sql.SQL("DELETE FROM {} WHERE expires_at <= CURRENT_TIMESTAMP").format(self._table)
+            )
+            return cursor.rowcount
+
+        try:
+            return await self._db.run(purge)
+        except _DatabaseError as exc:
+            raise StorageError(f"event archive cleanup {exc}") from exc

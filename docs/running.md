@@ -282,3 +282,15 @@ message text, order numbers, emails or the client IP (the same rule as `errors[]
 ### Resume an unfinished ticket
 
 When the agent recognizes an unfinished case, it asks whether to continue. Confirming restores the saved category and urgency where the new ticket still lacks them. The 30-day recall note contains only limited details. To restore all fields, choose **Resume from JSON** and select your downloaded unfinished record. The browser sends the draft fields and language. The server validates the values and asks for the next missing detail or reads back a complete draft for fresh confirmation. The terminal accepts the same file with `uv run python -m intake_agent --resume path/to/record.json`, including with `--voice`.
+
+
+### Human review
+
+Ask to speak to a human, or accept the offer after expressing frustration. With the Neon event archive enabled, the response includes a review reference. Each request appears once in the private operator queue. A reviewer can list and resolve requests with database access:
+
+```bash
+uv run python -m intake_agent.web.review_queue list
+uv run python -m intake_agent.web.review_queue resolve REV-0123456789ABCDEF
+```
+
+Set `DATABASE_URL` to an operator connection. The queue contains the reference, timestamp, category and urgency. Resolved requests disappear from the pending list. The event archive’s existing 90-day expiry also removes its review entry. The fictional demo has no staffed live chat or outbound callback channel. A local session writes the request into the customer’s own record.

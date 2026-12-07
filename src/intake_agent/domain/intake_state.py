@@ -35,6 +35,7 @@ class ConversationStatus(StrEnum):
 class CloseReason(StrEnum):
     """Why the conversation closed; stored in the record next to `status`."""
 
+    HUMAN_REVIEW = "human_review"
     CONFIRMED = "confirmed"
     REASK_CAP = "reask_cap"
     TURN_CAP = "turn_cap"
@@ -55,6 +56,7 @@ class EndReason(StrEnum):
 
 
 _STATUS_BY_REASON = {
+    CloseReason.HUMAN_REVIEW: ConversationStatus.INCOMPLETE,
     CloseReason.CONFIRMED: ConversationStatus.COMPLETE,
     CloseReason.REASK_CAP: ConversationStatus.INCOMPLETE,
     CloseReason.TURN_CAP: ConversationStatus.INCOMPLETE,
@@ -123,6 +125,7 @@ class IntakeState(BaseModel):
     # The read-back was the last thing the customer heard (set when it is given, cleared when
     # the customer answers). Only the turn that answers it may confirm: a yes after any other
     # agent reply (say, the model claiming a change it never saved) confirms nothing.
+    review_offered: bool = False
     awaiting_confirmation: bool = False
     answers_read_back: bool = False  # the current customer turn is the answer to the read-back
     close_reason: CloseReason | None = None
@@ -378,6 +381,10 @@ class IntakeState(BaseModel):
                 "every required field is valid: read the ticket back and ask to confirm instead",
             )
         return self._close(CloseReason(reason.value))
+
+    def request_review(self) -> "IntakeState":
+        self._require_open()
+        return self._close(CloseReason.HUMAN_REVIEW)
 
     def input_ended(self) -> "IntakeState":
         """The channel closed (EOF, Ctrl-C): the customer is gone."""

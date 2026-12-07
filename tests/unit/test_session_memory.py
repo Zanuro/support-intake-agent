@@ -461,3 +461,70 @@ async def test_terminal_resumes_customer_owned_record_with_full_wording():
     assert resumed.ticket.order_number == "NG-123456"
     assert resumed.previous_conversation_ids == [old.conversation_id]
     assert resumed.conversation_id != old.conversation_id
+
+
+async def test_frustration_offers_human_help_and_yes_routes_instead_of_submitting():
+    world = World()
+    runner = world.runner()
+    step = await runner.start(ChannelKind.TEXT)
+    for said in FIRST_CONVERSATION[:-1]:
+        step = await runner.step(step.snapshot, said)
+    offered = await runner.step(step.snapshot, "I'm really frustrated")
+    assert "human" in offered.replies[-1]
+    assert offered.snapshot.record.ticket is None
+    yes = await runner.step(offered.snapshot, "yes")
+    assert yes.snapshot.record.close_reason == "human_review"
+    assert yes.snapshot.record.ticket is None
+    assert yes.snapshot.record.draft.urgency == "high"
+
+
+async def test_direct_human_request_routes_without_requiring_ticket_fields():
+    for text in (
+        "I want to speak to a human",
+        "Quiero hablar con una persona",
+        "Quero falar com um atendente",
+    ):
+        runner = World().runner()
+        step = await runner.start(ChannelKind.TEXT)
+        result = await runner.step(step.snapshot, text)
+        assert result.snapshot.record.close_reason == "human_review"
+        assert result.snapshot.record.draft.urgency is None
+
+
+async def test_declining_human_review_keeps_draft_for_confirmation():
+    runner = World().runner()
+    step = await runner.start(ChannelKind.TEXT)
+    for said in FIRST_CONVERSATION[:-1]:
+        step = await runner.step(step.snapshot, said)
+    offer = await runner.step(step.snapshot, "I'm fed up")
+    declined = await runner.step(offer.snapshot, "no thanks")
+    assert declined.snapshot.record.close_reason is None
+    assert "read your ticket back" in declined.replies[-1]
+    assert (await runner.step(declined.snapshot, "yes")).snapshot.record.ticket is not None
+
+
+async def test_order_in_frustration_message_is_kept_before_handoff_offer():
+    runner = World().runner()
+    step = await runner.start(ChannelKind.TEXT)
+    step = await runner.step(step.snapshot, "I'm frustrated. My order number is NG-123456.")
+    assert step.snapshot.record.draft.order_number == "NG-123456"
+    assert "human" in step.replies[-1]
+
+
+async def test_negated_request_does_not_escalate_or_offer():
+    for text in (
+        "I don't want to speak to a human",
+        "I'm not frustrated",
+        "No quiero hablar con una persona",
+    ):
+        runner = World().runner()
+        step = await runner.start(ChannelKind.TEXT)
+        result = await runner.step(step.snapshot, text)
+        assert not result.snapshot.state.closed and not result.snapshot.state.review_offered
+
+
+async def test_short_portuguese_frustration_is_acknowledged_in_portuguese():
+    runner = World().runner()
+    step = await runner.start(ChannelKind.TEXT)
+    offer = await runner.step(step.snapshot, "Estou frustrado")
+    assert "pessoa" in offer.replies[0]

@@ -33,6 +33,9 @@ def table():
     name = f"intake_ops_test_{uuid.uuid4().hex[:12]}"
     yield name
     with psycopg.connect(DATABASE_URL or "", autocommit=True) as connection:
+        connection.execute(
+            sql.SQL("DROP TABLE IF EXISTS {}").format(sql.Identifier(f"{name}_reviews"))
+        )
         connection.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(sql.Identifier(name)))
 
 
@@ -270,5 +273,60 @@ def test_web_stores_new_sessions_as_private_events_and_protects_cleanup():
                 "/api/ops/expire-events", headers={"Authorization": "Bearer private-cron"}
             ).json() == {"deleted": 1}
             assert db.execute(scan).fetchall() == []
+            handoff = web.post("/api/start").json()
+            frustrated = web.post(
+                "/api/turn", json={"token": handoff["token"], "text": "I am frustrated"}
+            ).json()
+            closed = web.post(
+                "/api/turn", json={"token": frustrated["token"], "text": "yes please"}
+            ).json()
+            assert closed["record"]["close_reason"] == "human_review"
+            from intake_agent.web.review_queue import ReviewQueue
+
+            queue = ReviewQueue(SecretStr(url))
+            (review,) = asyncio.run(queue.pending())
+            assert review.reference in closed["replies"][0]
+            assert asyncio.run(queue.resolve(review.reference))
+            assert asyncio.run(queue.pending()) == []
         finally:
             db.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+
+
+@needs_postgres
+async def test_human_queue_survives_retry_resolution_and_expires_with_archive(table):
+    from pathlib import Path
+
+    from intake_agent.domain.handoff import review_reference
+    from intake_agent.domain.intake_state import CloseReason, ConversationStatus
+    from intake_agent.domain.record import ConversationRecord
+    from intake_agent.web.postgres_stores import PostgresEventArchive
+    from intake_agent.web.review_queue import ReviewQueue
+
+    url = SecretStr(DATABASE_URL or "")
+    store = PostgresEventArchive(url, SecretStr("test"), table=table)
+    record = ConversationRecord.model_validate_json(
+        await asyncio.to_thread(Path("public/demo/records/happy_path.json").read_bytes)
+    )
+    record.started_at = datetime.now(UTC)
+    record.close_reason = CloseReason.HUMAN_REVIEW
+    record.status = ConversationStatus.INCOMPLETE
+    record.ticket = None
+    await store.save(record)
+    await store.save(record)
+    queue = ReviewQueue(url, table=table)
+    ref = review_reference(record.conversation_id)
+    rows = await queue.pending()
+    assert [r.reference for r in rows] == [ref]
+    assert record.draft.description and record.draft.description not in rows[0].model_dump_json()
+    assert await queue.resolve(ref)
+    await store.save(record)
+    assert await queue.pending() == []
+    assert await queue.resolve(ref)  # safe to retry
+    assert not await queue.resolve("REV-0000000000000000")
+    async with await psycopg.AsyncConnection.connect(url.get_secret_value(), autocommit=True) as db:
+        await db.execute(sql.SQL("UPDATE {} SET expires_at = now()").format(sql.Identifier(table)))
+        assert await store.purge_expired() == 1
+        check = await db.execute(
+            sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(f"{table}_reviews"))
+        )
+        assert await check.fetchone() == (0,)

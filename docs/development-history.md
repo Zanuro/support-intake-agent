@@ -69,3 +69,5 @@ TASK-043 added a 90-day Neon archive of structured per-turn events, an authentic
 The [final local-model evaluation](evals/2026-12-07-qwen3-8b.md) covers all ten suites and retains the synthetic session records linked from failures. The [browser walkthrough](recording-demos.md) was re-recorded on the deployed version with the 90-day event notice and structured recall notes.
 
 TASK-045 added consent-based resume for an unfinished case and full draft import from the customer’s downloaded or local record.
+
+TASK-046 added customer-requested human review and a private operator queue. Frustration offers review, and a clear acceptance is kept separate from ticket confirmation.

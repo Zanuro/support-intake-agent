@@ -92,6 +92,8 @@ def closing_line(
         spelled = _spell(ticket_id)
         closing = line(Line.CLOSING_CONFIRMED, language, ticket_id=ticket_id, spelled=spelled)
         return " ".join([*_added_lines(added or {}, language), closing])
+    if reason is CloseReason.HUMAN_REVIEW:
+        return line(Line.REVIEW_LOCAL, language)
     if reason is CloseReason.MODEL_FAILURE:
         return line(Line.MODEL_FAILURE_GOODBYE, language)
     why = line(_WHY_WE_STOP[reason], language)

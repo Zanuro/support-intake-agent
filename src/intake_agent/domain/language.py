@@ -92,6 +92,11 @@ def detect_language(text: str) -> Language | None:
     """The language this text is clearly written in, or None when it isn't clear."""
     lowered = unicodedata.normalize("NFC", text.lower())
     lowered = re.sub(r"[\w.+%-]+@[\w.-]+|\b(?:ng|tkt)-[a-z0-9]+\b", " ", lowered)
+    # These short first-person complaints contain only one language-specific word.
+    if re.fullmatch(r"\s*estou\s+frustrad[oa][.! ]*", lowered):
+        return Language.PT
+    if re.fullmatch(r"\s*estoy\s+frustrad[oa][.! ]*", lowered):
+        return Language.ES
     ranked = sorted(((_score(lowered, lang), lang) for lang in Language), reverse=True)
     (best, language), (runner_up, _) = ranked[0], ranked[1]
     threshold = 1 if len(_WORD.findall(lowered)) >= 4 else MIN_SCORE

@@ -82,6 +82,14 @@ def _undouble(word: str) -> str:
 def tokens(text: str) -> list[str]:
     """Search keys of `text`: lowercase words without apostrophes, stopwords dropped, stemmed."""
     plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    # Matching prices is a different policy from refunding an item's price. Keep that
+    # intent together in queries and sources so either wording finds an actual policy.
+    plain = re.sub(
+        r"\b(?:price[ -]match(?:ing|es)?|match(?:ing)? (?:competitors?'? )?prices?)\b",
+        "pricematch",
+        plain,
+        flags=re.I,
+    )
     words = _WORD.findall(plain.lower().replace("'", "").replace(RIGHT_QUOTE, ""))
     return [stem(word) for word in words if word not in STOPWORDS]
 

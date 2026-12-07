@@ -10,7 +10,12 @@ from pydantic import BaseModel, ConfigDict
 
 from intake_agent.domain.fields import SPECS_BY_NAME, FieldName
 from intake_agent.domain.ticket import FieldResult, ProposedValues, TicketDraft, apply, missing
-from intake_agent.domain.utterances import is_clear_yes, is_plain_yes, stated_values
+from intake_agent.domain.utterances import (
+    arrival_category,
+    is_clear_yes,
+    is_plain_yes,
+    stated_values,
+)
 
 
 class Phase(StrEnum):
@@ -234,13 +239,20 @@ class IntakeState(BaseModel):
 
     def save_stated_values(self) -> tuple["IntakeState", list[FieldResult]]:
         """Recover unambiguous fields through the normal validator after the model's turn."""
+        candidates = stated_values(self.utterance)
+        if not self.answers_read_back:
+            candidates = {
+                field: value
+                for field, value in candidates.items()
+                if field in {FieldName.ORDER_NUMBER, FieldName.CUSTOMER_NAME}
+                or (field == FieldName.CONTACT_EMAIL and self.draft.contact_email is None)
+            }
+        if self.draft.category is None and (category := arrival_category(self.utterance)):
+            candidates.setdefault(FieldName.CATEGORY, category)
         stated = {
             field: value
-            for field, value in stated_values(self.utterance).items()
-            if (
-                self.answers_read_back or field in {FieldName.ORDER_NUMBER, FieldName.CUSTOMER_NAME}
-            )
-            and (field != FieldName.ORDER_NUMBER or self.draft.order_number is None)
+            for field, value in candidates.items()
+            if (field != FieldName.ORDER_NUMBER or self.draft.order_number is None)
             and getattr(self.draft, field.value) != value
             and not any(
                 r.field == field and r.proposed == value and not r.accepted

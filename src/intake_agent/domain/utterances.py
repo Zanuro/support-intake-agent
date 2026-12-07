@@ -10,9 +10,12 @@ from collections.abc import Callable
 from intake_agent.domain.fields import (
     ARTICLES,
     FieldName,
+    InvalidFieldValueError,
     category_mentions,
     emails_in,
+    normalise_contact_email,
     phrase_key,
+    prefixed_orders,
 )
 
 
@@ -182,16 +185,40 @@ def stated_category(utterance: str) -> str | None:
     return categories.pop() if len(categories) == 1 else None
 
 
+def arrival_category(utterance: str) -> str | None:
+    """An explicit condition on arrival, such as 'chegou quebrada' or 'llegó rota'."""
+    if "?" in utterance:
+        return None
+    key = phrase_key(utterance)
+    if re.search(r"\b(?:no|nao|nunca) (?:chegou|llego)\b", key):
+        return None
+    match = re.search(r"\b(?:chegou|llego) ([a-z]+)\b", key)
+    if match is None:
+        return None
+    categories = {c.value for _, _, c in category_mentions(match[1])}
+    return categories.pop() if len(categories) == 1 else None
+
+
 def stated_email(utterance: str) -> str | None:
     """'Yes, and my email is dana@example.com' → 'dana@example.com'; None for a question, or not
     exactly one whole typed address (TASK-031)."""
     if "?" in utterance:
         return None
     found = emails_in(utterance)
+    if not found and (
+        intro := re.search(
+            r"\b(?:my (?:e-?mail|email address) is|mi (?:correo|e-?mail) es|meu e-?mail [eé])\s+",
+            utterance,
+            re.I,
+        )
+    ):
+        try:
+            return normalise_contact_email(utterance[intro.end() :].strip())
+        except InvalidFieldValueError:
+            return None
     return found.pop() if len(found) == 1 else None
 
 
-_ORDER = re.compile(r"\bNG-\d{6}\b", re.I)
 _NAME_INTRO = re.compile(r"\b(?:my name is|me llamo|meu nome [eé]|mi nombre es|me chamo)\s+", re.I)
 _NAME = re.compile(r"[^\W\d_]+(?:[\u2019'-][^\W\d_]+)*(?: [^\W\d_]+(?:[\u2019'-][^\W\d_]+)*){0,3}")
 
@@ -204,7 +231,7 @@ def repair_spoken_order(text: str, language: str | None) -> str:
 
 
 def stated_order(utterance: str) -> str | None:
-    orders = set(_ORDER.findall(utterance.upper()))
+    orders = prefixed_orders(utterance)
     return orders.pop() if len(orders) == 1 and "?" not in utterance else None
 
 

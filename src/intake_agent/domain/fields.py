@@ -125,6 +125,30 @@ def _digit_runs(text: str) -> list[str]:
     return runs
 
 
+def prefixed_orders(text: str) -> set[str]:
+    """Collect complete, explicitly prefixed order numbers, including dictated digit groups."""
+    words = re.sub(r"\bng(?=\d)", "ng ", phrase_key(text)).split()
+    found: set[str] = set()
+    for i, word in enumerate(words):
+        if word == "ng":
+            start = i + 1
+        elif words[i : i + 2] in (["n", "g"], ["ene", "ge"]):
+            start = i + 2
+        else:
+            continue
+        digits = ""
+        for part in words[start:]:
+            if part.isdigit():
+                digits += part
+            elif part in _SPOKEN_DIGITS:
+                digits += _SPOKEN_DIGITS[part]
+            else:
+                break
+        if len(digits) == ORDER_NUMBER_DIGITS:
+            found.add(f"NG-{digits}")
+    return found
+
+
 def check_order_number_heard(value: str, heard: str) -> None:
     """The model may only propose an order number the customer said (typed or spoken)."""
     digits = value.removeprefix("NG-")

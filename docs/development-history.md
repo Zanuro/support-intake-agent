@@ -59,3 +59,5 @@ TASK-036 added provisional local transcripts, streaming Ollama output, first-sen
 TASK-037 added rubric-based summary judging and saved the full synthetic session records for failed conversation evaluations. TASK-038 aligned extraction scoring with the deployed field-recovery logic and tightened checks on unsupported policy replies and urgency changes.
 
 TASK-039 refreshed the [voice and web demos](recording-demos.md). The voice recorder now joins the actual sentence-level reply audio for each turn. The browser walkthrough follows two confirmed production tickets and shows recall after an unnamed correction.
+
+TASK-041 followed up on the first full real-model evaluation. Price matching is indexed as its own policy topic, an empty search still gets an answer when the model uses its last call, and a warranty-period search finds the coverage article. The field-recovery path now handles complete dictated order numbers, an explicitly spoken email, and a damaged condition stated on arrival in Spanish or Portuguese. The speech report shows both the raw order transcription and the result of the product's prefix repair.

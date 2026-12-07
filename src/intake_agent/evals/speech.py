@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict
 
 from intake_agent.channels.spoken import speakable
 from intake_agent.config import Settings
+from intake_agent.domain.utterances import repair_spoken_order
 from intake_agent.evals.datasets import RoundTripValue, SpeechClip, SpeechDataset
 from intake_agent.evals.metrics import (
     heard_back,
@@ -173,6 +174,14 @@ def _metrics(
             "order_exact_rate",
             "Order number heard exactly",
             [order_number_in(c.heard) == c.clip.order_number for c in with_order],
+        ),
+        share(
+            "order_after_repair_rate",
+            "Order number exact after the intake prefix repair",
+            [
+                order_number_in(repair_spoken_order(c.heard, c.language)) == c.clip.order_number
+                for c in with_order
+            ],
         ),
         share(
             "order_digits_rate",

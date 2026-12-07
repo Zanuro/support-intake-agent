@@ -23,13 +23,9 @@ from intake_agent.knowledge.port import Passage
 K1 = 1.2
 B = 0.75
 TITLE_BOOST = 2  # title and tag words count this many times in each chunk of the article
-# Below this BM25 score a passage is not a match (tuned on evals/datasets/knowledge.json, which
-# has no held-out split: off-topic questions score 0-4, one-word topic queries such as "warranty"
-# 3.4, full questions 5-17). Recall first: a weak passage that gets through is judged by the model,
-# which is told to answer only when the passages answer the question; a missed article can't be.
-# A coverage floor (share of the question's IDF weight matched) was tried and dropped: it rejected
-# "Denver weather" but also model-written queries such as "refund processing time".
-MIN_SCORE = 3.3
+# Single-word topics have less evidence than full questions ("warranty" scores about 3.4).
+MIN_SCORE = 4.0
+SINGLE_TOPIC_FLOOR = 3.3
 MIN_STEM_LENGTH = 3
 
 _STOPWORD_LINES = (
@@ -115,13 +111,17 @@ class BM25KnowledgeBase:
         self._idf = {term: _idf(count, df) for term, df in document_frequency.items()}
 
     def search(self, query: str, k: int) -> list[Passage]:
-        terms = set(tokens(query)) & self._idf.keys()
+        query_terms = set(tokens(query))
+        floor = (
+            min(SINGLE_TOPIC_FLOOR, self._min_score)
+            if len(query_terms) == 1 and self._min_score == MIN_SCORE
+            else self._min_score
+        )
+        terms = query_terms & self._idf.keys()
         if not terms:
             return []
         scored = [(self._score(chunk, terms), index) for index, chunk in enumerate(self._chunks)]
-        ranked = sorted(
-            (pair for pair in scored if pair[0] >= self._min_score), key=lambda p: (-p[0], p[1])
-        )
+        ranked = sorted((pair for pair in scored if pair[0] >= floor), key=lambda p: (-p[0], p[1]))
         passages: list[Passage] = []
         counts: Counter[str] = Counter()
         for score, index in ranked:

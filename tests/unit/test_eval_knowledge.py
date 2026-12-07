@@ -62,14 +62,12 @@ async def test_retrieval_reports_hit_at_1_hit_at_3_and_no_match_with_each_miss(t
     found = metrics(result)
     assert found["retrieval_hit_at_1"] == (0.5, "1/2")
     assert found["retrieval_hit_at_3"][1] in {"1/2", "2/2"}
-    assert found["retrieval_no_match"] == (0.5, "1/2")
+    assert found["retrieval_no_match"] == (1.0, "2/2")
     details = [f.detail for f in result.failures]
     assert any(
         d.startswith("mislabelled: expected return-policy, got refund-policy") for d in details
     )
-    assert any(
-        d.startswith("weather: expected no match, got shipping-and-tracking") for d in details
-    )
+    assert not any(d.startswith("weather:") for d in details)
 
 
 async def test_a_question_mid_intake_is_judged_on_lookup_citation_numbers_and_completion(tmp_path):

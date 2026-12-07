@@ -1,5 +1,9 @@
 # Evaluation notes
 
+## December 7 retrieval and language checks
+
+The expanded detector identified 60 of 69 held-out utterances correctly, including identifier-only turns and unsupported languages. These cases are tagged `held_out` in the language dataset. The retrieval calibration used four supported questions (warranty, a double charge, forgotten password, wet tent care) and four unsupported ones (annual clearance, affiliate commissions, birthday coupons, redeeming miles). A floor of 4.0 removed the clearance false positive. A single-term floor of 3.3 preserved the warranty result. Subsequent full-suite measurements include the held-out detector cases.
+
 ## Evaluation results
 
 `make eval` runs ten suites on labelled data in [evals/datasets/](../evals/datasets/) and writes dated

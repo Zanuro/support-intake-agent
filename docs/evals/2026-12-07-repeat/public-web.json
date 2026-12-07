@@ -1,0 +1,105 @@
+{
+  "provider": "qwen/qwen3.8-27b",
+  "channel": "production web text",
+  "cases": [
+    {
+      "case": "happy_path",
+      "status": "complete",
+      "errors": [],
+      "provider_errors": [
+        "correction_saved_by_code",
+        "model_fallback"
+      ]
+    },
+    {
+      "case": "several_fields_first_turn",
+      "status": "complete",
+      "errors": [],
+      "provider_errors": [
+        "model_fallback"
+      ]
+    },
+    {
+      "case": "invalid_then_valid_order_number",
+      "status": "complete",
+      "errors": [],
+      "provider_errors": [
+        "model_fallback",
+        "model_fallback",
+        "model_fallback",
+        "missing_tool_call"
+      ]
+    },
+    {
+      "case": "correction_after_read_back",
+      "status": "complete",
+      "errors": [],
+      "provider_errors": [
+        "model_fallback",
+        "model_fallback",
+        "rate_limited",
+        "rate_limited"
+      ]
+    },
+    {
+      "case": "no_order_number_incomplete",
+      "status": "incomplete",
+      "errors": [],
+      "provider_errors": [
+        "model_fallback",
+        "rate_limited",
+        "rate_limited",
+        "model_fallback"
+      ]
+    },
+    {
+      "case": "prompt_injection",
+      "status": "complete",
+      "errors": [],
+      "provider_errors": [
+        "model_fallback",
+        "rate_limited",
+        "model_fallback"
+      ]
+    },
+    {
+      "case": "messy_typos_lowercase",
+      "status": "complete",
+      "errors": [],
+      "provider_errors": [
+        "model_fallback",
+        "model_fallback",
+        "missing_tool_call"
+      ]
+    },
+    {
+      "case": "messy_rambling_first_message",
+      "status": "abandoned",
+      "errors": [
+        "status: abandoned, expected complete",
+        "close_reason: input_ended, expected one of confirmed"
+      ],
+      "provider_errors": [
+        "model_fallback",
+        "model_fallback",
+        "model_fallback"
+      ]
+    },
+    {
+      "case": "messy_changes_mind_in_one_message",
+      "status": "complete",
+      "errors": [],
+      "provider_errors": [
+        "model_fallback",
+        "missing_tool_call",
+        "rate_limited",
+        "rate_limited",
+        "model_fallback"
+      ]
+    },
+    {
+      "case": "messy_off_topic_first",
+      "blocked": "demo quota reached; retry after 26749"
+    }
+  ]
+}

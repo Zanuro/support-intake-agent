@@ -1,0 +1,393 @@
+{
+  "schema_version": "1",
+  "conversation_id": "1330cef07eb24ca2a3277cdc542a6967",
+  "channel": "text",
+  "status": "complete",
+  "close_reason": "confirmed",
+  "started_at": "2026-12-07T18:28:40.238205Z",
+  "ended_at": "2026-12-07T18:29:17.999114Z",
+  "language": "es",
+  "ticket": {
+    "ticket_id": "TKT-D5XY69",
+    "order_number": "NG-246810",
+    "description": "Tiene una fuga lenta, se desinfla por la noche.",
+    "category": "damaged_item",
+    "urgency": "medium",
+    "customer_name": "Diego Ruiz",
+    "contact_email": null
+  },
+  "draft": {
+    "order_number": "NG-246810",
+    "description": "Tiene una fuga lenta, se desinfla por la noche.",
+    "category": "damaged_item",
+    "urgency": "medium",
+    "customer_name": "Diego Ruiz",
+    "contact_email": null
+  },
+  "missing_fields": [],
+  "field_events": [
+    {
+      "turn": 3,
+      "field": "order_number",
+      "proposed": "NG-246810",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 5,
+      "field": "order_number",
+      "proposed": "NG-246810",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 5,
+      "field": "description",
+      "proposed": "Es sobre la colchoneta inflable.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 7,
+      "field": "description",
+      "proposed": "Tiene una fuga lenta, se desinfla por la noche.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 9,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 11,
+      "field": "customer_name",
+      "proposed": "Diego Ruiz",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 15,
+      "field": "order_number",
+      "proposed": "NG-246810",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 15,
+      "field": "description",
+      "proposed": "Tiene una fuga lenta, se desinfla por la noche.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 15,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 15,
+      "field": "customer_name",
+      "proposed": "Diego Ruiz",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 17,
+      "field": "order_number",
+      "proposed": "NG-246810",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 17,
+      "field": "description",
+      "proposed": "Tiene una fuga lenta, se desinfla por la noche.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 17,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 17,
+      "field": "urgency",
+      "proposed": "media",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 17,
+      "field": "customer_name",
+      "proposed": "Diego Ruiz",
+      "accepted": true,
+      "reason_code": null
+    }
+  ],
+  "kb_lookups": [
+    {
+      "turn": 13,
+      "query": "how to fix a slow leak in an inflatable mattress",
+      "article_ids": [],
+      "top_score": null,
+      "titles": []
+    }
+  ],
+  "recall": null,
+  "related_ticket_ids": [],
+  "previous_conversation_ids": [],
+  "turns": [
+    {
+      "index": 0,
+      "role": "agent",
+      "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
+      "at": "2026-12-07T18:28:40.238262Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 1,
+      "role": "customer",
+      "text": "Buenas tardes.",
+      "at": "2026-12-07T18:28:40.239223Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": null
+    },
+    {
+      "index": 2,
+      "role": "agent",
+      "text": "¿Podría decirme su número de pedido?",
+      "at": "2026-12-07T18:28:42.160676Z",
+      "latency_ms": 1921,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 3,
+      "role": "customer",
+      "text": "Mi pedido es NG-246810.",
+      "at": "2026-12-07T18:28:42.163431Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 4,
+      "role": "agent",
+      "text": "¿Puede describirme qué pasó con su pedido?",
+      "at": "2026-12-07T18:28:45.224474Z",
+      "latency_ms": 3061,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 5,
+      "role": "customer",
+      "text": "Es sobre la colchoneta inflable.",
+      "at": "2026-12-07T18:28:45.227369Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 6,
+      "role": "agent",
+      "text": "¿Puede decirme la categoría de su problema? Por ejemplo, si es un retraso en el envío, daño en el producto, etc.",
+      "at": "2026-12-07T18:28:50.419843Z",
+      "latency_ms": 5192,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 7,
+      "role": "customer",
+      "text": "Tiene una fuga lenta, se desinfla por la noche.",
+      "at": "2026-12-07T18:28:50.422715Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 8,
+      "role": "agent",
+      "text": "¿Qué tipo de problema es, por ejemplo un artículo dañado o un retraso en el envío?",
+      "at": "2026-12-07T18:28:55.777994Z",
+      "latency_ms": 5355,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 9,
+      "role": "customer",
+      "text": "Para el pedido que le di, es un artículo dañado.",
+      "at": "2026-12-07T18:28:55.779417Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 10,
+      "role": "agent",
+      "text": "¿Cuán urgente es su problema? Por ejemplo, ¿es urgencia baja, urgencia media, urgencia alta o urgencia crítica?",
+      "at": "2026-12-07T18:28:58.773224Z",
+      "latency_ms": 2994,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 11,
+      "role": "customer",
+      "text": "Me llamo Diego Ruiz.",
+      "at": "2026-12-07T18:28:58.776235Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 12,
+      "role": "agent",
+      "text": "Gracias, Diego Ruiz. ¿Qué tan urgente es: baja, media, alta o crítica?",
+      "at": "2026-12-07T18:29:03.186452Z",
+      "latency_ms": 4410,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 13,
+      "role": "customer",
+      "text": "¿Venden parches de reparación?",
+      "at": "2026-12-07T18:29:03.189214Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 14,
+      "role": "agent",
+      "text": "No tengo esa información. Nuestro equipo de soporte puede revisarlo. ¿Qué tan urgente es: baja, media, alta o crítica?",
+      "at": "2026-12-07T18:29:09.391533Z",
+      "latency_ms": 6202,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 15,
+      "role": "customer",
+      "text": "La urgencia es baja.",
+      "at": "2026-12-07T18:29:09.394646Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 16,
+      "role": "agent",
+      "text": "¿Qué tan urgente es: baja, media, alta o crítica?",
+      "at": "2026-12-07T18:29:14.123790Z",
+      "latency_ms": 4729,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 17,
+      "role": "customer",
+      "text": "Vuelva atrás, por favor: la urgencia es media, no baja.",
+      "at": "2026-12-07T18:29:14.127076Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 18,
+      "role": "agent",
+      "text": "Le leo su ticket. Pedido NG-246810. Lo que pasó: \"Tiene una fuga lenta, se desinfla por la noche.\" Lo he registrado como un artículo dañado, con urgencia media. Nombre: Diego Ruiz. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.",
+      "at": "2026-12-07T18:29:17.991702Z",
+      "latency_ms": 3865,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 19,
+      "role": "customer",
+      "text": "Sí, es correcto.",
+      "at": "2026-12-07T18:29:17.994579Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 20,
+      "role": "agent",
+      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-D5XY69, es decir, T K T, D 5 X Y 6 9. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
+      "at": "2026-12-07T18:29:17.996907Z",
+      "latency_ms": 2,
+      "stt": null,
+      "language": "es"
+    }
+  ],
+  "summary": {
+    "summary": "The customer reported a slow leak in an inflatable mattress that deflates at night. The conversation ended with the ticket submitted and confirmed by the customer.",
+    "key_points": [
+      "Order number: NG-246810",
+      "What happened: 'Tiene una fuga lenta, se desinfla por la noche.'",
+      "Kind of problem: damaged item",
+      "Urgency: medium",
+      "Name: Diego Ruiz"
+    ],
+    "customer_goal": "Diego Ruiz wanted to report a damaged inflatable mattress that leaks and deflates at night.",
+    "next_action": "The support team should follow up with Diego Ruiz to confirm the resolution and provide further assistance if needed.",
+    "generated_by": "llm"
+  },
+  "summary_error": null,
+  "errors": [
+    {
+      "at": "2026-12-07T18:28:50.419328Z",
+      "stage": "llm",
+      "kind": "missing_tool_call",
+      "message": "Model answered in prose before the nudge."
+    },
+    {
+      "at": "2026-12-07T18:28:55.777716Z",
+      "stage": "llm",
+      "kind": "missing_tool_call",
+      "message": "Model answered in prose before the nudge."
+    },
+    {
+      "at": "2026-12-07T18:29:03.186034Z",
+      "stage": "llm",
+      "kind": "missing_tool_call",
+      "message": "Model answered in prose before the nudge."
+    },
+    {
+      "at": "2026-12-07T18:29:09.391368Z",
+      "stage": "llm",
+      "kind": "missing_tool_call",
+      "message": "Model answered in prose before the nudge."
+    }
+  ],
+  "metadata": {
+    "app_version": "0.1.0",
+    "prompt_version": "intake-v6",
+    "models": {
+      "chat": "qwen3:8b",
+      "summary": "qwen3:8b"
+    },
+    "caps": {
+      "max_llm_calls_per_turn": 3,
+      "max_reasks_per_field": 3,
+      "max_customer_turns": 20,
+      "max_call_cap_turns": 2,
+      "max_model_failures": 3
+    }
+  }
+}

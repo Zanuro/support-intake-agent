@@ -2,7 +2,11 @@
 
 ## Evaluation results
 
-The final local evaluation ran all ten suites on Qwen3 8B at commit `c783cf9`, using Whisper small and Kokoro. It ran each scenario once and included voice. The run took 41.0 minutes of suite time. Each suite was checkpointed and the results combined. The later web archive was independently exercised against PostgreSQL and on the deployed site. The [full report](evals/2026-12-07-qwen3-8b.md) and [JSON results](evals/2026-12-07-qwen3-8b.json) include every measured failure and link to 11 saved synthetic session records.
+The [December 7 comparison](evals/2026-12-07-repeat/README.md) includes two full local runs on the release with resume and human review, a local and hosted baseline, and direct checks of draft resume and human review. The hosted report records the effect of provider rate limits.
+
+### Earlier single-run reference
+
+The earlier local evaluation ran all ten suites on Qwen3 8B at commit `c783cf9`, using Whisper small and Kokoro. It ran each scenario once and included voice. The run took 41.0 minutes of suite time. Each suite was checkpointed and the results combined. The later web archive was independently exercised against PostgreSQL and on the deployed site. The [full report](evals/2026-12-07-qwen3-8b.md) and [JSON results](evals/2026-12-07-qwen3-8b.json) include every measured failure and link to 11 saved synthetic session records.
 
 | Suite | Outcome |
 | --- | --- |
@@ -55,7 +59,7 @@ The expanded detector identified 60 of 69 held-out utterances correctly, includi
 | Voice latency and phone support | Evaluate neural voice-activity detection in noisy rooms and add a real-time telephony adapter if phone calls are required. The local terminal already supports provisional transcripts, streamed Ollama output and interruption with headphones. |
 | Knowledge answers | Assess hybrid keyword and semantic retrieval on a larger independent set. Add a runtime check for numbers unsupported by the retrieved passages. The evaluation harness already checks for them. |
 | Customer continuity | Returning customers can resume a draft, and explicit frustration can open a human review after consent. Broader recognition of frustration needs evaluation. |
-| Operations and measurement | Repeat end-to-end measurements against the hosted provider and across multiple local runs. Add per-stage traces, alerts on degraded service, clearer daily-quota messages, and shared database connections within each request. Evaluate external record storage and dedicated speech workers if traffic warrants them. |
+| Operations and measurement | Measure hosted quality with enough provider capacity to finish the scripts without throttling, and measure browser voice latency end to end. Add per-stage traces, alerts on degraded service, and shared database connections within each request. Evaluate external record storage and dedicated speech workers if traffic warrants them. |
 
 ## Historical evaluation results
 

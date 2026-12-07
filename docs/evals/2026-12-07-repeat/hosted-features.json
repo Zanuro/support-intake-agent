@@ -1,0 +1,16 @@
+{
+  "commit": "f2901fe",
+  "runtime": "Groq + isolated Neon tables",
+  "checks": {
+    "resume_restores_exact_fields": true,
+    "fresh_confirmation_required": true,
+    "resumed_ticket_confirmed": true,
+    "frustration_offers_handoff": true,
+    "accepted_review_has_durable_receipt": true,
+    "operator_resolves_reference": true
+  },
+  "summary_sources": {
+    "confirmed": "llm",
+    "human_review": "llm"
+  }
+}

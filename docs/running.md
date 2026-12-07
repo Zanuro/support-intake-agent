@@ -91,11 +91,7 @@ browser (public/index.html + app.js)                 Vercel Python function api/
                                          whisper-large-v3-turbo (/audio/transcriptions)
 ```
 
-- **Stateless:** no database and no server memory between requests. The record + intake state
-  travel in an HMAC-SHA256-signed, zlib-compressed token (`INTAKE_SESSION_SECRET`, 1 h expiry);
-  the browser can read it but not change it. When the conversation closes, the final record
-  (summary included) goes back to the page to view and download. Nothing is written on the server
-  (Vercel's filesystem is read-only apart from `/tmp` anyway).
+- **Session state** travels between requests in a signed, compressed token with a one-hour lifetime. On close, the customer can download the full JSON record. Neon stores limited recall notes, request counters, and structured conversation events. Accepted human-review requests have a private queue entry linked to the event archive. The [storage details](#what-the-live-demo-stores) describe retention and what the database keeps.
 - **Limits:** message ≤ 1 000 characters, audio ≤ 2 MB and ≤ 30 s (the page stops recording at
   30 s; the server checks the size before and Whisper's measured duration after), 20 customer turns
   (existing cap), and per client IP 20 conversation requests per minute plus 20 conversation starts

@@ -1,0 +1,218 @@
+{
+  "schema_version": "1",
+  "conversation_id": "6c28dffea9a14206bc2ef13c8c688c1c",
+  "channel": "text",
+  "status": "complete",
+  "close_reason": "confirmed",
+  "started_at": "2026-12-07T18:23:20.777897Z",
+  "ended_at": "2026-12-07T18:23:36.035156Z",
+  "language": "pt",
+  "ticket": {
+    "ticket_id": "TKT-DMVFTT",
+    "order_number": "NG-617430",
+    "description": "A barraca começou a vazar na costura depois de duas viagens, é um item danificado.",
+    "category": "damaged_item",
+    "urgency": "medium",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "draft": {
+    "order_number": "NG-617430",
+    "description": "A barraca começou a vazar na costura depois de duas viagens, é um item danificado.",
+    "category": "damaged_item",
+    "urgency": "medium",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "missing_fields": [],
+  "field_events": [
+    {
+      "turn": 1,
+      "field": "order_number",
+      "proposed": "NG-617430",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "order_number",
+      "proposed": "NG-617430",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "description",
+      "proposed": "A barraca começou a vazar na costura depois de duas viagens, é um item danificado.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "urgency",
+      "proposed": "high",
+      "accepted": false,
+      "reason_code": "not_stated"
+    },
+    {
+      "turn": 7,
+      "field": "urgency",
+      "proposed": "média",
+      "accepted": true,
+      "reason_code": null
+    }
+  ],
+  "kb_lookups": [
+    {
+      "turn": 5,
+      "query": "warranty period",
+      "article_ids": [
+        "warranty-policy"
+      ],
+      "top_score": 6.829,
+      "titles": [
+        "Warranty policy"
+      ]
+    }
+  ],
+  "recall": null,
+  "related_ticket_ids": [],
+  "previous_conversation_ids": [],
+  "turns": [
+    {
+      "index": 0,
+      "role": "agent",
+      "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
+      "at": "2026-12-07T18:23:20.777929Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 1,
+      "role": "customer",
+      "text": "Pedido NG-617430.",
+      "at": "2026-12-07T18:23:20.778497Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": null
+    },
+    {
+      "index": 2,
+      "role": "agent",
+      "text": "Could you tell me what the issue is with your order? Please describe what happened in a sentence, such as which item and what is wrong.",
+      "at": "2026-12-07T18:23:23.913943Z",
+      "latency_ms": 3135,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 3,
+      "role": "customer",
+      "text": "A barraca começou a vazar na costura depois de duas viagens, é um item danificado.",
+      "at": "2026-12-07T18:23:23.916120Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "pt"
+    },
+    {
+      "index": 4,
+      "role": "agent",
+      "text": "Pode me dizer qual é a urgência do seu problema?",
+      "at": "2026-12-07T18:23:28.875816Z",
+      "latency_ms": 4960,
+      "stt": null,
+      "language": "pt"
+    },
+    {
+      "index": 5,
+      "role": "customer",
+      "text": "A minha barraca ainda está na garantia? Comprei no ano passado.",
+      "at": "2026-12-07T18:23:28.877913Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "pt"
+    },
+    {
+      "index": 6,
+      "role": "agent",
+      "text": "Não tenho essa informação. Nossa equipe de suporte pode verificar. Qual é a urgência: baixa, média, alta ou crítica?",
+      "at": "2026-12-07T18:23:34.111251Z",
+      "latency_ms": 5233,
+      "stt": null,
+      "language": "pt"
+    },
+    {
+      "index": 7,
+      "role": "customer",
+      "text": "Urgência média.",
+      "at": "2026-12-07T18:23:34.113257Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": null
+    },
+    {
+      "index": 8,
+      "role": "agent",
+      "text": "Vou ler o seu ticket. Pedido NG-617430. O que aconteceu: \"A barraca começou a vazar na costura depois de duas viagens, é um item danificado.\" Registrei como um item danificado, com urgência média. Está tudo certo? Diga sim e eu envio, ou me diga o que mudar.",
+      "at": "2026-12-07T18:23:36.029322Z",
+      "latency_ms": 1916,
+      "stt": null,
+      "language": "pt"
+    },
+    {
+      "index": 9,
+      "role": "customer",
+      "text": "Sim.",
+      "at": "2026-12-07T18:23:36.031436Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": null
+    },
+    {
+      "index": 10,
+      "role": "agent",
+      "text": "Obrigado, seu ticket foi enviado. O número do seu ticket é TKT-DMVFTT, ou seja, T K T, D M V F T T. Nossa equipe de suporte vai entrar em contato. Tchau!",
+      "at": "2026-12-07T18:23:36.033603Z",
+      "latency_ms": 2,
+      "stt": null,
+      "language": "pt"
+    }
+  ],
+  "summary": {
+    "summary": "The customer reported that their tent started leaking from the seam after two trips, and the ticket was confirmed and submitted.",
+    "key_points": [
+      "Order number: NG-617430",
+      "What happened: The tent started leaking from the seam after two trips, it is a damaged item",
+      "Kind of problem: damaged item",
+      "Urgency: medium"
+    ],
+    "customer_goal": "The customer wants to report a damaged tent and have it resolved.",
+    "next_action": "The support team should follow up with the customer to confirm the resolution of the damaged tent issue.",
+    "generated_by": "llm"
+  },
+  "summary_error": null,
+  "errors": [],
+  "metadata": {
+    "app_version": "0.1.0",
+    "prompt_version": "intake-v6",
+    "models": {
+      "chat": "qwen3:8b",
+      "summary": "qwen3:8b"
+    },
+    "caps": {
+      "max_llm_calls_per_turn": 3,
+      "max_reasks_per_field": 3,
+      "max_customer_turns": 20,
+      "max_call_cap_turns": 2,
+      "max_model_failures": 3
+    }
+  }
+}

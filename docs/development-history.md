@@ -65,3 +65,5 @@ TASK-041 followed up on the first full real-model evaluation. Price matching is 
 TASK-042 re-recorded the four local voice cases and both production browser conversations after TASK-041. All four local runs passed their saved-record checks on the first attempt. The browser walkthrough includes both unsupported policy questions from the evaluation.
 
 TASK-043 added a 90-day Neon archive of structured per-turn events, an authenticated daily expiry job, and an updated live storage notice. New Postgres recall notes omit the issue excerpt. The local terminal and the customer's own downloadable record keep their original format.
+
+The [final local-model evaluation](evals/2026-12-07-qwen3-8b.md) covers all ten suites and retains the synthetic session records linked from failures. The [browser walkthrough](recording-demos.md) was re-recorded on the deployed version with the 90-day event notice and structured recall notes.

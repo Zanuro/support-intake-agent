@@ -37,5 +37,5 @@ The model proposes ticket fields. Python validates them, controls the read-back 
 Run `make check && make test` for the offline checks, or `make eval` with the local models installed to reproduce the evaluation suites.
 
 - [Architecture and design decisions](docs/design-notes.md) · [Component diagrams](docs/architecture.md)
-- [Evaluation results and known limitations](docs/evaluation-notes.md) · [Machine-readable reports](docs/evals/)
+- [Latest full evaluation](docs/evals/2026-12-07-qwen3-8b.md) · [Remaining improvements](docs/evaluation-notes.md#remaining-improvements)
 - [Case requirements](docs/SCOPE.md) · [Implementation history](docs/development-history.md) · [Recording the demos](docs/recording-demos.md)

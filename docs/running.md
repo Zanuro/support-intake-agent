@@ -6,7 +6,8 @@ Prerequisites: [uv](https://docs.astral.sh/uv/) (it fetches Python 3.12), macOS 
 voice (the text chat and tests also run on Linux), Docker only for the container lanes.
 
 ```bash
-git clone <this repo> && cd support-intake-agent
+git clone https://github.com/Zanuro/support-intake-agent.git
+cd support-intake-agent
 make setup            # = uv sync --extra local: Python 3.12 + deps (local speech stack included) into .venv
 cp .env.example .env  # optional; every setting has a default. Env vars override .env
 make check            # format + lint + typecheck
@@ -148,6 +149,12 @@ Run the same thing locally: `make web` (offline Fakes, no key; the microphone th
 The browser carries the working ticket, transcript and summary in a signed session token. Its JSON download includes what the customer shared. The hosted chat provider processes the conversation to answer, and the speech provider processes audio when the customer uses the microphone.
 
 Neon stores one JSONB event record per new conversation in `intake_conversation_events`. Each turn contributes a sequence number, speaker, supported language and a spoken-input flag. Field changes include the field name, acceptance or rejection, and canonical category or urgency where applicable. The record also includes completion status and whether a summary or related ticket exists. A keyed digest identifies the conversation. The archive excludes message text, names, email addresses, order and ticket numbers, descriptions, summaries, model prompts, error messages, audio and raw speech transcripts.
+
+For example, the event below records that the customer supplied an accepted order number on turn one. The operational history can count that success without storing the number.
+
+```json
+{"turn": 1, "field": "order_number", "accepted": true, "reason_code": null, "category": null, "urgency": null}
+```
 
 Each archive row expires **90 days after the conversation starts**. A daily Vercel Cron job deletes expired rows at the next cleanup. The authenticated maintenance route is `GET /api/ops/expire-events`. To enable this in another deployment, set `INTAKE_EVENT_ARCHIVE=postgres`, `DATABASE_URL`, `INTAKE_SESSION_SECRET`, and `CRON_SECRET`. Existing browser-only sessions keep their original storage behavior. The local terminal continues to write the full JSON record to its configured directory.
 

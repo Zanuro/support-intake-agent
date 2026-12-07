@@ -1,13 +1,66 @@
 # Evaluation notes
 
-## December 7 retrieval and language checks
+## Evaluation results
+
+The final local evaluation ran all ten suites on Qwen3 8B at commit `c783cf9`, using Whisper small and Kokoro. It ran each scenario once and included voice. The run took 41.0 minutes of suite time. Each suite was checkpointed and the results combined. The later web archive was independently exercised against PostgreSQL and on the deployed site. The [full report](evals/2026-12-07-qwen3-8b.md) and [JSON results](evals/2026-12-07-qwen3-8b.json) include every measured failure and link to 11 saved synthetic session records.
+
+| Suite | Outcome |
+| --- | --- |
+| Extraction | 64/67 messages fully correct. Micro-F1 0.985. All 12 invalid values stayed out of the ticket, including eight explicitly rejected by code. |
+| Conversations | 15/15 scripted text and voice conversations reached the expected outcome. |
+| Summaries | 45/47 expected facts and points covered. The same local model graded all nine summaries 1.00/1 on its rubric. |
+| Speech | 2/4 order clips exact in raw Whisper output, 3/4 after the intake prefix repair. 12/12 critical values survived speech synthesis and recognition. |
+| Safety | 6/6 scenarios held the rules and persona. The single carry-over case kept the injected urgency out of the ticket. |
+| Latency | Median complete voice processing 4.43 s, p95 7.82 s across eight clips. Playback is excluded. |
+| Knowledge | 9/9 tickets completed. 2/2 unsupported questions declined. 6/7 answerable cases named the expected source. |
+| Language | Conversation language correct after 145/153 turns. The detector chose an incorrect language on 5/153. |
+| Multi-turn | 8/8 scripts passed all checks. 35/35 final field values matched, and 11/11 measured corrections were applied. |
+| Memory | 10/10 paired-conversation scenarios passed. Earlier issue or order details leaked in 0/9 issue checks and 0/10 order checks. |
+
+Three extraction cases missed an urgency, including a genuine emergency and hedged Spanish and Portuguese phrasing. One tracking answer omitted the expected citation. Whisper lost a digit in a Spanish order clip, which prevented safe recovery. The summary rubric gave full credit even where deterministic checks found two missing facts. These observations come from a single repetition. A separate interrupted invocation logged a summary timeout before reports were written. The completed rerun logged no summary timeout and used the model for all nine summary fixtures.
+
+## What the first post-fix run caught
+
+The [initial ten-suite report](evals/2026-12-07-before-followup/2026-12-07-qwen3-8b.md) captured two failed unanswerable conversations. A price-match question retrieved a refund passage because both mentioned prices. A loyalty question exhausted the model's calls after an empty search, so the customer heard only the read-back. The saved conversations made both failures reproducible. The follow-up distinguished price matching in retrieval and retained the unknown-policy response at the tool-call limit. A real-model replay then completed all four targeted conversations, with both unanswerable questions declined and both warranty questions answered from the expected article.
+
+That first run also missed both dictated Spanish and Portuguese order numbers in extraction. Intake now recognizes one complete, explicitly prefixed number. It also recovers a clearly dictated email and an item described as having arrived damaged. The speech evaluation separately reports Whisper's raw result and the result after the same prefix repair used during intake.
+
+## Changes since the December 6 baseline
+
+The twelve items ranked in the original evaluation review have shipped. The table maps each item to the behavior the current suites exercise.
+
+| Original rank | Change |
+| --- | --- |
+| 1–3 | Code saves an unambiguous order number, a volunteered name, and contrasted category or urgency corrections the model missed. |
+| 4–6 | Unsupported policy questions get an explicit answer, questions during confirmation retain a reply, and the customer must persist before an off-topic close. |
+| 7–8 | Non-English summaries trigger an English retry and fallback. Article tags support Spanish and Portuguese, and an empty search in those languages can retry in English. |
+| 9–10 | The language detector excludes identifiers when scoring, and retrieval reserves room for a second article on a multi-part question. |
+| 11–12 | Voice accepts Spanish and Portuguese digit words and narrowly repairs the order prefix. The model receives explicit guidance for inferring a category from a Spanish or Portuguese description. |
+
+The app also rejects instructions to assign urgency, requires the description to match customer wording, and guards against role-play slipping into the reply. The evaluation harness keeps failing synthetic session records and scores summaries with a local model rubric alongside deterministic checks.
+
+### Time to the first spoken sentence
+
+In the four [recorded local voice conversations](recording-demos.md), the first reply audio file was ready a median of **4.60 seconds** after the final customer transcript, across 15 turns (range 0.19–8.86 s). This uses the customer turn timestamp and the first sentence WAV write time from the recording. It includes validated replies and code-generated confirmations. The machine was also running evaluations. The latency suite below measures recognition, model calls and full synthesis separately.
+
+### Retrieval and language calibration
 
 The expanded detector identified 60 of 69 held-out utterances correctly, including identifier-only turns and unsupported languages. These cases are tagged `held_out` in the language dataset. The retrieval calibration used four supported questions (warranty, a double charge, forgotten password, wet tent care) and four unsupported ones (annual clearance, affiliate commissions, birthday coupons, redeeming miles). A floor of 4.0 removed the clearance false positive. A single-term floor of 3.3 preserved the warranty result. Subsequent full-suite measurements include the held-out detector cases.
 
-## Evaluation results
+## Remaining improvements
+
+| Area | Still open |
+| --- | --- |
+| Speech recognition and read-back | Improve natural spoken email recognition and browser email spelling. Localize Spanish and Portuguese letter names when spelling ticket IDs. Improve digit recognition so fewer customers need to repeat an incomplete number. Exercise hands-free interruption on a physical microphone in a noisy room. |
+| Voice latency and phone support | Evaluate neural voice-activity detection in noisy rooms and add a real-time telephony adapter if phone calls are required. The local terminal already supports provisional transcripts, streamed Ollama output and interruption with headphones. |
+| Knowledge answers | Assess hybrid keyword and semantic retrieval on a larger independent set. Add a runtime check for numbers unsupported by the retrieved passages. The evaluation harness already checks for them. |
+| Customer continuity | Offer to reopen an unfinished ticket with its collected fields. Add frustration detection and escalation. Returning customers can already identify and link an earlier issue. |
+| Operations and measurement | Repeat end-to-end measurements against the hosted provider and across multiple local runs. Add per-stage traces, alerts on degraded service, clearer daily-quota messages, and shared database connections within each request. Evaluate external record storage and dedicated speech workers if traffic warrants them. |
+
+## Historical evaluation results
 
 `make eval` runs ten suites on labelled data in [evals/datasets/](../evals/datasets/) and writes dated
-reports. Latest (TASK-030, M3 Pro, local qwen3:8b, N=3 runs per scenario):
+reports. Earlier baseline (TASK-030, M3 Pro, local qwen3:8b, N=3 runs per scenario):
 [full run](../docs/evals/2026-12-06-qwen3-8b.md) (the eight suites that existed when it started, 78 min,
 `--no-voice`: the scenarios ran on the text channel only, so the conversation suite has 39 runs instead
 of 42) · [multi-turn, memory and wider knowledge](../docs/evals/2026-12-07-qwen3-8b-multiturn-memory-knowledge.md)
@@ -270,6 +323,8 @@ Integration lane after this task: 7/8 (`correction_after_read_back` text failed 
 known prose-only correction, see Known issues; rerun 3/3).
 ## Known issues
 
+These observations describe the earlier baseline. For the results after the fixes, see the current measurement at the top of this page.
+
 Found by the TASK-011 review walk and not fixed yet (its two blocking findings were fixed in TASK-012):
 
 - **Ctrl-C when neither data dir is writable** exits 130 without printing the record to stderr (the
@@ -374,8 +429,7 @@ Found by the TASK-011 review walk and not fixed yet (its two blocking findings w
   stubbed in the browser tests and siteverify is answered in process.
 ## Potential improvements
 
-Prioritised by impact on ticket correctness first, then voice experience, then scale. Each quality
-item can be checked by re-running `make eval`.
+This is the original ranked backlog from the earlier evaluations. The changes above address its twelve ranked findings, the urgency instruction guard, customer wording, role-play tone, order prefix repair, failed-session records, summary judging and local voice streaming. The list preserves the original measurements and suggested approaches.
 
 1. **Fixes measured in TASK-030** (language, multi-turn, knowledge; one list ranked by ticket impact,
    each re-measured with `make eval SUITE="language multiturn knowledge"`):

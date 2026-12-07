@@ -43,10 +43,4 @@ inline metadata, not a project dependency) draws one frame per turn and ffmpeg b
 `make demo ONLY=spanish_knowledge_base` re-records one conversation (`ONLY=happy_path` also re-records
 `returning_customer`, whose recall names happy path's ticket).
 
-**Browser walkthrough.** The 84-second recording follows two conversations on the production site.
-Alex corrects the category from wrong item to damaged item. Before confirming, Alex asks about
-price matching and loyalty rewards. The agent explains that it has no information on either
-policy, reads the ticket back, and saves Alex's name at confirmation. The browser shows the
-confirmed ticket `TKT-PQ7GK5` and its JSON. In the second conversation the agent recalls that
-ticket and files `TKT-2P7VV8` with a link to the original. The final screen shows usage statistics.
-The [MP4](../public/demo/web-walkthrough.mp4) is 1280 × 800. One idle pause was shortened.
+**Browser walkthrough.** The 67-second recording opens on the public demo's 90-day event archive notice. Alex corrects a category from wrong item to damaged item, asks about price matching and loyalty rewards during confirmation, and sees the agent decline both unsupported questions. After a hosted-model rate limit, the agent confirms ticket `TKT-TTRP7U`. The returning customer gives the same order and email. The agent recalls the earlier ticket by category and ID, saves Alex's name, and files `TKT-V38JYJ` linked to the first ticket. The final screen shows usage statistics. The [MP4](../public/demo/web-walkthrough.mp4) is 1280 × 800.

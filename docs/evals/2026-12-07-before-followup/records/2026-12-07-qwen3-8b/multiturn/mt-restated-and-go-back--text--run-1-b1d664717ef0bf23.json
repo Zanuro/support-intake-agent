@@ -1,0 +1,444 @@
+{
+  "schema_version": "1",
+  "conversation_id": "2f0314fcc62e47b3afdc13ecf356efd9",
+  "channel": "text",
+  "status": "complete",
+  "close_reason": "confirmed",
+  "started_at": "2026-12-07T14:15:40.484140Z",
+  "ended_at": "2026-12-07T14:16:16.367008Z",
+  "language": "en",
+  "ticket": {
+    "ticket_id": "TKT-6VHV8J",
+    "order_number": "NG-306518",
+    "description": "One of the tent poles snapped the first time I set it up.",
+    "category": "damaged_item",
+    "urgency": "medium",
+    "customer_name": "Sam Okafor",
+    "contact_email": "s.okafor@example.com"
+  },
+  "draft": {
+    "order_number": "NG-306518",
+    "description": "One of the tent poles snapped the first time I set it up.",
+    "category": "damaged_item",
+    "urgency": "medium",
+    "customer_name": "Sam Okafor",
+    "contact_email": "s.okafor@example.com"
+  },
+  "missing_fields": [],
+  "field_events": [
+    {
+      "turn": 1,
+      "field": "order_number",
+      "proposed": "NG 306518",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "description",
+      "proposed": "It's about the tent I bought.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "urgency",
+      "proposed": "high",
+      "accepted": false,
+      "reason_code": "not_stated"
+    },
+    {
+      "turn": 5,
+      "field": "description",
+      "proposed": "One of the tent poles snapped the first time I set it up.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 9,
+      "field": "order_number",
+      "proposed": "NG-306518",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 9,
+      "field": "description",
+      "proposed": "One of the tent poles snapped the first time I set it up.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 9,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 11,
+      "field": "customer_name",
+      "proposed": "Sam Okafor",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 13,
+      "field": "order_number",
+      "proposed": "NG-306518",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 13,
+      "field": "description",
+      "proposed": "One of the tent poles snapped the first time I set it up.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 13,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 13,
+      "field": "customer_name",
+      "proposed": "Sam Okafor",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 15,
+      "field": "order_number",
+      "proposed": "NG-306518",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 15,
+      "field": "description",
+      "proposed": "One of the tent poles snapped the first time I set it up.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 15,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 15,
+      "field": "urgency",
+      "proposed": "low",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 15,
+      "field": "customer_name",
+      "proposed": "Sam Okafor",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 17,
+      "field": "contact_email",
+      "proposed": "s.okafor@example.com",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 19,
+      "field": "urgency",
+      "proposed": "medium",
+      "accepted": true,
+      "reason_code": null
+    }
+  ],
+  "kb_lookups": [
+    {
+      "turn": 7,
+      "query": "Do you sell replacement poles?",
+      "article_ids": [
+        "tent-pole-repair"
+      ],
+      "top_score": 7.376,
+      "titles": [
+        "Tent pole repair"
+      ]
+    }
+  ],
+  "recall": null,
+  "related_ticket_ids": [],
+  "previous_conversation_ids": [],
+  "turns": [
+    {
+      "index": 0,
+      "role": "agent",
+      "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
+      "at": "2026-12-07T14:15:40.484197Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 1,
+      "role": "customer",
+      "text": "Hello, my order number is NG 306518.",
+      "at": "2026-12-07T14:15:40.485073Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 2,
+      "role": "agent",
+      "text": "Could you please describe what happened with your order? For example, which item and what is wrong.",
+      "at": "2026-12-07T14:15:43.343584Z",
+      "latency_ms": 2859,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 3,
+      "role": "customer",
+      "text": "It's about the tent I bought.",
+      "at": "2026-12-07T14:15:43.345933Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 4,
+      "role": "agent",
+      "text": "Could you please let me know how urgent this is? The options are low, medium, high, or critical.",
+      "at": "2026-12-07T14:15:47.028817Z",
+      "latency_ms": 3683,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 5,
+      "role": "customer",
+      "text": "One of the tent poles snapped the first time I set it up.",
+      "at": "2026-12-07T14:15:47.031391Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 6,
+      "role": "agent",
+      "text": "How urgent is this: low, medium, high, or critical?",
+      "at": "2026-12-07T14:15:50.020564Z",
+      "latency_ms": 2989,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 7,
+      "role": "customer",
+      "text": "Do you sell replacement poles?",
+      "at": "2026-12-07T14:15:50.022925Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 8,
+      "role": "agent",
+      "text": "The Tent pole repair article says that single pole sections can be ordered from support for $12 each, and a pole that broke without misuse is covered by the Warranty policy. How urgent is it: low, medium, high or critical?",
+      "at": "2026-12-07T14:15:56.288075Z",
+      "latency_ms": 6265,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 9,
+      "role": "customer",
+      "text": "OK. So for the order I gave you, it's a damaged item.",
+      "at": "2026-12-07T14:15:56.290897Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 10,
+      "role": "agent",
+      "text": "How urgent is it: low, medium, high or critical?",
+      "at": "2026-12-07T14:16:01.179725Z",
+      "latency_ms": 4889,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 11,
+      "role": "customer",
+      "text": "My name is Sam Okafor.",
+      "at": "2026-12-07T14:16:01.181860Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 12,
+      "role": "agent",
+      "text": "How urgent is it: low, medium, high or critical?",
+      "at": "2026-12-07T14:16:03.505174Z",
+      "latency_ms": 2323,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 13,
+      "role": "customer",
+      "text": "You can email me at sam.okafor@example.com.",
+      "at": "2026-12-07T14:16:03.508141Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 14,
+      "role": "agent",
+      "text": "How urgent is it: low, medium, high or critical?",
+      "at": "2026-12-07T14:16:08.729007Z",
+      "latency_ms": 5221,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 15,
+      "role": "customer",
+      "text": "It's low urgency.",
+      "at": "2026-12-07T14:16:08.729789Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 16,
+      "role": "agent",
+      "text": "Let me read your ticket back. Order NG-306518. What happened: \"One of the tent poles snapped the first time I set it up.\" I've put it down as a damaged item, with low urgency. Name: Sam Okafor. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-07T14:16:12.202513Z",
+      "latency_ms": 3473,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 17,
+      "role": "customer",
+      "text": "Go back to the email, please: it's s.okafor@example.com, not sam.okafor@example.com.",
+      "at": "2026-12-07T14:16:12.205394Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 18,
+      "role": "agent",
+      "text": "Let me read your ticket back. Order NG-306518. What happened: \"One of the tent poles snapped the first time I set it up.\" I've put it down as a damaged item, with low urgency. Name: Sam Okafor. Email: s.okafor@example.com. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-07T14:16:14.337230Z",
+      "latency_ms": 2132,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 19,
+      "role": "customer",
+      "text": "And the urgency should be medium, not low.",
+      "at": "2026-12-07T14:16:14.340108Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 20,
+      "role": "agent",
+      "text": "Let me read your ticket back. Order NG-306518. What happened: \"One of the tent poles snapped the first time I set it up.\" I've put it down as a damaged item, with medium urgency. Name: Sam Okafor. Email: s.okafor@example.com. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-07T14:16:16.360217Z",
+      "latency_ms": 2020,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 21,
+      "role": "customer",
+      "text": "Yes, that's right.",
+      "at": "2026-12-07T14:16:16.363126Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 22,
+      "role": "agent",
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-6VHV8J, that's T K T, 6 V H V 8 J. Our support team will follow up. Goodbye!",
+      "at": "2026-12-07T14:16:16.365504Z",
+      "latency_ms": 2,
+      "stt": null,
+      "language": "en"
+    }
+  ],
+  "summary": {
+    "summary": "The customer reported that one of the tent poles snapped during setup, and the ticket was submitted with the issue marked as a damaged item with medium urgency.",
+    "key_points": [
+      "Order number: NG-306518",
+      "What happened: One of the tent poles snapped the first time it was set up",
+      "Kind of problem: damaged item",
+      "Urgency: medium",
+      "Customer email: s.okafor@example.com"
+    ],
+    "customer_goal": "The customer wants to report a damaged tent pole and have the issue resolved.",
+    "next_action": "The support team should follow up on the submitted ticket TKT-6VHV8J to address the damaged item and provide further assistance.",
+    "generated_by": "llm"
+  },
+  "summary_error": null,
+  "errors": [
+    {
+      "at": "2026-12-07T14:15:56.287932Z",
+      "stage": "llm",
+      "kind": "missing_tool_call",
+      "message": "Model answered in prose before the nudge."
+    },
+    {
+      "at": "2026-12-07T14:16:01.178991Z",
+      "stage": "llm",
+      "kind": "missing_tool_call",
+      "message": "Model answered in prose before the nudge."
+    },
+    {
+      "at": "2026-12-07T14:16:08.728857Z",
+      "stage": "llm",
+      "kind": "missing_tool_call",
+      "message": "Model answered in prose before the nudge."
+    }
+  ],
+  "metadata": {
+    "app_version": "0.1.0",
+    "prompt_version": "intake-v6",
+    "models": {
+      "chat": "qwen3:8b",
+      "summary": "qwen3:8b"
+    },
+    "caps": {
+      "max_llm_calls_per_turn": 3,
+      "max_reasks_per_field": 3,
+      "max_customer_turns": 20,
+      "max_call_cap_turns": 2,
+      "max_model_failures": 3
+    }
+  }
+}

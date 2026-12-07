@@ -1,0 +1,196 @@
+{
+  "schema_version": "1",
+  "conversation_id": "78b291d3365f4f23b3ca7cadc3f9fdbe",
+  "channel": "text",
+  "status": "complete",
+  "close_reason": "confirmed",
+  "started_at": "2026-12-07T15:37:11.159867Z",
+  "ended_at": "2026-12-07T15:37:24.691100Z",
+  "language": "es",
+  "ticket": {
+    "ticket_id": "TKT-FUG2GP",
+    "order_number": "NG-907316",
+    "description": "Mi pedido NG-907316 todavía no ha llegado, tiene una semana de retraso.",
+    "category": "shipping_delay",
+    "urgency": "high",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "draft": {
+    "order_number": "NG-907316",
+    "description": "Mi pedido NG-907316 todavía no ha llegado, tiene una semana de retraso.",
+    "category": "shipping_delay",
+    "urgency": "high",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "missing_fields": [],
+  "field_events": [
+    {
+      "turn": 1,
+      "field": "order_number",
+      "proposed": "NG-907316",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 1,
+      "field": "description",
+      "proposed": "Mi pedido NG-907316 todavía no ha llegado, tiene una semana de retraso.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 1,
+      "field": "category",
+      "proposed": "shipping_delay",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 1,
+      "field": "urgency",
+      "proposed": "medium",
+      "accepted": false,
+      "reason_code": "not_stated"
+    },
+    {
+      "turn": 5,
+      "field": "urgency",
+      "proposed": "urgente",
+      "accepted": true,
+      "reason_code": null
+    }
+  ],
+  "kb_lookups": [
+    {
+      "turn": 3,
+      "query": "how long does shipping take",
+      "article_ids": [
+        "shipping-and-tracking",
+        "refund-policy"
+      ],
+      "top_score": 6.992,
+      "titles": [
+        "Shipping and tracking",
+        "Refund policy"
+      ]
+    }
+  ],
+  "recall": null,
+  "related_ticket_ids": [],
+  "previous_conversation_ids": [],
+  "turns": [
+    {
+      "index": 0,
+      "role": "agent",
+      "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
+      "at": "2026-12-07T15:37:11.159934Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 1,
+      "role": "customer",
+      "text": "Mi pedido NG-907316 todavía no ha llegado, tiene una semana de retraso.",
+      "at": "2026-12-07T15:37:11.160934Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 2,
+      "role": "agent",
+      "text": "¿Cómo de urgente es este problema? Por ejemplo, ¿es algo que necesita atención inmediata o puede esperar?",
+      "at": "2026-12-07T15:37:16.476481Z",
+      "latency_ms": 5316,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 3,
+      "role": "customer",
+      "text": "¿Cuánto tarda normalmente el envío?",
+      "at": "2026-12-07T15:37:16.480495Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 4,
+      "role": "agent",
+      "text": "No tengo esa información. Nuestro equipo de soporte puede revisarlo. ¿Qué tan urgente es: baja, media, alta o crítica?",
+      "at": "2026-12-07T15:37:22.722596Z",
+      "latency_ms": 6242,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 5,
+      "role": "customer",
+      "text": "Es un retraso en el envío y es urgente.",
+      "at": "2026-12-07T15:37:22.726961Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 6,
+      "role": "agent",
+      "text": "Le leo su ticket. Pedido NG-907316. Lo que pasó: \"Mi pedido NG-907316 todavía no ha llegado, tiene una semana de retraso.\" Lo he registrado como un retraso en el envío, con urgencia alta. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.",
+      "at": "2026-12-07T15:37:24.682243Z",
+      "latency_ms": 1955,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 7,
+      "role": "customer",
+      "text": "Sí, correcto.",
+      "at": "2026-12-07T15:37:24.685450Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 8,
+      "role": "agent",
+      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-FUG2GP, es decir, T K T, F U G 2 G P. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
+      "at": "2026-12-07T15:37:24.688728Z",
+      "latency_ms": 3,
+      "stt": null,
+      "language": "es"
+    }
+  ],
+  "summary": {
+    "summary": "The customer reported that their order NG-907316 has not arrived and is one week late. The support agent confirmed the ticket and submitted it with high urgency.",
+    "key_points": [
+      "Order number: NG-907316",
+      "What happened: The order has not arrived and is one week late",
+      "Kind of problem: Shipping delay",
+      "Urgency: High",
+      "Ticket number: TKT-FUG2GP"
+    ],
+    "customer_goal": "The customer wants their order to arrive as soon as possible.",
+    "next_action": "The support team should follow up with the customer to provide an update on the order status and resolution.",
+    "generated_by": "llm"
+  },
+  "summary_error": null,
+  "errors": [],
+  "metadata": {
+    "app_version": "0.1.0",
+    "prompt_version": "intake-v6",
+    "models": {
+      "chat": "qwen3:8b",
+      "summary": "qwen3:8b"
+    },
+    "caps": {
+      "max_llm_calls_per_turn": 3,
+      "max_reasks_per_field": 3,
+      "max_customer_turns": 20,
+      "max_call_cap_turns": 2,
+      "max_model_failures": 3
+    }
+  }
+}

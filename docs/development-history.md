@@ -73,3 +73,5 @@ TASK-045 added consent-based resume for an unfinished case and full draft import
 TASK-046 added customer-requested human review and a private operator queue. Frustration offers review, and a clear acceptance is kept separate from ticket confirmation.
 
 TASK-048 distinguishes the daily conversation-start cap from the one-minute request limit. The live page gives the reset time in the visitor’s local time zone.
+
+TASK-049 distinguishes a shared AI quota reached during a conversation from the public demo’s daily start limit. The reply asks the customer to resend the unprocessed message, gives the provider’s retry estimate when available, and names a phrase that requests human review in the conversation language.

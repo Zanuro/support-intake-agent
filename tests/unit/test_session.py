@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from intake_agent.agent import IntakeAgent
+from intake_agent.agent.intake_agent import RATE_LIMITED_REPLY
 from intake_agent.agent.summariser import Summariser
 from intake_agent.channels import (
     ChannelClosedError,
@@ -315,9 +316,7 @@ async def test_rate_limited_turn_is_recorded_and_the_customer_is_asked_to_try_ag
     record = await make_runner(model, repository).run(channel)
 
     stored = repository.get(record.conversation_id)
-    assert stored.turns[2].text == (
-        "Sorry, I'm getting a lot of requests right now, please try again in a moment."
-    )
+    assert stored.turns[2].text == RATE_LIMITED_REPLY
     assert [(e.stage, e.kind) for e in stored.errors] == [
         ("llm", "rate_limited"),
         ("llm", "rate_limited"),
@@ -354,9 +353,7 @@ async def test_a_rate_limited_answer_to_the_read_back_gets_the_apology_not_anoth
     record = await make_runner(model, repository).run(channel)
 
     stored = repository.get(record.conversation_id)
-    assert channel.sent[2] == (
-        "Sorry, I'm getting a lot of requests right now, please try again in a moment."
-    )
+    assert channel.sent[2] == RATE_LIMITED_REPLY
     assert "medium urgency" in channel.sent[3]  # the resent correction is applied and read back
     assert stored.status == "complete"
     assert stored.ticket is not None and stored.ticket.urgency == "medium"

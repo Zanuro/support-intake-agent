@@ -11,7 +11,6 @@ from pydantic import SecretStr
 
 from intake_agent import session_token
 from intake_agent.agent import IntakeAgent
-from intake_agent.agent.intake_agent import RATE_LIMITED_REPLY as RATE_LIMITED_LINE
 from intake_agent.agent.summariser import Summariser
 from intake_agent.clock import FakeClock, SequentialIds
 from intake_agent.llm import FakeChatModel, RateLimitedError
@@ -258,7 +257,7 @@ def test_a_rate_limited_model_gets_the_apology_line_not_an_error_page():
 
     assert response.status_code == 200
     body = response.json()
-    assert body["replies"] == [RATE_LIMITED_LINE]
+    assert "Resend your last message in about a minute." in body["replies"][0]
     snapshot = session_token.decode(body["token"], SECRET, NOW)
     assert [e.kind for e in snapshot.record.errors] == ["rate_limited"]
     assert snapshot.record.turns[-2].text == "NG-123456"  # the turn is kept in the token

@@ -6,7 +6,13 @@ from collections.abc import Callable, Sequence
 
 from pydantic import BaseModel
 
-from intake_agent.agent.messages import Line, field_words, line, rejection_hint
+from intake_agent.agent.messages import (
+    Line,
+    field_words,
+    line,
+    provider_limit_reply,
+    rejection_hint,
+)
 from intake_agent.agent.problems import ProblemKind, TurnProblem
 from intake_agent.agent.prompts import (
     QUESTION_NUDGE,
@@ -43,7 +49,7 @@ DEFAULT_MAX_LLM_CALLS = 3
 # The longest wait a rate-limited call's Retry-After may ask for before the one retry.
 DEFAULT_MAX_RETRY_WAIT_S = 10.0
 MODEL_FAILED_REPLY = line(Line.MODEL_FAILED, DEFAULT_LANGUAGE)
-RATE_LIMITED_REPLY = line(Line.RATE_LIMITED, DEFAULT_LANGUAGE)
+RATE_LIMITED_REPLY = provider_limit_reply(DEFAULT_LANGUAGE, None)
 # A nudged tool call needs two more calls: the tool call and the reply.
 CALLS_NEEDED_AFTER_NUDGE = 2
 
@@ -326,9 +332,9 @@ class _Turn:
         if self.field_results:
             return self.fallback(error.kind, str(error))
         self.problem(error.kind, str(error))
-        return self.outcome(
-            line(Line.RATE_LIMITED if limited else Line.MODEL_FAILED, self.language)
-        )
+        if isinstance(error, RateLimitedError):
+            return self.outcome(provider_limit_reply(self.language, error.retry_after_s))
+        return self.outcome(line(Line.MODEL_FAILED, self.language))
 
     def fallback(self, kind: ProblemKind | ChatModelErrorKind, message: str) -> TurnOutcome:
         self.problem(kind, message)

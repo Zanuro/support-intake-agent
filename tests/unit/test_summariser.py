@@ -329,3 +329,14 @@ async def test_summary_model_is_told_the_customer_language_and_writes_in_english
     [(messages, _)] = model.json_requests
     assert "Customer language: Spanish" in messages[-1].content
     assert "Write in English" in messages[0].content
+
+
+async def test_non_english_summary_retried_then_falls_back():
+    spanish = json.dumps(
+        {**MODEL_SUMMARY, "summary": "El pedido llegó roto y el cliente necesita ayuda."}
+    )
+    outcome = await Summariser(FakeChatModel(summaries=[spanish, spanish]), timeout_s=5).summarise(
+        closed_record()
+    )
+    assert outcome.summary.generated_by == "fallback"
+    assert outcome.problem is not None and outcome.problem.kind == "summary_not_english"

@@ -67,6 +67,7 @@ def _reply_language(language: str) -> list[str]:
     name = LANGUAGE_NAMES[chosen]
     return [
         f"- Reply language: {name}. The customer writes in {name}: write your reply in {name}. "
+        "Infer category from a clear local-language description of the problem. "
         "Pass category and urgency in the customer's words (the tool maps them) and the "
         "description in the customer's own words, never translated. The help articles are in "
         "English: write search_knowledge_base queries in English, then answer in "

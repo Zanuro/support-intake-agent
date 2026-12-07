@@ -64,7 +64,7 @@ def test_a_turn_is_right_unclear_or_wrong_and_the_sticky_conversation_language_i
             detection("es_sentence", "Hola, mi pedido NG-482913 llegó roto.", "es"),
             detection("es_short", "sí", "es", context="es", tags=["short"]),
             detection("order_only", "NG-482913", None, context="pt"),
-            detection("es_clear_missed", "Me cobraron dos veces el mismo pedido.", "es"),
+            detection("es_clear_missed", "Cobraron dos veces.", "es"),
         ]
     )
 
@@ -95,7 +95,7 @@ def test_the_detection_part_reports_accuracy_per_language_a_confusion_matrix_and
                 detection("en_sentence", "The zipper on my sleeping bag broke.", "en"),
                 detection("es_sentence", "La estufa de camping pierde gas por la válvula.", "es"),
                 detection("es_short", "sí", "es", context="es", tags=["short"]),
-                detection("es_missed", "Me cobraron dos veces el mismo pedido.", "es"),
+                detection("es_missed", "Cobraron dos veces.", "es"),
                 detection("pt_sentence", "O zíper do meu saco de dormir quebrou.", "pt"),
                 detection("order_only", "NG-482913", None, context="es"),
             ]

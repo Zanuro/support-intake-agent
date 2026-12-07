@@ -125,6 +125,7 @@ class IntakeState(BaseModel):
     reasks: dict[FieldName, int] = {}  # unproductive turns per field
     customer_turns: int = 0
     call_cap_turns: int = 0  # consecutive
+    last_off_topic_turn: int | None = None
     model_failures: int = 0  # consecutive turns without a working model
 
     @property

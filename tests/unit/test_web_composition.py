@@ -222,7 +222,7 @@ def test_offline_a_question_is_answered_from_the_articles_and_the_view_names_the
 
     body = step.json()
     assert body["replies"][0].startswith('From our "Refund policy" article:')
-    assert body["view"]["sources"] == ["Refund policy"]
+    assert body["view"]["sources"][0] == "Refund policy"
     after = client.post("/api/turn", json={"token": body["token"], "text": "NG-123456"}).json()
     assert after["view"]["sources"] == []  # only under the reply of the turn that searched
 

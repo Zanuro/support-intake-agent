@@ -11,6 +11,7 @@ too.
 
 import math
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -28,7 +29,7 @@ TITLE_BOOST = 2  # title and tag words count this many times in each chunk of th
 # which is told to answer only when the passages answer the question; a missed article can't be.
 # A coverage floor (share of the question's IDF weight matched) was tried and dropped: it rejected
 # "Denver weather" but also model-written queries such as "refund processing time".
-MIN_SCORE = 3.0
+MIN_SCORE = 3.3
 MIN_STEM_LENGTH = 3
 
 _STOPWORD_LINES = (
@@ -84,7 +85,8 @@ def _undouble(word: str) -> str:
 
 def tokens(text: str) -> list[str]:
     """Search keys of `text`: lowercase words without apostrophes, stopwords dropped, stemmed."""
-    words = _WORD.findall(text.lower().replace("'", "").replace(RIGHT_QUOTE, ""))
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    words = _WORD.findall(plain.lower().replace("'", "").replace(RIGHT_QUOTE, ""))
     return [stem(word) for word in words if word not in STOPWORDS]
 
 
@@ -120,7 +122,17 @@ class BM25KnowledgeBase:
         ranked = sorted(
             (pair for pair in scored if pair[0] >= self._min_score), key=lambda p: (-p[0], p[1])
         )
-        return [self._passage(self._chunks[index], score) for score, index in ranked[:k]]
+        passages: list[Passage] = []
+        counts: Counter[str] = Counter()
+        for score, index in ranked:
+            chunk = self._chunks[index]
+            if len(passages) >= k:
+                break
+            if k >= 3 and counts[chunk.article.id] >= 2:
+                continue
+            passages.append(self._passage(chunk, score))
+            counts[chunk.article.id] += 1
+        return passages
 
     def _score(self, chunk: _Chunk, terms: set[str]) -> float:
         norm = K1 * (1 - B + B * chunk.length / self._average_length)

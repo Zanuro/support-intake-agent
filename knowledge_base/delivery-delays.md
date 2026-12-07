@@ -2,7 +2,7 @@
 id: delivery-delays
 title: Delivery delays
 category: shipping_delay
-tags: [late, delayed, not arrived, missing package, stuck, lost, where is my order, carrier]
+tags: [late, delayed, not arrived, missing package, stuck, lost, where is my order, carrier, retraso, atraso]
 ---
 # Delivery delays
 

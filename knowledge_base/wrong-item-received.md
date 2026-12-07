@@ -2,7 +2,7 @@
 id: wrong-item-received
 title: Wrong item received
 category: wrong_item
-tags: [wrong item, sent the wrong item, wrong product, incorrect item, not what i ordered, mix up, missing item]
+tags: [wrong item, sent the wrong item, wrong product, incorrect item, not what i ordered, mix up, missing item, produto errado, artículo equivocado]
 ---
 # Wrong item received
 

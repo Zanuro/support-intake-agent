@@ -2,7 +2,7 @@
 id: tent-pole-repair
 title: Tent pole repair
 category: damaged_item
-tags: [tent pole, broken pole, snapped pole, cracked pole, repair sleeve, splint, pole section]
+tags: [tent pole, broken pole, snapped pole, cracked pole, repair sleeve, splint, pole section, varilla rota, vareta quebrada]
 ---
 # Tent pole repair
 

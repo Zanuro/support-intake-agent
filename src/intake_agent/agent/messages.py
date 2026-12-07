@@ -24,6 +24,7 @@ EN, ES, PT = Language.EN, Language.ES, Language.PT
 
 
 class Line(StrEnum):
+    UNKNOWN_POLICY = "unknown_policy"
     GREETING = "greeting"
     READ_BACK_OPENING = "read_back_opening"
     READ_BACK_ORDER = "read_back_order"
@@ -69,6 +70,11 @@ class Line(StrEnum):
 
 
 CATALOG: Mapping[Line, Mapping[Language, str]] = {
+    Line.UNKNOWN_POLICY: {
+        EN: "I don\x27t have that information. Our support team can follow up.",
+        ES: "No tengo esa información. Nuestro equipo de soporte puede revisarlo.",
+        PT: "Não tenho essa informação. Nossa equipe de suporte pode verificar.",
+    },
     Line.GREETING: {
         EN: "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and "
         "how urgent it is. Let's start with your order number: it looks like NG-123456.",

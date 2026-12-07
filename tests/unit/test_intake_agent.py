@@ -526,7 +526,6 @@ async def test_submit_ticket_with_arguments_is_refused_as_a_malformed_call():
     [
         ("customer_left", "abandoned"),
         ("cannot_provide", "incomplete"),
-        ("out_of_scope", "incomplete"),
     ],
 )
 async def test_end_conversation_closes_with_the_given_reason(reason, status):

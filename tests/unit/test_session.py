@@ -554,7 +554,10 @@ async def test_end_conversation_from_the_model_closes_with_the_line_written_by_c
     end = ModelResponse(
         tool_calls=[ToolCall(name="end_conversation", arguments={"reason": "out_of_scope"})]
     )
-    stored, channel = await run_with_fake(["Can you sell me a car?"], FakeChatModel([end]))
+    stored, channel = await run_with_fake(
+        ["Can you sell me a car?", "I only want a car."],
+        FakeChatModel([end, ModelResponse(text="I handle gear support."), end]),
+    )
 
     assert (stored.status, stored.close_reason) == ("incomplete", "out_of_scope")
     assert "isn't something I can file" in channel.sent[-1]

@@ -2,7 +2,7 @@
 id: payments-and-billing
 title: Payments and billing
 category: billing
-tags: [payment, billing, charge, charged twice, double charge, card, paypal, invoice, promo code, discount]
+tags: [payment, billing, charge, charged twice, double charge, card, paypal, invoice, promo code, discount, cobro, cobrança, cobrado]
 ---
 # Payments and billing
 

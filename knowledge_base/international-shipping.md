@@ -2,7 +2,7 @@
 id: international-shipping
 title: International shipping
 category: shipping_delay
-tags: [international, abroad, overseas, customs, duties, import tax, canada, europe, uk, australia]
+tags: [international, abroad, overseas, customs, duties, import tax, canada, europe, uk, australia, envio internacional]
 ---
 # International shipping
 

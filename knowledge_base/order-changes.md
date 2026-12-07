@@ -2,7 +2,7 @@
 id: order-changes
 title: Order changes
 category: other
-tags: [cancel, cancellation, change order, modify order, change address, edit order]
+tags: [cancel, cancellation, change order, modify order, change address, edit order, cancelar pedido, cambiar dirección, alterar endereço]
 ---
 # Order changes
 

@@ -2,7 +2,7 @@
 id: return-policy
 title: Return policy
 category: return_refund
-tags: [return, send back, returns window, return label, unused, worn, wore, used outdoors, how to return]
+tags: [return, send back, returns window, return label, unused, worn, wore, used outdoors, how to return, devolução, devolución, devolver]
 ---
 # Return policy
 

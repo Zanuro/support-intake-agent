@@ -2,7 +2,7 @@
 id: damaged-on-arrival
 title: Damaged on arrival
 category: damaged_item
-tags: [damaged, broken, arrived broken, crushed, torn, defective on arrival, dented]
+tags: [damaged, broken, arrived broken, crushed, torn, defective on arrival, dented, danificado, dañado, roto]
 ---
 # Damaged on arrival
 

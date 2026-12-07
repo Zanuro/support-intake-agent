@@ -20,6 +20,7 @@ from intake_agent.domain.intake_state import (
     Refusal,
     SubmitRefusedError,
 )
+from intake_agent.domain.language import Language, detect_language
 from intake_agent.domain.ticket import FieldResult, ProposedValues
 from intake_agent.knowledge import KnowledgeBase, KnowledgeSearchError, Passage
 from intake_agent.llm import ToolCall, ToolSpec
@@ -260,6 +261,14 @@ def _end_conversation(call: ToolCall, state: IntakeState) -> ToolOutcome:
         call,
         fix=f"Nothing changed; reason must be one of: {', '.join(EndReason)}.",
     )
+    if arguments.reason is EndReason.OUT_OF_SCOPE and (
+        state.last_off_topic_turn != state.customer_turns - 1
+    ):
+        marked = state.model_copy(update={"last_off_topic_turn": state.customer_turns})
+        result = EndConversationResult(
+            ended=False, message="Answer or redirect once and continue intake."
+        )
+        return ToolOutcome(state=marked, content=result.model_dump_json())
     try:
         closed = state.end(arguments.reason)
     except EndRefusedError as refused:
@@ -281,6 +290,7 @@ class SearchArguments(BaseModel):
 
 
 class FoundPassage(BaseModel):
+    score: float
     article_id: str
     title: str
     section: str
@@ -328,10 +338,13 @@ def _search_knowledge_base(
         problem = TurnProblem(kind=ProblemKind.KNOWLEDGE_SEARCH_FAILED, message=str(exc))
         content = ToolError(error=SEARCH_FAILED).model_dump_json()
         return ToolOutcome(state=state, content=content, problem=problem)
+    instructions = ANSWER_FROM_PASSAGES if passages else NOTHING_FOUND
+    if not passages and detect_language(arguments.query) in (Language.ES, Language.PT):
+        instructions = "Retry the search once with an English query. " + NOTHING_FOUND
     result = SearchResult(
         found=bool(passages),
         passages=[FoundPassage.model_validate(p, from_attributes=True) for p in passages],
-        instructions=ANSWER_FROM_PASSAGES if passages else NOTHING_FOUND,
+        instructions=instructions,
     )
     return ToolOutcome(
         state=state, content=result.model_dump_json(), lookup=_lookup(arguments.query, passages)

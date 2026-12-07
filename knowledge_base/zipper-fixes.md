@@ -2,7 +2,7 @@
 id: zipper-fixes
 title: Zipper fixes
 category: damaged_item
-tags: [zipper, zip, stuck zipper, broken zipper, slider, teeth, jammed]
+tags: [zipper, zip, stuck zipper, broken zipper, slider, teeth, jammed, cremallera, zíper]
 ---
 # Zipper fixes
 

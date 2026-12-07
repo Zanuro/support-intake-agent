@@ -81,9 +81,11 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
 
 
 async def _converse(settings: Settings, *, voice: bool) -> tuple[ConversationRecord, str | None]:
-    """Voice checks its audio and speech models first: a missing microphone fails fast."""
+    """Voice checks its audio and speech models first: a missing microphone fails fast. Voice on
+    Ollama also warms the chat model up before the greeting (TASK-032)."""
     channel = await open_voice_channel(settings) if voice else make_text_channel()
-    async with open_session_runner(settings) as runner:
+    warm_up = voice and settings.llm_provider == "ollama"  # a hosted model has nothing to load
+    async with open_session_runner(settings, warm_up=warm_up) as runner:
         record = await runner.run(channel)
         return record, runner.saved_to
 

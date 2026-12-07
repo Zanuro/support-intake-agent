@@ -106,6 +106,12 @@ def test_an_email_is_found_in_a_transcript_written_or_spoken():
     assert email_in("no email here") is None
 
 
+def test_a_spelled_email_is_found_the_way_the_domain_reads_it():
+    """The round trip counts what the email normaliser would accept (TASK-032)."""
+    heard = "Email: D-A-N-A dot W-H-I-T-F-I-E-L-D at example dot com. Is that all correct?"
+    assert email_in(heard) == "dana.whitfield@example.com"
+
+
 def test_a_critical_value_is_heard_back_when_its_transcript_holds_it_exactly():
     assert heard_back("ticket_id", "TKT-7K3Q2M", "Your ticket number is TKT, 7K3Q2M.")
     assert not heard_back("ticket_id", "TKT-7K3Q2M", "Your ticket number is TKT 7K for Q2M.")

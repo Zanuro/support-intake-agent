@@ -11,6 +11,7 @@ from pathlib import Path
 from intake_agent.audio.port import (
     AudioDeviceUnavailableError,
     AudioIO,
+    BlockListener,
     PlaybackFailedError,
     RecordingFailedError,
 )
@@ -40,8 +41,11 @@ class WavFileAudio:
         if self._speaker is not None:
             await self._speaker.check_ready()
 
-    async def record(self, stop: asyncio.Event) -> Audio | None:
-        """The next utterance file, or None when all have been said."""
+    async def record(
+        self, stop: asyncio.Event, on_block: BlockListener | None = None
+    ) -> Audio | None:
+        """The next utterance file, or None when all have been said (whole files: no blocks
+        for a listener, the file is the utterance)."""
         if self._pending is None:
             self._pending = await asyncio.to_thread(_utterance_files, self._input_dir)
         if not self._pending:
@@ -51,9 +55,10 @@ class WavFileAudio:
         except InvalidAudioError as exc:  # names the file and the expected format
             raise RecordingFailedError(str(exc)) from exc
 
-    async def play(self, audio: Audio) -> None:
+    async def play(self, audio: Audio, stop: asyncio.Event | None = None) -> bool:
+        finished = True
         if self._speaker is not None:
-            await self._speaker.play(audio)
+            finished = await self._speaker.play(audio, stop)
         if self._output_dir is not None:
             self._replies += 1
             path = self._output_dir / f"reply-{self._replies:03d}.wav"
@@ -61,6 +66,7 @@ class WavFileAudio:
                 await asyncio.to_thread(_save, path, audio)
             except OSError as exc:
                 raise PlaybackFailedError(f"Cannot write the reply to {path}: {exc}") from exc
+        return finished
 
 
 def _utterance_files(folder: Path) -> list[Path]:

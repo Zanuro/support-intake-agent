@@ -346,16 +346,91 @@ def normalise_customer_name(raw: str) -> str:
     return " ".join(raw.split())
 
 
-def _spoken_email(text: str) -> str:
-    """'ana dot silva at example dot com' → 'ana.silva@example.com'."""
-    return re.sub(r"\s+at\s+", "@", re.sub(r"\s+dot\s+", ".", text))
+# Spoken email symbols in en/es/pt (accents stripped). Two-word names are replaced first.
+_EMAIL_SYMBOL_PHRASES = {"guion bajo": "_", "under score": "_"}
+_EMAIL_SYMBOL_WORDS = {
+    **dict.fromkeys(("at", "arroba"), "@"),
+    **dict.fromkeys(("dot", "punto", "ponto"), "."),
+    **dict.fromkeys(("underscore", "underline", "subrayado", "sublinhado"), "_"),
+    **dict.fromkeys(("dash", "hyphen", "guion", "hifen", "traco"), "-"),
+    "plus": "+",
+}
+# Digits said as words in en/es/pt ("o"/"oh" stay letters: in an address they usually are).
+_EMAIL_DIGIT_WORDS = {
+    **dict.fromkeys(("zero", "cero"), "0"),
+    **dict.fromkeys(("one", "uno", "um"), "1"),
+    **dict.fromkeys(("two", "dos", "dois"), "2"),
+    **dict.fromkeys(("three", "tres"), "3"),
+    **dict.fromkeys(("four", "cuatro", "quatro"), "4"),
+    **dict.fromkeys(("five", "cinco"), "5"),
+    **dict.fromkeys(("six", "seis"), "6"),
+    **dict.fromkeys(("seven", "siete", "sete"), "7"),
+    **dict.fromkeys(("eight", "ocho", "oito"), "8"),
+    **dict.fromkeys(("nine", "nueve", "nove"), "9"),
+}
+_EMAIL_TOKEN = re.compile(r"[a-z0-9]+|[@._+-]")
+_EMAIL_SYMBOLS = frozenset("@._+-")
+
+
+def _is_spelled(token: str) -> bool:
+    """One spelled letter, or digits: these join up with each other ("d a n a 4 2" → "dana42")."""
+    return len(token) == 1 or token.isdigit()  # "" (no neighbour) is neither
+
+
+def _spelling_hyphen(before: str, after: str) -> bool:
+    """A written hyphen that only joins spelled pieces ("D-A-N-A", "a-dot-w"), not a "-" in the
+    address: between two spelled letters/digits, or next to a spoken symbol word."""
+    if _is_spelled(before) and _is_spelled(after):
+        return True
+    return before in _EMAIL_SYMBOL_WORDS or after in _EMAIL_SYMBOL_WORDS
+
+
+def _email_tokens(text: str) -> list[str]:
+    """Words and symbols, with spoken symbols and number words replaced: 'D-A-N-A dot smith' →
+    ['d', 'a', 'n', 'a', '.', 'smith']."""
+    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    plain = re.sub(r"\.(?=\s|$)", " ", plain)  # a full stop ends a sentence, not an address
+    plain = plain.replace("'", "")  # "it's d-a-n-a": the s belongs to "its", not to the address
+    for phrase, symbol in _EMAIL_SYMBOL_PHRASES.items():
+        plain = re.sub(rf"\b{phrase}\b", f" {symbol} ", plain)
+    raw = _EMAIL_TOKEN.findall(plain)
+    tokens: list[str] = []
+    for i, token in enumerate(raw):
+        before, after = raw[i - 1] if i else "", raw[i + 1] if i + 1 < len(raw) else ""
+        if token == "-" and _spelling_hyphen(before, after):
+            continue
+        tokens.append(_EMAIL_SYMBOL_WORDS.get(token) or _EMAIL_DIGIT_WORDS.get(token, token))
+    return tokens
+
+
+def _joins(left: str, right: str) -> bool:
+    """Whether two neighbouring tokens belong to one address: anything next to a symbol, spelled
+    letters and digits together, digits after or before a word. Two words, or a word and a lone
+    letter, stay apart: "is d a n a" must not become "isdana"."""
+    if left in _EMAIL_SYMBOLS or right in _EMAIL_SYMBOLS:
+        return True
+    if _is_spelled(left) and _is_spelled(right):
+        return True
+    return left.isdigit() or right.isdigit()
+
+
+def spoken_email(text: str) -> str:
+    """Spoken address forms written out, other words kept apart by spaces: 'it is d a n a dot
+    smith at example dot com' → 'it is dana.smith@example.com'. Lowercase, accents stripped."""
+    written, previous = "", ""
+    for token in _email_tokens(text):
+        written += token if not previous or _joins(previous, token) else f" {token}"
+        previous = token
+    return written
 
 
 def normalise_contact_email(raw: str) -> str:
-    """Format check only; lowercased. Spoken 'ana dot silva at example dot com' is accepted."""
+    """Format check only; lowercased. Spoken and spelled forms in en/es/pt are accepted ('d a n a
+    dot smith at example dot com', 'ana arroba ejemplo punto com'); a typed address (with "@")
+    is taken as written. "dana smith at …" is rejected: the separator can't be guessed."""
     email = raw.strip().lower()
     if "@" not in email:
-        email = _spoken_email(email)
+        email = spoken_email(email).removesuffix(".")
     if _EMAIL.fullmatch(email) is None:
         raise InvalidFieldValueError(ReasonCode.BAD_FORMAT, EMAIL_HINT)
     return email
@@ -371,9 +446,9 @@ EMAIL_NOT_HEARD = "I didn't hear that email address from you. What email can we 
 
 
 def check_email_heard(value: str, heard: str) -> None:
-    """The model may only propose an email the customer gave (typed or spoken)."""
+    """The model may only propose an email the customer gave (typed, spoken or spelled)."""
     said = heard.lower()
-    if value not in said and value not in _spoken_email(said):
+    if value not in said and value not in spoken_email(said):
         raise InvalidFieldValueError(ReasonCode.NOT_FROM_CUSTOMER, EMAIL_NOT_HEARD)
 
 

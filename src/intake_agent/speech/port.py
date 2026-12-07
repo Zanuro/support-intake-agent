@@ -91,6 +91,8 @@ class Transcript(BaseModel):
     duration_s: float  # length of the audio
     confidence: float = Field(ge=0.0, le=1.0)  # how sure the recogniser is of the words
     low_confidence: bool  # below the configured minimum: better to ask again than to trust it
+    # Set once, on the first transcript after recognition moved from the GPU to the cpu: why.
+    device_fallback: str | None = None
 
     @classmethod
     def empty(cls, duration_s: float) -> "Transcript":

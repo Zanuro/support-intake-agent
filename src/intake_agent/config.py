@@ -71,7 +71,9 @@ class Settings(BaseSettings):
     # Speech (ADR-C): local models, weights downloaded into speech_cache_dir on first use.
     speech_cache_dir: Path = Path.home() / ".cache" / "intake-agent"
     stt_model: str = "small"  # faster-whisper size: tiny | base | small | medium
-    stt_device: str = "cpu"  # "mps" is ~4x faster on Apple Silicon (experimental in CTranslate2)
+    # "auto": the Apple GPU (mps) on Apple Silicon, cpu elsewhere; any failure on the GPU falls
+    # back to cpu (TASK-032). Or "cpu" / "mps" by hand.
+    stt_device: str = "auto"
     stt_compute_type: str = "int8"
     # A transcript below this confidence is flagged low (the voice channel asks again).
     stt_min_confidence: float = Field(default=0.4, ge=0.0, le=1.0)
@@ -157,6 +159,11 @@ class Settings(BaseSettings):
     voice_max_record_s: float = Field(default=30.0, gt=0)  # a recording stops by itself then
     # From this many unclear utterances in a row, the re-ask suggests typing instead.
     voice_misses_before_typing: int = Field(default=2, ge=1)
+    # Hands-free (TASK-032): listen after each reply; an end-of-speech detector stops the
+    # recording after `voice_silence_s` of silence, or gives up after `voice_no_speech_s`.
+    voice_mode: Literal["push_to_talk", "hands_free"] = "push_to_talk"
+    voice_silence_s: float = Field(default=0.8, gt=0)
+    voice_no_speech_s: float = Field(default=8.0, gt=0)
 
     @field_validator(
         "llm_reasoning_effort",

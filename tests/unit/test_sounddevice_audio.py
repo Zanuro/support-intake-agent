@@ -4,6 +4,7 @@ The real microphone and speaker are checked by hand (`make voice`); see the READ
 
 import asyncio
 import threading
+import time
 
 import pytest
 
@@ -56,13 +57,17 @@ class StandInSoundDevice:
 
 
 class StandInOutputStream:
-    """Remembers what was written; leaving the `with` block plays the rest and closes."""
+    """Remembers what was written; leaving the `with` block plays the rest and closes. Each write
+    takes `write_s` (a real stream blocks until the device has room)."""
+
+    write_s = 0.0
 
     def __init__(self, samplerate, channels, dtype, error):
         self.settings = (samplerate, channels, dtype)
         self._error = error
         self.written = b""
         self.closed = False
+        self.aborted = False
 
     def __enter__(self):
         return self
@@ -73,7 +78,11 @@ class StandInOutputStream:
     def write(self, data):
         if self._error is not None:
             raise self._error
+        time.sleep(self.write_s)
         self.written += bytes(data)
+
+    def abort(self):
+        self.aborted = True
 
 
 class StandInInputStream:
@@ -182,3 +191,49 @@ async def test_opening_the_microphone_happens_off_the_event_loop():
 
     [stream] = sd.streams
     assert stream.opened_on is not threading.current_thread()
+
+
+async def test_playing_to_the_end_says_it_was_heard_in_full():
+    sd = StandInSoundDevice()
+    reply = Audio(pcm=VOICE_CHUNK * 10, sample_rate=16_000)  # 1 s, written in short blocks
+
+    finished = await asyncio.wait_for(SoundDeviceAudio(lambda: sd).play(reply), timeout=5)
+
+    assert finished is True
+    [stream] = sd.played
+    assert stream.written == reply.pcm and not stream.aborted
+
+
+async def test_barge_in_stops_playback_at_once_and_drops_what_is_still_queued(monkeypatch):
+    monkeypatch.setattr(StandInOutputStream, "write_s", 0.02)  # the stand-in device's pace
+    sd = StandInSoundDevice()
+    reply = Audio(pcm=VOICE_CHUNK * 50, sample_rate=16_000)  # 5 s of speech
+    stop = asyncio.Event()
+
+    playing = asyncio.create_task(SoundDeviceAudio(lambda: sd).play(reply, stop))
+    await asyncio.sleep(0.1)  # the customer presses Enter while the agent speaks
+    stop.set()
+    finished = await asyncio.wait_for(playing, timeout=1)
+
+    assert finished is False
+    [stream] = sd.played
+    assert 0 < len(stream.written) < len(reply.pcm)
+    assert stream.aborted and stream.closed
+
+
+async def test_each_microphone_block_reaches_the_listener_on_the_event_loop():
+    sd = StandInSoundDevice(mic_chunks=[VOICE_CHUNK, VOICE_CHUNK])
+    loop_thread = threading.current_thread()
+    heard = []
+    stop = asyncio.Event()
+
+    def listen(block):
+        heard.append((block, threading.current_thread()))
+        if len(heard) == 2:
+            stop.set()
+
+    recorded = await asyncio.wait_for(SoundDeviceAudio(lambda: sd).record(stop, listen), 5)
+
+    assert [block for block, _ in heard] == [VOICE_CHUNK, VOICE_CHUNK]
+    assert all(thread is loop_thread for _, thread in heard)
+    assert recorded == Audio(pcm=VOICE_CHUNK * 2, sample_rate=16_000)

@@ -683,3 +683,25 @@
 - Measured locally: ~7–9 ms per Postgres call (a fresh connection each), +15–25 ms p50 per request with
   both on. Next: one connection per request for limit + stats, OpenTelemetry spans.
 - `make test-postgres` takes PG_CONTAINER / PG_PORT so parallel worktrees don't remove each other's container.
+
+## 2026-12-07 — TASK-032 Voice experience (emails by voice, lower latency, hands-free)
+- Emails: `spoken_email()` (fields.py, email part) turns "dana dot whitfield at example dot com", arroba/punto/
+  ponto, guion bajo, hífen, spelled letters and en/es/pt digit words into an address; typed "@" kept as is; two
+  plain words never glued (refused). Same function feeds `check_email_heard` and the eval's `email_in`.
+  `speakable()` spells emails ("D, A, N, A; dot; …; at; …; dot; com"). Speech eval TTS→STT 10/12 (emails 0/2)
+  → 12/12 (2/2). Probes: comma-only spelling 12/16 (Whisper ran "L, D, at, E" into "ldate") → "; " groups 15/16;
+  lowercase "a" said as the article → uppercase. Customer side (`say` → Whisper) 1/9: "at" merges into the
+  next word. es/pt spelled letters 0/8 (Whisper writes letter names as words).
+- Latency (8 clips x 3, N=24, Ollama contended by another agent): STT p50/p95 2802/3967 (cpu) → 1783/2461 (mps);
+  first audio 599/1936 (whole reply) → 186/695 (first sentence); turn 14160/23120 → 12655/17670 (contention);
+  end of speech → first audio 17091/25916 → 14397/20624. Uncontended estimate ~5.9 s → ~4.5 s (estimate).
+  Warm-up: first TTS 532 → 280 ms. Barge-in stops the real speaker in 121–135 ms (N=5). mps = cpu transcripts.
+- Barge-in recorded as INFO errors[] audio/reply_interrupted (schema v1 unchanged, numbers only) rather than a
+  turn flag. Whisper `auto` → mps on macOS arm64; load/recognition failure → same audio on cpu, stt/device_fallback.
+- Hands-free: audio/vad.py stdlib-only (numpy absent in the web install); energy over adaptive noise floor +
+  zero crossings; initial noise floor capped so speech from frame 0 still starts. 8 clips x noise 0/150/400:
+  24/24. Real-mic smoke blocked (macOS mic permission for the terminal) → only synthetic + clip tests.
+  Web toggle: AnalyserNode RMS; 5 Playwright tests with a run-time WAV (Chromium --use-file-for-fake-audio-capture).
+- Gates: make check green; make test 1436 passed / 7 skipped; make docker-test 1436 passed / 7 skipped;
+  make test-e2e 39 passed (5 new); make test-integration 24 passed / 5 skipped, scenarios 8/8 (voice 2/2).
+  A first integration run was killed (exit 143) when the agent turn ended mid-run → rerun in the foreground.

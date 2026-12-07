@@ -2,7 +2,7 @@
 id: account-and-password
 title: Account and password
 category: account
-tags: [account, password, reset password, forgot password, sign in, login, locked out, email change]
+tags: [account, password, reset password, forgot password, sign in, login, locked out, email change, senha, contraseña]
 ---
 # Account and password
 

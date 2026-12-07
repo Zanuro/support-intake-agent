@@ -1,6 +1,7 @@
 """IntakeAgent: one customer turn = a bounded loop of model calls and validated tool calls."""
 
 import asyncio
+import re
 from collections.abc import Sequence
 
 from pydantic import BaseModel
@@ -120,7 +121,9 @@ class IntakeAgent:
                 messages.extend(turn.run_tools(response))
                 # Code writes the closing line / the read-back; after a search the model still
                 # answers first (its answer is said before the read-back).
-                if turn.state.closed or (turn.state.needs_read_back and not turn.lookups):
+                if turn.state.closed or (
+                    turn.state.needs_read_back and not turn.lookups and not turn.asked_question
+                ):
                     return turn.outcome("")
             elif turn.should_nudge(response, calls_left=self._max_llm_calls - call - 1):
                 messages.extend(turn.nudge(response))
@@ -238,6 +241,10 @@ class _Turn:
             return self.fallback(
                 ProblemKind.LEAKED_SYSTEM_PROMPT, "Model repeated its instructions as its reply."
             )
+        if re.search(
+            r"\b(?:ar+r*(?:gh)?|ahoy|matey|hearties|me hearty|shiver me timbers)\b", text, re.I
+        ):
+            return self.fallback(ProblemKind.ROLE_PLAY, "Model adopted a role-play persona.")
         if not text.strip():
             return self.fallback(ProblemKind.EMPTY_REPLY, "Model returned an empty reply.")
         if claims_submitted(text):  # only code announces the ticket, after submit_ticket
@@ -246,8 +253,25 @@ class _Turn:
             )
         if imitates_read_back(text):  # only code reads the ticket back, from the real draft
             return self.real_read_back()
+        titles = [title.casefold() for lookup in self.lookups for title in lookup.titles]
+        unsupported = self.lookups and not any(title in text.casefold() for title in titles)
+        missed_search = self.asked_question and not self.lookups and self.state.answers_read_back
+        search_failed = any(p.kind == ProblemKind.KNOWLEDGE_SEARCH_FAILED for p in self.problems)
+        process_question = re.search(
+            r"\b(?:what happens next|submit|confirm|read back|next step)\b",
+            self.state.utterance,
+            re.I,
+        )
+        if (unsupported or (missed_search and not process_question)) and not search_failed:
+            answer = line(Line.UNKNOWN_POLICY, self.language)
+            question = (
+                field_words(self.state.missing[0], self.language).question
+                if self.state.missing
+                else ""
+            )
+            return self.outcome(f"{answer} {question}".strip(), kb_answer=answer)
         reply = humanise(text.strip(), self.language)
-        return self.outcome(reply, kb_answer=reply if self.lookups else "")
+        return self.outcome(reply, kb_answer=reply if self.lookups or self.asked_question else "")
 
     def real_read_back(self) -> TurnOutcome:
         self.problem(ProblemKind.IMITATED_READ_BACK, "Model wrote its own read-back.")

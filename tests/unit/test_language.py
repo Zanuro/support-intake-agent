@@ -67,3 +67,7 @@ def test_a_turn_shows_the_recognised_language_or_the_detected_one_or_none():
     assert turn_language("mi pedido NG-482913", heard_as="es") == "es"
     assert turn_language("ok", heard_as="en") is None
     assert turn_language("Hola, mi pedido llegó roto") == "es"
+
+
+def test_email_address_does_not_vote_for_language():
+    assert detect_language("NG-123456 my.order.is.broken@example.com") is None

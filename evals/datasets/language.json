@@ -744,6 +744,643 @@
       "tags": [
         "email_sentence"
       ]
+    },
+    {
+      "id": "held_en_report_backpack",
+      "text": "Good morning, I'd like to report a problem with my backpack.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_hole_rain_fly",
+      "text": "The tent arrived with a hole in the rain fly.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_one_showed_up",
+      "text": "I ordered two sleeping pads and only one showed up.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_when_replacement",
+      "text": "Could you tell me when my replacement will ship?",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_can_wait",
+      "text": "Honestly it can wait until next month.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_cracked_lid",
+      "text": "There's a crack in the lid of the cooking pot.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_express_nine_days",
+      "text": "I paid for express shipping but it took nine days.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_email_sentence",
+      "text": "Please send the answer to maria.costa@example.com, thanks.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_zipper_no_caps",
+      "text": "the jacket zipper keeps getting stuck halfway",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_rather_refund",
+      "text": "I'd rather get a refund than a replacement.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_portuguese_name",
+      "text": "My buddy Paulo Oliveira placed the order for me.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_trip_saturday",
+      "text": "We leave for a trip on Saturday so this is pretty urgent.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_says_delivered",
+      "text": "It says delivered but nothing is here.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_change_category",
+      "text": "Change the category to billing, please.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_everything_else",
+      "text": "Nope, everything else looks fine.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_reset_password",
+      "text": "How do I reset my password?",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_mixed_gracias",
+      "text": "Gracias, that's everything I needed.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_en_url_sentence",
+      "text": "The page nimbusgear.com/orders shows nothing for me.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_report_backpack",
+      "text": "Buenos días, quisiera reportar un problema con mi mochila.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_hole_roof",
+      "text": "La tienda de campaña vino con un agujero en el techo.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_one_showed_up",
+      "text": "Pedí dos colchonetas y solo llegó una.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_when_replacement",
+      "text": "¿Me pueden decir cuándo sale el reemplazo?",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_can_wait",
+      "text": "La verdad puede esperar hasta el mes que viene.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_cracked_lid",
+      "text": "La tapa de la olla tiene una grieta.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_express_nine_days",
+      "text": "Pagué envío exprés pero tardó nueve días.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_email_sentence",
+      "text": "Por favor respondan a maria.costa@example.com, gracias.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_zipper_no_caps",
+      "text": "el cierre de la chaqueta se atasca a la mitad",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_rather_refund",
+      "text": "Prefiero un reembolso antes que un cambio.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_trip_saturday",
+      "text": "Salimos de viaje el sábado, así que es urgente.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_says_delivered",
+      "text": "Dice entregado pero aquí no hay nada.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_change_category",
+      "text": "Cambie la categoría a facturación, por favor.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_everything_else",
+      "text": "Todo lo demás está bien.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_reset_password",
+      "text": "¿Cómo restablezco mi contraseña?",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_overcharged_no_accents",
+      "text": "me cobraron de mas en la tarjeta",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_mixed_thanks",
+      "text": "Thanks, pero todavía falta la linterna.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_es_order_in_sentence",
+      "text": "Mi número es NG-640281 y el problema es con las botas.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_report_backpack",
+      "text": "Bom dia, gostaria de relatar um problema com a minha mochila.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_hole_roof",
+      "text": "A barraca veio com um furo no teto.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_one_showed_up",
+      "text": "Pedi dois colchonetes e só chegou um.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_when_replacement",
+      "text": "Vocês podem me dizer quando sai a reposição?",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_can_wait",
+      "text": "Na verdade pode esperar até o mês que vem.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_cracked_lid",
+      "text": "A tampa da panela está rachada.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_express_nine_days",
+      "text": "Paguei frete expresso mas levou nove dias.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_email_sentence",
+      "text": "Por favor respondam para maria.costa@example.com, obrigada.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_zipper_no_caps",
+      "text": "o ziper da jaqueta fica travando no meio",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_rather_refund",
+      "text": "Prefiro um reembolso em vez de uma troca.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_trip_saturday",
+      "text": "Vamos viajar no sábado, então é urgente.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_says_delivered",
+      "text": "Diz entregue mas não tem nada aqui.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_change_category",
+      "text": "Mude a categoria para cobrança, por favor.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_everything_else",
+      "text": "Todo o resto está certo.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_reset_password",
+      "text": "Como eu redefino a minha senha?",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_overcharged_no_accents",
+      "text": "me cobraram a mais no cartao",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_mixed_thanks",
+      "text": "Thanks, mas ainda falta a lanterna.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_pt_order_in_sentence",
+      "text": "O meu número é NG-640281 e o problema é com as botas.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "held_out"
+      ]
+    },
+    {
+      "id": "held_none_order_only",
+      "text": "NG-640281",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "id_only"
+      ]
+    },
+    {
+      "id": "held_none_email_only",
+      "text": "paulo.oliveira@example.com",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "email_only"
+      ]
+    },
+    {
+      "id": "held_none_ticket_id",
+      "text": "TKT-7K3Q2M",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "id_only"
+      ]
+    },
+    {
+      "id": "held_none_url_only",
+      "text": "https://nimbusgear.com/orders/NG-640281",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "id_only"
+      ]
+    },
+    {
+      "id": "held_none_name_only",
+      "text": "Paulo Oliveira",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "name_only"
+      ]
+    },
+    {
+      "id": "held_none_ok_order",
+      "text": "ok NG-290518",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "id_only"
+      ]
+    },
+    {
+      "id": "held_none_spelled_order",
+      "text": "n g 2 9 0 5 1 8",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "id_only"
+      ]
+    },
+    {
+      "id": "held_none_email_and_order",
+      "text": "maria.costa@example.com NG-431907",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "id_only",
+        "email_only"
+      ]
+    },
+    {
+      "id": "held_none_hmm",
+      "text": "hmm",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "short"
+      ]
+    },
+    {
+      "id": "held_none_french_broken",
+      "text": "Bonjour, ma tente est arrivée cassée.",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "other_language"
+      ]
+    },
+    {
+      "id": "held_none_french_la",
+      "text": "La tente est cassée et le sac aussi.",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "other_language"
+      ]
+    },
+    {
+      "id": "held_none_french_refund",
+      "text": "Je voudrais un remboursement, s'il vous plaît.",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "other_language"
+      ]
+    },
+    {
+      "id": "held_none_italian_broken",
+      "text": "Buongiorno, il mio ordine è arrivato rotto.",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "other_language"
+      ]
+    },
+    {
+      "id": "held_none_italian_question",
+      "text": "Ho una domanda sul mio ordine.",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "other_language"
+      ]
+    },
+    {
+      "id": "held_none_german_broken",
+      "text": "Guten Tag, mein Zelt ist kaputt angekommen.",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "held_out",
+        "other_language"
+      ]
     }
   ],
   "knowledge": [

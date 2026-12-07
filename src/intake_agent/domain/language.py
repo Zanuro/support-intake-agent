@@ -44,13 +44,13 @@ _MARKERS: dict[Language, frozenset[str]] = {
         "el los las mi mis es y pero con del al muy una unos unas un lo su sus yo hola gracias "
         "llego llegaron llegado roto rota rotos rotas recibi pierde cuando van bastante necesito "
         "viernes ya todavia tengo tiene hay nombre correo bien estoy quiero puede esto eso ese "
-        "ahora en contestar hasta luego adios danado danada si tienda estufa"
+        "ahora en contestar hasta luego adios danado danada si tienda estufa correcto llamo"
     ),
     Language.PT: _words(
         "o e meu minha meus minhas nao ola obrigado obrigada voce estou muito muita chegou "
         "chegaram recebi ainda preciso dele dela sexta um uma com isso esse essa tambem quero "
         "tenho entao tchau tudo certo pode enviar foi ja na da das ao aos em ate vazando "
-        "fogareiro barraca sim"
+        "fogareiro barraca sim correto cobrado vezes quanto tempo tamanho mandaram"
     ),
 }
 # Matched with accents: unaccented, these words belong to another language too.
@@ -61,7 +61,6 @@ _ACCENTED_MARKERS: dict[Language, frozenset[str]] = {
 _ACCENT_CUES: dict[Language, str] = {Language.ES: "ñ¿¡", Language.PT: "ãõç"}
 ACCENT_CUE_WEIGHT = 2
 MIN_SCORE = 2  # marker hits a language needs before a turn is called for it
-MIN_MARGIN = 2  # ...and how far ahead of the runner-up it must be
 # Voice: Whisper's language is trusted on a turn with at least this many words (the order number's
 # "NG" not counted); on "ok" its guess is noise.
 MIN_WORDS_FOR_HEARD_LANGUAGE = 2
@@ -92,9 +91,11 @@ def _score(text: str, language: Language) -> int:
 def detect_language(text: str) -> Language | None:
     """The language this text is clearly written in, or None when it isn't clear."""
     lowered = unicodedata.normalize("NFC", text.lower())
+    lowered = re.sub(r"[\w.+%-]+@[\w.-]+|\b(?:ng|tkt)-[a-z0-9]+\b", " ", lowered)
     ranked = sorted(((_score(lowered, lang), lang) for lang in Language), reverse=True)
     (best, language), (runner_up, _) = ranked[0], ranked[1]
-    if best >= MIN_SCORE and best - runner_up >= MIN_MARGIN:
+    threshold = 1 if len(_WORD.findall(lowered)) >= 4 else MIN_SCORE
+    if best >= threshold and best - runner_up >= threshold:
         return language
     return None
 

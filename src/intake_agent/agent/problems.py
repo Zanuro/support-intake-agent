@@ -10,6 +10,7 @@ from intake_agent.llm import ChatModelErrorKind
 class ProblemKind(StrEnum):
     MALFORMED_TOOL_CALL = "malformed_tool_call"
     LLM_CALL_CAP_EXCEEDED = "llm_call_cap_exceeded"
+    ROLE_PLAY = "role_play_reply"
     EMPTY_REPLY = "empty_reply"
     LEAKED_STATE_BRIEF = "leaked_state_brief"
     LEAKED_SYSTEM_PROMPT = "leaked_system_prompt"

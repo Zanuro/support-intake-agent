@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 from intake_agent.agent.prompts import SUMMARY_PROMPT
 from intake_agent.domain.fields import FIELD_SPECS, SPECS_BY_NAME, FieldName
 from intake_agent.domain.intake_state import CloseReason
-from intake_agent.domain.language import LANGUAGE_NAMES, supported
+from intake_agent.domain.language import LANGUAGE_NAMES, Language, detect_language, supported
 from intake_agent.domain.record import ConversationRecord, Speaker, Summary, SummarySource
 from intake_agent.llm import (
     ChatMessage,
@@ -51,6 +51,7 @@ class SummaryProblemKind(StrEnum):
     INVALID = "summary_invalid"
     UNGROUNDED = "summary_ungrounded"
     EMPTY_TRANSCRIPT = "summary_empty_transcript"
+    NOT_ENGLISH = "summary_not_english"
     INTERRUPTED = "summary_interrupted"  # Ctrl-C while the summary model was answering
 
 
@@ -107,6 +108,10 @@ class UngroundedSummaryError(SummaryError):
     kind = SummaryProblemKind.UNGROUNDED
 
 
+class NonEnglishSummaryError(SummaryError):
+    kind = SummaryProblemKind.NOT_ENGLISH
+
+
 class Summariser:
     def __init__(self, model: StructuredChatModel, timeout_s: float) -> None:
         self._model = model
@@ -130,6 +135,11 @@ class Summariser:
         conversation = render_conversation(record)
         answer = await self._ask(conversation)
         parsed = _parse(answer.text)
+        if detect_language(parsed.summary) in (Language.ES, Language.PT):
+            answer = await self._ask(conversation, retry_english=True)
+            parsed = _parse(answer.text)
+            if detect_language(parsed.summary) in (Language.ES, Language.PT):
+                raise NonEnglishSummaryError("summary stayed in the customer language after retry")
         _check_grounded(parsed, conversation)
         summary = Summary(
             summary=_plain_words(parsed.summary),
@@ -140,10 +150,11 @@ class Summariser:
         )
         return SummaryOutcome(summary=summary, fallback=answer.fallback)
 
-    async def _ask(self, conversation: str) -> ModelResponse:
+    async def _ask(self, conversation: str, *, retry_english: bool = False) -> ModelResponse:
         """One schema-constrained model call within the summary timeout."""
+        instruction = SUMMARY_PROMPT + (" Write every field in English." if retry_english else "")
         messages = [
-            ChatMessage(role=Role.SYSTEM, content=SUMMARY_PROMPT),
+            ChatMessage(role=Role.SYSTEM, content=instruction),
             ChatMessage(role=Role.USER, content=conversation),  # customer text stays user data
         ]
         try:

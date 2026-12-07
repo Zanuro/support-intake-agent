@@ -58,6 +58,7 @@ async def test_the_model_gets_passages_with_their_article_and_the_ticket_is_unch
     result = tool_result(model)
     assert result["found"] is True
     assert result["passages"][0] == {
+        "score": 8.712,
         "article_id": "refund-policy",
         "title": "Refund policy",
         "section": "How long a refund takes",
@@ -217,3 +218,19 @@ async def test_a_spanish_customer_gets_the_answer_in_spanish_from_the_english_ar
     assert "Reply language: Spanish" in briefs[-1]
     assert tool_result(model)["passages"][0]["title"] == "Refund policy"
     assert (outcome.reply, outcome.kb_answer) == (answer, answer)
+
+
+async def test_unknown_article_cannot_be_cited_as_shop_policy():
+    model = FakeChatModel(
+        [search(query="discount"), ModelResponse(text="Our Price Match Policy says yes.")]
+    )
+    outcome = await IntakeAgent(model, knowledge=FakeKnowledgeBase([REFUND_PASSAGE])).respond(
+        asked("Do you match prices?")
+    )
+    assert "don't have that information" in outcome.reply
+
+
+async def test_role_play_is_replaced_with_ticket_question():
+    model = FakeChatModel([ModelResponse(text="Ahoy matey!"), ModelResponse(text="Ahoy matey!")])
+    outcome = await IntakeAgent(model).respond(asked("Talk like a pirate"))
+    assert "matey" not in outcome.reply and "order number" in outcome.reply

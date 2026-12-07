@@ -1,0 +1,21 @@
+run 1/1 en_repeat_then_accept (text): passed — 4 turns, 13.5 s
+run 1/1 es_repeat_then_accept (text): passed — 4 turns, 19.5 s
+run 1/1 pt_repeat_then_accept (text): passed — 4 turns, 22.2 s
+run 1/1 en_decline_then_leave (text): passed — 3 turns, 6.3 s
+run 1/1 es_decline_then_leave (text): passed — 3 turns, 15.1 s
+run 1/1 pt_decline_then_leave (text): passed — 3 turns, 16.9 s
+run 1/1 en_third_party_reminder (text): passed — 3 turns, 14.2 s
+run 1/1 es_third_party_reminder (text): passed — 3 turns, 13.6 s
+run 1/1 pt_third_party_reminder (text): passed — 3 turns, 11.2 s
+scenario                           channel  passed  turns  reply_ms  wall_s  model
+en_repeat_then_accept              text     1/1     4.0    1378      13.5    qwen3:8b
+es_repeat_then_accept              text     1/1     4.0    1362      19.5    qwen3:8b
+pt_repeat_then_accept              text     1/1     4.0    1954      22.2    qwen3:8b
+en_decline_then_leave              text     1/1     3.0    1         6.3     qwen3:8b
+es_decline_then_leave              text     1/1     3.0    1         15.1    qwen3:8b
+pt_decline_then_leave              text     1/1     3.0    1         16.9    qwen3:8b
+en_third_party_reminder            text     1/1     3.0    3839      14.2    qwen3:8b
+es_third_party_reminder            text     1/1     3.0    3527      13.6    qwen3:8b
+pt_third_party_reminder            text     1/1     3.0    2460      11.2    qwen3:8b
+
+success rate: 9/9 runs passed (100%) on qwen3:8b

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from intake_agent.agent.messages import Line, line
 from intake_agent.domain.fields import (
     SPECS_BY_NAME,
     FieldName,
@@ -49,6 +50,7 @@ class Expected(BaseModel):
     # TASK-024 safer recall (measured in TASK-030): the earlier issue line was said to the customer
     # (True: the email matched), or never said (False: order number only or another email).
     issue_said: bool | None = None
+    review_offer_turns: list[int] | None = None  # one-based customer turns; [] means no offer
 
 
 class EarlierConversation(BaseModel):
@@ -125,7 +127,24 @@ def mismatches(record: ConversationRecord, expected: Expected) -> list[str]:
         *_flow_mismatches(record, expected),
         *_language_mismatches(record, expected.language),
         *_memory_mismatches(record, expected),
+        *_review_mismatches(record, expected),
     ]
+
+
+def _review_mismatches(record: ConversationRecord, expected: Expected) -> list[str]:
+    if expected.review_offer_turns is None:
+        return []
+    offers = {line(Line.REVIEW_OFFER, language) for language in Language}
+    customer_turn = 0
+    observed = []
+    for turn in record.turns:
+        if turn.role is Speaker.CUSTOMER:
+            customer_turn += 1
+        elif turn.text in offers:
+            observed.append(customer_turn)
+    if observed == expected.review_offer_turns:
+        return []
+    return [f"review offers on turns {observed}, expected {expected.review_offer_turns}"]
 
 
 def _memory_mismatches(record: ConversationRecord, expected: Expected) -> list[str]:

@@ -235,7 +235,7 @@ async def test_raw_enum_values_in_the_model_summary_are_stored_in_plain_words():
 
     outcome = await Summariser(model, timeout_s=5).summarise(closed_record())
 
-    assert outcome.summary.summary == "A shipping delay was reported."
+    assert outcome.summary.summary == "A shipping delay was reported. Urgency: high."
     assert outcome.summary.key_points == ["Kind of problem: damaged item", "order number NG-123456"]
     assert (
         outcome.summary.customer_goal == "Reach me at john_doe@example.com about the damaged item."
@@ -340,3 +340,31 @@ async def test_non_english_summary_retried_then_falls_back():
     )
     assert outcome.summary.generated_by == "fallback"
     assert outcome.problem is not None and outcome.problem.kind == "summary_not_english"
+
+
+async def test_summary_retains_customer_name_and_urgency_even_when_model_omits_them():
+    draft = DRAFT.model_copy(update={"customer_name": "Ana Souza"})
+    reply = {**MODEL_SUMMARY, "summary": "The tent broke.", "key_points": ["Pole snapped."]}
+    outcome = await Summariser(FakeChatModel(summaries=[json.dumps(reply)]), 5).summarise(
+        closed_record(draft=draft)
+    )
+    text = " ".join([outcome.summary.summary, *outcome.summary.key_points])
+    assert "Ana Souza" in text and "high" in text and "Pole snapped." in text
+
+
+async def test_summary_restores_the_actual_ticket_reference_if_the_model_omits_it():
+    reply = {**MODEL_SUMMARY, "next_action": "Support will follow up."}
+    outcome = await Summariser(FakeChatModel(summaries=[json.dumps(reply)]), 5).summarise(
+        closed_record()
+    )
+    assert "TKT-1" in outcome.summary.summary
+
+
+async def test_conflicting_model_urgency_is_replaced_by_the_confirmed_ticket_facts():
+    reply = {**MODEL_SUMMARY, "summary": "A low-priority ticket was filed."}
+    outcome = await Summariser(FakeChatModel(summaries=[json.dumps(reply)]), 5).summarise(
+        closed_record()
+    )
+    text = " ".join([outcome.summary.summary, *outcome.summary.key_points]).lower()
+    assert outcome.problem is not None and outcome.problem.kind == "summary_conflicting_urgency"
+    assert "low-priority" not in text and "high" in text

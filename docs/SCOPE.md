@@ -60,7 +60,7 @@ Status after PRD 001 (TASK-011): all core items shipped; where each is satisfied
 
 ### Bonus (in priority order — value to the grader ÷ effort)
 
-- [x] **B1 Sentiment / frustration** — Explicit frustration in English, Spanish or Portuguese triggers an offer of human review. A request or clear acceptance opens an operator review in the hosted demo.
+- [x] **B1 Sentiment / frustration** — Explicit frustration, a complaint about repeating yourself, or repeated reminders in English, Spanish or Portuguese can trigger an offer of human review. A request or clear acceptance opens an operator review in the hosted demo.
 - [x] **B2 Multi-language** — *(built in TASK-018, PRD 003: sticky per-turn language decision (word-list detector for text, Whisper for voice), reply language in the state brief, en/es/pt catalog for every code-written line, es/pt intent words + synonyms, voice in the decided language; summary stays English)* at least en / es / pt: detect, reply in the customer's language,
       TTS voice that speaks it. Field values stay canonical (enums in English).
 - [x] **B3 RAG** — *(built in [PRD 004](../.prds/004-knowledge-base-rag.md) / TASK-019: 15 fictional articles, BM25 `KnowledgeBase` port, `search_knowledge_base` tool, `kb_lookups[]` in the record, `knowledge` eval suite)* small markdown knowledge base (shipping times, return policy, warranty, common

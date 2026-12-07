@@ -50,6 +50,7 @@ class SummaryProblemKind(StrEnum):
     INVALID_JSON = "summary_invalid_json"
     INVALID = "summary_invalid"
     UNGROUNDED = "summary_ungrounded"
+    CONFLICTING_URGENCY = "summary_conflicting_urgency"
     EMPTY_TRANSCRIPT = "summary_empty_transcript"
     NOT_ENGLISH = "summary_not_english"
     INTERRUPTED = "summary_interrupted"  # Ctrl-C while the summary model was answering
@@ -108,6 +109,10 @@ class UngroundedSummaryError(SummaryError):
     kind = SummaryProblemKind.UNGROUNDED
 
 
+class ConflictingUrgencyError(SummaryError):
+    kind = SummaryProblemKind.CONFLICTING_URGENCY
+
+
 class NonEnglishSummaryError(SummaryError):
     kind = SummaryProblemKind.NOT_ENGLISH
 
@@ -148,6 +153,34 @@ class Summariser:
             next_action=_plain_words(parsed.next_action),
             generated_by=SummarySource.LLM,
         )
+        # Keep the accepted handoff facts even when fluent model prose leaves them out.
+        facts = " ".join(
+            [summary.summary, *summary.key_points, summary.customer_goal, summary.next_action]
+        )
+        additions = []
+        draft = record.ticket or record.draft
+        if record.ticket and record.ticket.ticket_id.upper() not in {
+            match.upper() for match in _IDENTIFIERS.findall(facts)
+        }:
+            additions.append(f"Ticket {record.ticket.ticket_id}.")
+        if draft.customer_name and draft.customer_name.casefold() not in facts.casefold():
+            additions.append(f"Customer: {draft.customer_name}.")
+        levels = {
+            left or right
+            for left, right in re.findall(
+                r"\b(low|medium|high|critical)[- ](?:urgency|priority)\b"
+                r"|\b(?:urgency|priority)[: ]+(?:is )?(low|medium|high|critical)\b",
+                facts.casefold(),
+            )
+        }
+        if any(level != draft.urgency for level in levels):
+            raise ConflictingUrgencyError("summary urgency conflicts with the accepted ticket data")
+        if draft.urgency and not levels:
+            additions.append(f"Urgency: {draft.urgency.value}.")
+        if additions:
+            summary = summary.model_copy(
+                update={"summary": " ".join([summary.summary, *additions])}
+            )
         return SummaryOutcome(summary=summary, fallback=answer.fallback)
 
     async def _ask(self, conversation: str, *, retry_english: bool = False) -> ModelResponse:

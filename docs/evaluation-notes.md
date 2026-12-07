@@ -2,6 +2,8 @@
 
 ## Evaluation results
 
+The [intake quality follow-up](evals/2026-12-07-intake-quality/README.md) measures multilingual field extraction, policy answers, summaries and indirect frustration with the local model.
+
 The [December 7 comparison](evals/2026-12-07-repeat/README.md) includes two full local runs on the release with resume and human review, a local and hosted baseline, and direct checks of draft resume and human review. The hosted report records the effect of provider rate limits.
 
 ### Earlier single-run reference
@@ -57,8 +59,8 @@ The expanded detector identified 60 of 69 held-out utterances correctly, includi
 | --- | --- |
 | Speech recognition and read-back | Improve natural spoken email recognition and browser email spelling. Localize Spanish and Portuguese letter names when spelling ticket IDs. Improve digit recognition so fewer customers need to repeat an incomplete number. Exercise hands-free interruption on a physical microphone in a noisy room. |
 | Voice latency and phone support | Evaluate neural voice-activity detection in noisy rooms and add a real-time telephony adapter if phone calls are required. The local terminal already supports provisional transcripts, streamed Ollama output and interruption with headphones. |
-| Knowledge answers | Assess hybrid keyword and semantic retrieval on a larger independent set. Add a runtime check for numbers unsupported by the retrieved passages. The evaluation harness already checks for them. |
-| Customer continuity | Returning customers can resume a draft, and explicit frustration can open a human review after consent. Broader recognition of frustration needs evaluation. |
+| Knowledge answers | Test hybrid retrieval on independent questions and evaluate whether answers associate each fact with the right condition in a cited article. The runtime now checks quantities and units against the cited passages. |
+| Customer continuity | Measure missed offers and unwanted interruptions on independently written complaints and routine corrections. The current handoff scenarios cover acceptance, refusal and neutral repetition in three languages. |
 | Operations and measurement | Measure hosted quality with enough provider capacity to finish the scripts without throttling, and measure browser voice latency end to end. Add per-stage traces, alerts on degraded service, and shared database connections within each request. Evaluate external record storage and dedicated speech workers if traffic warrants them. |
 
 ## Historical evaluation results

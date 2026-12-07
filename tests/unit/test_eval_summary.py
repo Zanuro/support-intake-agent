@@ -59,13 +59,13 @@ async def test_coverage_pools_required_facts_and_labelled_points_and_a_bad_recor
     )
 
     # The offline Fake summary repeats the ticket-detail lines: order number, what happened,
-    # kind of problem, urgency, name, email; not the ticket id.
+    # kind of problem, urgency, name and email. Intake restores the submitted ticket id.
     result = await run_summary(dataset, Settings(use_fakes=True), root=SAMPLES.parents[1])
 
     coverage = result.metric("coverage")
-    assert (coverage.value, coverage.detail) == (4 / 6, "4/6")
+    assert (coverage.value, coverage.detail) == (5 / 6, "5/6")
     first, second = result.failures
-    assert (first.case, first.detail) == ("all_fields", "missed: TKT-HY2X6K, refund")
+    assert (first.case, first.detail) == ("all_fields", "missed: refund")
     assert second.case == "gone"
     assert second.detail.startswith(
         f"crashed: DatasetError: Cannot read the record {SAMPLES / 'missing.json'}"

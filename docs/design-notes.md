@@ -1,5 +1,11 @@
 # Design notes
 
+## Grounding answers and summaries
+
+For a policy question, the agent checks amounts, percentages and time periods against passages retrieved in the current turn whose article titles appear in the reply. A refund article promising five to ten business days cannot support an answer promising ten weeks. An unsupported answer gets the localized unknown-policy response, and the customer can continue the ticket. This check covers quantities and their units. More general claims still depend on the model interpreting the article correctly.
+
+The final summary keeps the submitted ticket reference and draws its customer name and urgency from the accepted draft. The summariser restores either fact if missing and uses a ticket-based fallback when an explicit urgency conflicts. The full summary is part of the customer’s record. The hosted event archive omits free text.
+
 ## System architecture overview
 
 ```

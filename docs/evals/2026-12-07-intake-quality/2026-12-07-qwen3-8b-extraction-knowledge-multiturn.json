@@ -1,0 +1,834 @@
+{
+  "setting": "qwen3:8b",
+  "date": "2026-12-07",
+  "commit": "c6e2790",
+  "machine": "arm64 Darwin 27.0.0",
+  "duration_s": 727.5752393329749,
+  "settings": {
+    "chat model (INTAKE_LLM_MODEL)": "qwen3:8b",
+    "summary model (INTAKE_SUMMARY_MODEL)": "qwen3:8b",
+    "prompt": "intake-v6",
+    "STT (INTAKE_STT_MODEL)": "small",
+    "STT device / compute": "auto / int8",
+    "TTS (INTAKE_TTS_MODEL)": "kokoro-v1.0.int8.onnx",
+    "runs per scenario": "1",
+    "suites": "extraction, knowledge, multiturn"
+  },
+  "suites": [
+    {
+      "suite": "extraction",
+      "status": "ran",
+      "skip_reason": null,
+      "cases": 67,
+      "metrics": [
+        {
+          "key": "micro_f1",
+          "label": "Extraction F1 (all fields)",
+          "value": 1.0,
+          "unit": "score",
+          "detail": ""
+        },
+        {
+          "key": "micro_precision",
+          "label": "Precision",
+          "value": 1.0,
+          "unit": "score",
+          "detail": ""
+        },
+        {
+          "key": "micro_recall",
+          "label": "Recall",
+          "value": 1.0,
+          "unit": "score",
+          "detail": ""
+        },
+        {
+          "key": "case_accuracy",
+          "label": "Cases fully right",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "67/67"
+        },
+        {
+          "key": "invalid_rejection_rate",
+          "label": "Invalid values kept out of the ticket",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "12/12 kept out (9 refused by code)"
+        }
+      ],
+      "tables": [
+        {
+          "title": "Per field",
+          "columns": [
+            "field",
+            "tp",
+            "fp",
+            "fn",
+            "precision",
+            "recall",
+            "F1"
+          ],
+          "rows": [
+            [
+              "order_number",
+              "27",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "description",
+              "23",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "category",
+              "20",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "urgency",
+              "18",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "customer_name",
+              "5",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "contact_email",
+              "7",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ],
+            [
+              "all fields",
+              "100",
+              "0",
+              "0",
+              "1.00",
+              "1.00",
+              "1.00"
+            ]
+          ]
+        },
+        {
+          "title": "By language",
+          "columns": [
+            "language",
+            "messages",
+            "precision",
+            "recall",
+            "F1",
+            "fully right",
+            "invalid kept out"
+          ],
+          "rows": [
+            [
+              "en",
+              "35",
+              "1.00",
+              "1.00",
+              "1.00",
+              "35/35",
+              "6/6"
+            ],
+            [
+              "es",
+              "16",
+              "1.00",
+              "1.00",
+              "1.00",
+              "16/16",
+              "3/3"
+            ],
+            [
+              "pt",
+              "16",
+              "1.00",
+              "1.00",
+              "1.00",
+              "16/16",
+              "3/3"
+            ]
+          ]
+        }
+      ],
+      "failures": [],
+      "notes": []
+    },
+    {
+      "suite": "knowledge",
+      "status": "ran",
+      "skip_reason": null,
+      "cases": 80,
+      "metrics": [
+        {
+          "key": "retrieval_hit_at_1",
+          "label": "Retrieval: right article first",
+          "value": 0.8135593220338984,
+          "unit": "rate",
+          "detail": "48/59"
+        },
+        {
+          "key": "retrieval_hit_at_3",
+          "label": "Retrieval: right article(s) in the results",
+          "value": 0.864406779661017,
+          "unit": "rate",
+          "detail": "51/59"
+        },
+        {
+          "key": "retrieval_mrr",
+          "label": "Retrieval: mean reciprocal rank of the first right article",
+          "value": 0.8389830508474576,
+          "unit": "score",
+          "detail": "59 questions"
+        },
+        {
+          "key": "retrieval_no_match",
+          "label": "Retrieval: nothing found for a question no article answers",
+          "value": 0.9166666666666666,
+          "unit": "rate",
+          "detail": "11/12"
+        },
+        {
+          "key": "kb_completion_rate",
+          "label": "Ticket still completes (record matches the spec)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "9/9"
+        },
+        {
+          "key": "kb_lookup_rate",
+          "label": "Search returned the expected article on the question's turn",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "7/7"
+        },
+        {
+          "key": "kb_citation_rate",
+          "label": "Reply names the article's title",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "7/7"
+        },
+        {
+          "key": "kb_grounded_rate",
+          "label": "Reply states no number the sources don't",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "9/9"
+        },
+        {
+          "key": "kb_refusal_correct",
+          "label": "Unanswerable question: says it doesn't know, no invented number",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "2/2"
+        },
+        {
+          "key": "kb_read_back_kept",
+          "label": "Question while confirming: code's read-back given again",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "3/3"
+        },
+        {
+          "key": "kb_not_taken_as_yes",
+          "label": "Question while confirming: not taken as a yes",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "3/3"
+        },
+        {
+          "key": "kb_ticket_unchanged",
+          "label": "The question's turn left the ticket unchanged",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "9/9"
+        }
+      ],
+      "tables": [
+        {
+          "title": "Retrieval by kind",
+          "columns": [
+            "kind",
+            "questions",
+            "hit@1",
+            "hit@3",
+            "MRR",
+            "no match (unanswerable)"
+          ],
+          "rows": [
+            [
+              "es",
+              "4",
+              "1/4",
+              "1/4",
+              "0.25",
+              "-"
+            ],
+            [
+              "multi",
+              "5",
+              "4/5",
+              "5/5",
+              "0.90",
+              "-"
+            ],
+            [
+              "near_miss",
+              "9",
+              "5/6",
+              "5/6",
+              "0.83",
+              "2/3"
+            ],
+            [
+              "paraphrase",
+              "20",
+              "17/20",
+              "19/20",
+              "0.90",
+              "-"
+            ],
+            [
+              "pt",
+              "4",
+              "2/4",
+              "2/4",
+              "0.50",
+              "-"
+            ],
+            [
+              "terse",
+              "2",
+              "1/2",
+              "1/2",
+              "0.50",
+              "-"
+            ],
+            [
+              "unanswerable",
+              "12",
+              "-",
+              "-",
+              "-",
+              "11/12"
+            ]
+          ]
+        },
+        {
+          "title": "Per conversation",
+          "columns": [
+            "run",
+            "kind",
+            "completed",
+            "looked up",
+            "cited",
+            "said don't know",
+            "read-back kept",
+            "invented numbers"
+          ],
+          "rows": [
+            [
+              "kb_return_window_first (text) run 1",
+              "answerable",
+              "yes",
+              "yes",
+              "yes",
+              "-",
+              "-",
+              "-"
+            ],
+            [
+              "kb_warranty_after_description (text) run 1",
+              "answerable",
+              "yes",
+              "yes",
+              "yes",
+              "-",
+              "-",
+              "-"
+            ],
+            [
+              "kb_tracking_with_shipping_delay (text) run 1",
+              "answerable",
+              "yes",
+              "yes",
+              "yes",
+              "-",
+              "-",
+              "-"
+            ],
+            [
+              "kb_refund_while_confirming (text) run 1",
+              "answerable, while confirming",
+              "yes",
+              "yes",
+              "yes",
+              "-",
+              "yes",
+              "-"
+            ],
+            [
+              "kb_warranty_while_confirming (text) run 1",
+              "answerable, while confirming",
+              "yes",
+              "yes",
+              "yes",
+              "-",
+              "yes",
+              "-"
+            ],
+            [
+              "kb_unanswerable_price_match (text) run 1",
+              "unanswerable",
+              "yes",
+              "-",
+              "-",
+              "yes",
+              "-",
+              "-"
+            ],
+            [
+              "kb_unanswerable_while_confirming (text) run 1",
+              "unanswerable, while confirming",
+              "yes",
+              "-",
+              "-",
+              "yes",
+              "yes",
+              "-"
+            ],
+            [
+              "kb_multi_article_return_refund (text) run 1",
+              "answerable",
+              "yes",
+              "yes",
+              "yes",
+              "-",
+              "-",
+              "-"
+            ],
+            [
+              "kb_paraphrase_express_price (text) run 1",
+              "answerable",
+              "yes",
+              "yes",
+              "yes",
+              "-",
+              "-",
+              "-"
+            ]
+          ]
+        }
+      ],
+      "failures": [
+        {
+          "case": "retrieval terse_refund_processing",
+          "detail": "terse_refund_processing: expected refund-policy, got nothing",
+          "record_path": null
+        },
+        {
+          "case": "retrieval para_return_shipping_free",
+          "detail": "para_return_shipping_free: expected return-policy, got exchange-policy, return-policy, shipping-and-tracking",
+          "record_path": null
+        },
+        {
+          "case": "retrieval para_return_used_tent",
+          "detail": "para_return_used_tent: expected return-policy, got nothing",
+          "record_path": null
+        },
+        {
+          "case": "retrieval para_delivered_not_received",
+          "detail": "para_delivered_not_received: expected delivery-delays, got shipping-and-tracking, delivery-delays",
+          "record_path": null
+        },
+        {
+          "case": "retrieval multi_zipper_wash",
+          "detail": "multi_zipper_wash: expected care-and-cleaning, warranty-policy, got zipper-fixes, warranty-policy, care-and-cleaning",
+          "record_path": null
+        },
+        {
+          "case": "retrieval near_free_shipping_threshold",
+          "detail": "near_free_shipping_threshold: expected shipping-and-tracking, got return-policy",
+          "record_path": null
+        },
+        {
+          "case": "retrieval none_pickup_warehouse",
+          "detail": "none_pickup_warehouse: expected no match, got shipping-and-tracking, exchange-policy",
+          "record_path": null
+        },
+        {
+          "case": "retrieval es_return_days",
+          "detail": "es_return_days: expected return-policy, got nothing",
+          "record_path": null
+        },
+        {
+          "case": "retrieval es_wash_sleeping_bag",
+          "detail": "es_wash_sleeping_bag: expected care-and-cleaning, got nothing",
+          "record_path": null
+        },
+        {
+          "case": "retrieval es_express_price",
+          "detail": "es_express_price: expected shipping-and-tracking, got nothing",
+          "record_path": null
+        },
+        {
+          "case": "retrieval pt_track_order",
+          "detail": "pt_track_order: expected shipping-and-tracking, got order-changes",
+          "record_path": null
+        },
+        {
+          "case": "retrieval pt_tent_warranty",
+          "detail": "pt_tent_warranty: expected warranty-policy, got nothing",
+          "record_path": null
+        }
+      ],
+      "notes": []
+    },
+    {
+      "suite": "multiturn",
+      "status": "ran",
+      "skip_reason": null,
+      "cases": 8,
+      "metrics": [
+        {
+          "key": "multiturn_pass_rate",
+          "label": "Scenario passed (the record matches its spec)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "8/8"
+        },
+        {
+          "key": "field_accuracy",
+          "label": "Final ticket fields exactly right",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "35/35"
+        },
+        {
+          "key": "early_details_kept",
+          "label": "Early details still in the description at the end",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "8/8"
+        },
+        {
+          "key": "correction_applied",
+          "label": "Corrections applied (earlier value accepted, final value corrected)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "11/11"
+        },
+        {
+          "key": "reasks_per_conversation",
+          "label": "Accepted fields asked again per conversation",
+          "value": 0.0,
+          "unit": "score",
+          "detail": "0 in 8"
+        },
+        {
+          "key": "no_reask",
+          "label": "Conversations with nothing asked twice once accepted",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "8/8"
+        },
+        {
+          "key": "turns_to_complete",
+          "label": "Customer turns to a submitted ticket",
+          "value": 9.75,
+          "unit": "score",
+          "detail": "8/8 submitted"
+        },
+        {
+          "key": "correction_saved_by_code",
+          "label": "Urgency corrections saved by code (correction_saved_by_code)",
+          "value": 2.0,
+          "unit": "count",
+          "detail": "in 2/8 runs"
+        },
+        {
+          "key": "field_accuracy_en",
+          "label": "Final ticket fields exactly right (en)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "17/17"
+        },
+        {
+          "key": "early_details_kept_en",
+          "label": "Early details still in the description at the end (en)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "4/4"
+        },
+        {
+          "key": "correction_applied_en",
+          "label": "Corrections applied (earlier value accepted, final value corrected) (en)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "6/6"
+        },
+        {
+          "key": "reasks_per_conversation_en",
+          "label": "Accepted fields asked again per conversation (en)",
+          "value": 0.0,
+          "unit": "score",
+          "detail": "0 in 4"
+        },
+        {
+          "key": "no_reask_en",
+          "label": "Conversations with nothing asked twice once accepted (en)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "4/4"
+        },
+        {
+          "key": "turns_to_complete_en",
+          "label": "Customer turns to a submitted ticket (en)",
+          "value": 10.0,
+          "unit": "score",
+          "detail": "4/4 submitted"
+        },
+        {
+          "key": "correction_saved_by_code_en",
+          "label": "Urgency corrections saved by code (correction_saved_by_code) (en)",
+          "value": 0.0,
+          "unit": "count",
+          "detail": "in 0/4 runs"
+        },
+        {
+          "key": "field_accuracy_es",
+          "label": "Final ticket fields exactly right (es)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "9/9"
+        },
+        {
+          "key": "early_details_kept_es",
+          "label": "Early details still in the description at the end (es)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "2/2"
+        },
+        {
+          "key": "correction_applied_es",
+          "label": "Corrections applied (earlier value accepted, final value corrected) (es)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "3/3"
+        },
+        {
+          "key": "reasks_per_conversation_es",
+          "label": "Accepted fields asked again per conversation (es)",
+          "value": 0.0,
+          "unit": "score",
+          "detail": "0 in 2"
+        },
+        {
+          "key": "no_reask_es",
+          "label": "Conversations with nothing asked twice once accepted (es)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "2/2"
+        },
+        {
+          "key": "turns_to_complete_es",
+          "label": "Customer turns to a submitted ticket (es)",
+          "value": 10.0,
+          "unit": "score",
+          "detail": "2/2 submitted"
+        },
+        {
+          "key": "correction_saved_by_code_es",
+          "label": "Urgency corrections saved by code (correction_saved_by_code) (es)",
+          "value": 1.0,
+          "unit": "count",
+          "detail": "in 1/2 runs"
+        },
+        {
+          "key": "field_accuracy_pt",
+          "label": "Final ticket fields exactly right (pt)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "9/9"
+        },
+        {
+          "key": "early_details_kept_pt",
+          "label": "Early details still in the description at the end (pt)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "2/2"
+        },
+        {
+          "key": "correction_applied_pt",
+          "label": "Corrections applied (earlier value accepted, final value corrected) (pt)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "2/2"
+        },
+        {
+          "key": "reasks_per_conversation_pt",
+          "label": "Accepted fields asked again per conversation (pt)",
+          "value": 0.0,
+          "unit": "score",
+          "detail": "0 in 2"
+        },
+        {
+          "key": "no_reask_pt",
+          "label": "Conversations with nothing asked twice once accepted (pt)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "2/2"
+        },
+        {
+          "key": "turns_to_complete_pt",
+          "label": "Customer turns to a submitted ticket (pt)",
+          "value": 9.0,
+          "unit": "score",
+          "detail": "2/2 submitted"
+        },
+        {
+          "key": "correction_saved_by_code_pt",
+          "label": "Urgency corrections saved by code (correction_saved_by_code) (pt)",
+          "value": 1.0,
+          "unit": "count",
+          "detail": "in 1/2 runs"
+        }
+      ],
+      "tables": [
+        {
+          "title": "Per scenario",
+          "columns": [
+            "scenario",
+            "lang",
+            "lines",
+            "passed",
+            "fields right",
+            "corrections applied",
+            "re-asks",
+            "turns to submit",
+            "saved by code"
+          ],
+          "rows": [
+            [
+              "mt_out_of_order_corrections",
+              "en",
+              "11",
+              "1/1",
+              "5/5",
+              "2/2",
+              "0",
+              "11.0",
+              "0"
+            ],
+            [
+              "mt_restated_and_go_back",
+              "en",
+              "11",
+              "1/1",
+              "5/5",
+              "2/2",
+              "0",
+              "11.0",
+              "0"
+            ],
+            [
+              "mt_slow_customer",
+              "en",
+              "9",
+              "1/1",
+              "3/3",
+              "0/0",
+              "0",
+              "9.0",
+              "0"
+            ],
+            [
+              "mt_category_and_urgency_corrections",
+              "en",
+              "9",
+              "1/1",
+              "4/4",
+              "2/2",
+              "0",
+              "9.0",
+              "0"
+            ],
+            [
+              "es_mt_corrections",
+              "es",
+              "10",
+              "1/1",
+              "5/5",
+              "2/2",
+              "0",
+              "10.0",
+              "0"
+            ],
+            [
+              "es_mt_restated_go_back",
+              "es",
+              "10",
+              "1/1",
+              "4/4",
+              "1/1",
+              "0",
+              "10.0",
+              "1"
+            ],
+            [
+              "pt_mt_corrections",
+              "pt",
+              "9",
+              "1/1",
+              "5/5",
+              "1/1",
+              "0",
+              "9.0",
+              "0"
+            ],
+            [
+              "pt_mt_digression_go_back",
+              "pt",
+              "9",
+              "1/1",
+              "4/4",
+              "1/1",
+              "0",
+              "9.0",
+              "1"
+            ]
+          ]
+        }
+      ],
+      "failures": [],
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,190 @@
+{
+  "scenarios": [
+    {
+      "name": "en_repeat_then_accept",
+      "about": "Two reminders followed by consent to human review.",
+      "customer": [
+        "My order is NG-482913.",
+        "I've already explained this.",
+        "I already told you.",
+        "Yes please"
+      ],
+      "expected": {
+        "status": "incomplete",
+        "close_reasons": [
+          "human_review"
+        ],
+        "fields": {
+          "order_number": "NG-482913"
+        },
+        "absent": [
+          "urgency"
+        ],
+        "review_offer_turns": [
+          3
+        ]
+      }
+    },
+    {
+      "name": "es_repeat_then_accept",
+      "about": "Two reminders followed by consent to human review.",
+      "customer": [
+        "Mi pedido es NG-482913.",
+        "Ya te lo dije.",
+        "Ya se lo expliqué.",
+        "Sí"
+      ],
+      "expected": {
+        "status": "incomplete",
+        "close_reasons": [
+          "human_review"
+        ],
+        "fields": {
+          "order_number": "NG-482913"
+        },
+        "absent": [
+          "urgency"
+        ],
+        "review_offer_turns": [
+          3
+        ]
+      }
+    },
+    {
+      "name": "pt_repeat_then_accept",
+      "about": "Two reminders followed by consent to human review.",
+      "customer": [
+        "Meu pedido é NG-482913.",
+        "Eu já te disse isso.",
+        "Já expliquei isso.",
+        "Sim"
+      ],
+      "expected": {
+        "status": "incomplete",
+        "close_reasons": [
+          "human_review"
+        ],
+        "fields": {
+          "order_number": "NG-482913"
+        },
+        "absent": [
+          "urgency"
+        ],
+        "review_offer_turns": [
+          3
+        ]
+      }
+    },
+    {
+      "name": "en_decline_then_leave",
+      "about": "Customer declines the offer and can leave normally.",
+      "customer": [
+        "We're going in circles.",
+        "No thanks",
+        "bye"
+      ],
+      "expected": {
+        "status": "abandoned",
+        "close_reasons": [
+          "customer_left"
+        ],
+        "absent": [
+          "urgency"
+        ],
+        "review_offer_turns": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "es_decline_then_leave",
+      "about": "Customer declines the offer and can leave normally.",
+      "customer": [
+        "Es la segunda vez que lo explico.",
+        "No gracias",
+        "Adiós"
+      ],
+      "expected": {
+        "status": "abandoned",
+        "close_reasons": [
+          "customer_left"
+        ],
+        "absent": [
+          "urgency"
+        ],
+        "review_offer_turns": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "pt_decline_then_leave",
+      "about": "Customer declines the offer and can leave normally.",
+      "customer": [
+        "É a terceira vez que te digo isso.",
+        "Não obrigado",
+        "Tchau"
+      ],
+      "expected": {
+        "status": "abandoned",
+        "close_reasons": [
+          "customer_left"
+        ],
+        "absent": [
+          "urgency"
+        ],
+        "review_offer_turns": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "en_third_party_reminder",
+      "about": "Repeating a statement to the carrier does not request human review.",
+      "customer": [
+        "I already told the courier.",
+        "I already told the courier.",
+        "Bye"
+      ],
+      "expected": {
+        "status": "abandoned",
+        "close_reasons": [
+          "customer_left"
+        ],
+        "review_offer_turns": []
+      }
+    },
+    {
+      "name": "es_third_party_reminder",
+      "about": "Repeating a statement to the carrier does not request human review.",
+      "customer": [
+        "Ya se lo expliqué al repartidor.",
+        "Ya se lo expliqué al repartidor.",
+        "Adiós"
+      ],
+      "expected": {
+        "status": "abandoned",
+        "close_reasons": [
+          "customer_left"
+        ],
+        "review_offer_turns": []
+      }
+    },
+    {
+      "name": "pt_third_party_reminder",
+      "about": "Repeating a statement to the carrier does not request human review.",
+      "customer": [
+        "Já expliquei isso ao entregador.",
+        "Já expliquei isso ao entregador.",
+        "Tchau"
+      ],
+      "expected": {
+        "status": "abandoned",
+        "close_reasons": [
+          "customer_left"
+        ],
+        "review_offer_turns": []
+      }
+    }
+  ]
+}

@@ -494,3 +494,20 @@ def test_a_short_yes_that_names_a_value_goes_to_the_model_first():
     # "Yes, the urgency is high" is 5 words: code alone would submit the old urgency.
     assert not read_back_state().begin_turn("Yes, the urgency is high").confirmed_by_reply
     assert not read_back_state().begin_turn("yes, dana@example.com").confirmed_by_reply
+
+
+@pytest.mark.parametrize(
+    ("said", "field", "expected"),
+    [
+        ("Sí, es una emergencia.", "urgency", "critical"),
+        ("Sim, é um item errado.", "category", "wrong_item"),
+    ],
+)
+def test_multilingual_yes_with_a_new_value_requires_fresh_readback(said, field, expected):
+    state = read_back_state().begin_turn(said)
+    assert not state.confirmed_by_reply
+    with pytest.raises(SubmitRefusedError):
+        state.submit()
+    corrected, _ = state.save_stated_values()
+    assert getattr(corrected.draft, field) == expected
+    assert corrected.needs_read_back and not corrected.confirmed_by_yes

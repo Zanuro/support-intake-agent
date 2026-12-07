@@ -352,7 +352,7 @@ class SessionRunner:
         )
         text = repair_spoken_order(text, heard_as)
         state = state.begin_turn(text)
-        intent = review_intent(text)
+        intent = review_intent(text, state.heard[:-1])
         answer = review_answer(text) if state.review_offered else None
         if intent is ReviewIntent.REQUEST or answer is True:
             state = self._stated_correction(record, state, turn=customer_turn.index)

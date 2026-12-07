@@ -211,8 +211,9 @@ _URGENCY_SYNONYMS = _synonym_table(
     Urgency,
     {
         Urgency.LOW: "not urgent, no rush, whenever, minor, not important, not very urgent, "
-        "not that urgent, baja, urgencia baja, no es urgente, sin prisa, poco urgente, baixa, "
-        "urgencia baixa, nao e urgente, sem pressa, pouco urgente",
+        "not that urgent, baja, urgencia baja, no es urgente, no es muy urgente, sin prisa, "
+        "poco urgente, baixa, urgencia baixa, nao e urgente, nao e muito urgente, sem pressa, "
+        "pouco urgente",
         Urgency.MEDIUM: "normal, moderate, soon, this week, somewhat urgent, kind of urgent, "
         "media, urgencia media, moderada, algo urgente, mais ou menos urgente",
         Urgency.HIGH: "urgent, asap, as soon as possible, important, quickly, urgente, "
@@ -318,6 +319,39 @@ def mentions_urgency(said: str) -> bool:
 URGENCY_NOT_STATED = "You haven't told me how urgent it is yet."
 
 
+def declared_urgency(text: str) -> str | None:
+    """A direct Spanish or Portuguese statement, even when the model omitted the field."""
+    if "?" in text or "¿" in text:
+        return None
+    levels = set()
+    for clause in re.split(r"[,;.!¡]", text):
+        key = phrase_key(clause)
+        named = re.fullmatch(r"(?:(?:la|a) )?(?:urgencia|prioridad|prioridade) (?:es|e) (.+)", key)
+        if named:
+            value = _URGENCY_SYNONYMS.get(named[1])
+        else:
+            phrase = re.sub(r"^(?:es|e) (?:una |uma )?", "", key)
+            value = (
+                _URGENCY_SYNONYMS.get(phrase)
+                if phrase.endswith(("urgente", "emergencia"))
+                else None
+            )
+        if value is not None:
+            levels.add(value)
+    return levels.pop().value if len(levels) == 1 else None
+
+
+def check_category_heard(value: str, heard: str) -> None:
+    # A generic order complaint alone gives no basis for any category, even "other".
+    words = phrase_key(heard).split()
+    if (
+        "problema" in words
+        and not category_mentions(" ".join(words))
+        and not any(_is_content_word(word) for word in words)
+    ):
+        raise InvalidFieldValueError(ReasonCode.NOT_STATED, CATEGORY_HINT)
+
+
 def check_urgency_heard(value: str, heard: str) -> None:
     """The model may infer an urgency only from something the customer said about urgency or
     time pressure (TASK-031): a guess from the problem alone ("money back" → high) is refused."""
@@ -333,6 +367,11 @@ def check_urgency_heard(value: str, heard: str) -> None:
         key = clauses[0]
         if len(clauses) > 1 and not mentions_urgency(key):
             break
+        declaration = declared_urgency(turn) if len(clauses) == 1 else None
+        if declaration is not None:
+            if declaration == value:
+                return
+            break
         if not mentions_urgency(key):
             continue
         hits = find_phrases(key, _URGENCY_SYNONYMS)
@@ -341,7 +380,10 @@ def check_urgency_heard(value: str, heard: str) -> None:
             level
             for start, end, level in hits
             if not any(a <= start and end <= b and (a, b) != (start, end) for a, b, _ in hits)
-            and not (start and words[start - 1] in {"not", "no", "nao"})
+            and not re.search(
+                r"\b(?:not|no|nao)(?: (?:es|e))?(?: (?:un|una|um|uma))?$",
+                " ".join(words[max(0, start - 3) : start]),
+            )
         }
         if not hits or value in levels:
             return
@@ -547,6 +589,7 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         normalise=normalise_category,
         label="kind of problem",
         value_labels=CATEGORY_LABELS,
+        check_heard=check_category_heard,
     ),
     FieldSpec(
         FieldName.URGENCY,

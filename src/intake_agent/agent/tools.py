@@ -150,6 +150,7 @@ class ToolOutcome(BaseModel):
     content: str
     problem: TurnProblem | None = None  # recorded in `errors[]`
     lookup: KnowledgeLookup | None = None  # a knowledge-base search that ran
+    passages: list[Passage] = []  # evidence for this turn only
 
 
 class MalformedToolCallError(ValueError):
@@ -347,7 +348,10 @@ def _search_knowledge_base(
         instructions=instructions,
     )
     return ToolOutcome(
-        state=state, content=result.model_dump_json(), lookup=_lookup(arguments.query, passages)
+        state=state,
+        content=result.model_dump_json(),
+        lookup=_lookup(arguments.query, passages),
+        passages=passages,
     )
 
 

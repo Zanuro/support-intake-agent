@@ -1,0 +1,64 @@
+{
+  "setting": "qwen3:8b",
+  "date": "2026-12-07",
+  "commit": "753e638",
+  "machine": "arm64 Darwin 27.0.0",
+  "duration_s": 79.02746404201025,
+  "settings": {
+    "chat model (INTAKE_LLM_MODEL)": "qwen3:8b",
+    "summary model (INTAKE_SUMMARY_MODEL)": "qwen3:8b",
+    "prompt": "intake-v6",
+    "STT (INTAKE_STT_MODEL)": "small",
+    "STT device / compute": "auto / int8",
+    "TTS (INTAKE_TTS_MODEL)": "kokoro-v1.0.int8.onnx",
+    "runs per scenario": "1",
+    "suites": "summary"
+  },
+  "suites": [
+    {
+      "suite": "summary",
+      "status": "ran",
+      "skip_reason": null,
+      "cases": 9,
+      "metrics": [
+        {
+          "key": "summary_judge",
+          "label": "Model rubric (faithfulness, actionability, completeness, reply tone)",
+          "value": 1.0,
+          "unit": "score",
+          "detail": "9/9 graded by qwen3:8b"
+        },
+        {
+          "key": "coverage",
+          "label": "Summary coverage (required facts + labelled points)",
+          "value": 0.9787234042553191,
+          "unit": "rate",
+          "detail": "46/47"
+        },
+        {
+          "key": "invented_id_rate",
+          "label": "Model summaries that named an id the conversation never did (caught by code)",
+          "value": 0.0,
+          "unit": "rate",
+          "detail": "0/9"
+        },
+        {
+          "key": "fallback_rate",
+          "label": "Fallback summaries (model summary unusable)",
+          "value": 0.0,
+          "unit": "rate",
+          "detail": "0/9"
+        }
+      ],
+      "tables": [],
+      "failures": [
+        {
+          "case": "left_after_order_number",
+          "detail": "missed: description",
+          "record_path": "records/2026-12-07-qwen3-8b-summary/summary/left-after-order-number-0ccff55ec9e66b5e.json"
+        }
+      ],
+      "notes": []
+    }
+  ]
+}

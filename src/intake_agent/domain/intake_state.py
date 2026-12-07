@@ -8,10 +8,12 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
-from intake_agent.domain.fields import SPECS_BY_NAME, FieldName
+from intake_agent.domain.fields import SPECS_BY_NAME, Category, FieldName, declared_urgency
 from intake_agent.domain.ticket import FieldResult, ProposedValues, TicketDraft, apply, missing
 from intake_agent.domain.utterances import (
     arrival_category,
+    declared_category,
+    described_damage,
     is_clear_yes,
     is_plain_yes,
     stated_values,
@@ -170,7 +172,7 @@ class IntakeState(BaseModel):
             and self.answers_read_back
             and self.read_back == self.draft
             and is_plain_yes(self.utterance)
-            and not stated_values(self.utterance)
+            and not self._stated_fields()
         )
 
     @property
@@ -240,8 +242,8 @@ class IntakeState(BaseModel):
         )
         return state, results
 
-    def save_stated_values(self) -> tuple["IntakeState", list[FieldResult]]:
-        """Recover unambiguous fields through the normal validator after the model's turn."""
+    def _stated_fields(self) -> dict[FieldName, str]:
+        """Customer-stated fields to consider before saving or confirming this turn."""
         candidates = stated_values(self.utterance)
         if not self.answers_read_back:
             candidates = {
@@ -252,9 +254,19 @@ class IntakeState(BaseModel):
             }
         if self.draft.category is None and (category := arrival_category(self.utterance)):
             candidates.setdefault(FieldName.CATEGORY, category)
+        if urgency := declared_urgency(self.utterance):
+            candidates[FieldName.URGENCY] = urgency
+        if stated_category := declared_category(self.utterance):
+            candidates[FieldName.CATEGORY] = stated_category
+        elif self.draft.category in (None, Category.OTHER) and described_damage(self.utterance):
+            candidates[FieldName.CATEGORY] = Category.DAMAGED_ITEM
+        return candidates
+
+    def save_stated_values(self) -> tuple["IntakeState", list[FieldResult]]:
+        """Recover unambiguous fields through the normal validator after the model's turn."""
         stated = {
             field: value
-            for field, value in candidates.items()
+            for field, value in self._stated_fields().items()
             if (field != FieldName.ORDER_NUMBER or self.draft.order_number is None)
             and getattr(self.draft, field.value) != value
             and not any(
@@ -281,7 +293,7 @@ class IntakeState(BaseModel):
                 Refusal.NOT_READ_BACK,
                 "the ticket has not been read back to the customer yet",
             )
-        for name, value in stated_values(self.utterance).items():
+        for name, value in self._stated_fields().items():
             if getattr(self.draft, name.value) != value:
                 raise SubmitRefusedError(
                     Refusal.CHANGED_SINCE_READ_BACK, "Save the stated value before submitting."

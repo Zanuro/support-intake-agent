@@ -188,3 +188,56 @@ async def test_offline_the_unscripted_fake_model_answers_a_question_from_the_rea
     assert answer.endswith("What's your order number? It looks like NG-123456.")
     assert [x.article_ids[0] for x in stored.kb_lookups] == ["refund-policy"]
     assert stored.status == "complete"
+
+
+async def test_a_real_citation_does_not_authorize_an_invented_refund_deadline():
+    model = FakeChatModel(
+        [
+            tool_call("search_knowledge_base", query="refund time"),
+            ModelResponse(text="Our Refund policy promises a refund within 90 days."),
+        ]
+    )
+    record = await runner(
+        model, InMemoryConversationRepository(), FakeKnowledgeBase([REFUNDS])
+    ).run(ScriptedChannel(["Can my refund take 90 days?"]))
+    answer = agent_lines(record)[1]
+    assert "90" not in answer and "don't have that information" in answer
+
+
+async def test_an_unsuccessful_tool_loop_answers_the_question_before_the_read_back():
+    malformed = tool_call("search_knowledge_base", query="x" * 301)
+    model = FakeChatModel([tool_call("update_ticket", **FULL), malformed, malformed, malformed])
+    record = await runner(model, InMemoryConversationRepository(), FakeKnowledgeBase()).run(
+        ScriptedChannel([FULL_MESSAGE, "Is there a loyalty program?", "yes"])
+    )
+    assert "don't have that information" in agent_lines(record)[2]
+    assert record.ticket is not None
+
+
+async def test_failed_search_cannot_lend_authority_to_a_numeric_claim():
+    model = FakeChatModel(
+        [
+            tool_call("search_knowledge_base", query="refund time"),
+            ModelResponse(text="A refund is guaranteed within 42 days."),
+        ]
+    )
+    record = await runner(
+        model,
+        InMemoryConversationRepository(),
+        FakeKnowledgeBase(error=KnowledgeSearchError("offline")),
+    ).run(ScriptedChannel([QUESTION]))
+    assert "42" not in agent_lines(record)[1]
+    assert "don't have that information" in agent_lines(record)[1]
+
+
+async def test_a_day_count_in_a_passage_cannot_be_quoted_as_weeks():
+    model = FakeChatModel(
+        [
+            tool_call("search_knowledge_base", query="refund time"),
+            ModelResponse(text="The Refund policy allows 10 weeks."),
+        ]
+    )
+    record = await runner(
+        model, InMemoryConversationRepository(), FakeKnowledgeBase([REFUNDS])
+    ).run(ScriptedChannel([QUESTION]))
+    assert "don't have that information" in agent_lines(record)[1]

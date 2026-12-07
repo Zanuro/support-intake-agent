@@ -328,3 +328,57 @@ def test_a_negated_arrival_condition_does_not_set_a_category(text):
 
     state, _ = IntakeState().begin_turn(text).save_stated_values()
     assert state.draft.category is None
+
+
+@pytest.mark.parametrize(
+    ("text", "field", "expected"),
+    [
+        ("No es muy urgente, cuando puedan.", "urgency", "low"),
+        ("É mais ou menos urgente, não é uma emergência.", "urgency", "medium"),
+        ("¡Es una emergencia, la estufa tiene una fuga!", "urgency", "critical"),
+        ("La urgencia es baja.", "urgency", "low"),
+        ("A fivela da mochila quebrou na primeira trilha.", "category", "damaged_item"),
+        ("Para o pedido anterior, é um item danificado.", "category", "damaged_item"),
+        ("A fivela da mochila não quebrou.", "category", None),
+        ("¿Es una emergencia?", "urgency", None),
+    ],
+)
+def test_recover_clear_multilingual_fields_before_confirmation(text, field, expected):
+    from intake_agent.domain.intake_state import IntakeState
+
+    state, _ = IntakeState().begin_turn(text).save_stated_values()
+    assert getattr(state.draft, field) == expected
+
+
+def test_vague_order_problem_cannot_be_classified_by_a_model_guess():
+    from intake_agent.domain.intake_state import IntakeState
+    from intake_agent.domain.ticket import ProposedValues
+
+    state = IntakeState().begin_turn("Hola, tengo un problema con mi pedido.")
+    state, results = state.update(ProposedValues(category="return_refund"))
+    assert not results[0].accepted and state.draft.category is None
+
+
+@pytest.mark.parametrize("text", ["No es una emergencia.", "Não é uma emergência."])
+def test_a_negated_emergency_is_not_evidence_for_critical_urgency(text):
+    from intake_agent.domain.intake_state import IntakeState
+    from intake_agent.domain.ticket import ProposedValues
+
+    state, _ = IntakeState().begin_turn(text).update(ProposedValues(urgency="critical"))
+    assert state.draft.urgency is None
+
+
+@pytest.mark.parametrize(
+    ("said", "category"),
+    [
+        ("Para este pedido, é um item danificado.", "damaged_item"),
+        ("En realidad, es un producto equivocado.", "wrong_item"),
+    ],
+)
+def test_explicit_category_corrects_an_earlier_classification_before_readback(said, category):
+    from intake_agent.domain.intake_state import IntakeState
+    from intake_agent.domain.ticket import TicketDraft
+
+    state = IntakeState(draft=TicketDraft(category="return_refund"))
+    state, _ = state.begin_turn(said).save_stated_values()
+    assert state.draft.category == category

@@ -253,6 +253,8 @@ Ctrl-C during the summary stores the fallback summary, saves, then exits.
 
 ## 5. Stored record (schema v1)
 
+This diagram shows the full JSON record written by the terminal and available for download in the web demo. Neon stores a separate, smaller JSONB event record for 90 days. Each archived turn keeps the speaker and sequence. Its field decisions omit customer-supplied values except normalized category and urgency. See the [storage guide](running.md#what-the-live-demo-stores) for the table, retained fields, and deletion schedule.
+
 ```mermaid
 classDiagram
     class ConversationRecord {

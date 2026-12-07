@@ -2,7 +2,7 @@
 
 ## Demo
 
-**Recorded demo: <https://nimbus-intake-demo.vercel.app/demo/>** — a 5 min 44 s captioned video of
+**Recorded demo: <https://nimbus-intake-demo.vercel.app/demo/>** — a 5 min 49 s captioned video of
 four real voice conversations on the **local open-source stack** (`qwen3:8b` via Ollama,
 faster-whisper `small`, Kokoro int8, all on one laptop; no hosted model), with each conversation's
 transcript and stored JSON record ([public/demo/records/](../public/demo/records/)). The customer is a
@@ -43,9 +43,10 @@ inline metadata, not a project dependency) draws one frame per turn and ffmpeg b
 `make demo ONLY=spanish_knowledge_base` re-records one conversation (`ONLY=happy_path` also re-records
 `returning_customer`, whose recall names happy path's ticket).
 
-**Browser walkthrough.** The 80-second recording follows two conversations on the production site.
-Robin corrects the category from wrong item to damaged item, asks about a loyalty program, and
-confirms the exact description of the torn seam. The browser shows the confirmed ticket
-`TKT-J3UR6H` and its summary. In the second conversation the agent recalls that ticket, recovers
-from a hosted-model rate limit, and files `TKT-F67PQK`. The last screen shows usage statistics.
-The [MP4](../public/demo/web-walkthrough.mp4) is 1280 × 800.
+**Browser walkthrough.** The 84-second recording follows two conversations on the production site.
+Alex corrects the category from wrong item to damaged item. Before confirming, Alex asks about
+price matching and loyalty rewards. The agent explains that it has no information on either
+policy, reads the ticket back, and saves Alex's name at confirmation. The browser shows the
+confirmed ticket `TKT-PQ7GK5` and its JSON. In the second conversation the agent recalls that
+ticket and files `TKT-2P7VV8` with a link to the original. The final screen shows usage statistics.
+The [MP4](../public/demo/web-walkthrough.mp4) is 1280 × 800. One idle pause was shortened.

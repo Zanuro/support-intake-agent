@@ -135,10 +135,10 @@ _PAGE = """<!doctype html>
        page and it shows up; nothing else to change. -->
   <section id="walkthrough" class="demo-section" hidden>
     <h2>Walkthrough of the live site</h2>
-    <p>In the <a href="/">live chat</a>, a customer corrects a category, asks about a loyalty
-      program, and files a ticket with the torn seam described in their own words. The app
-      recognises the returning customer by order number and email. The walkthrough ends on the
-      usage statistics page.</p>
+    <p>In the <a href="/">live chat</a>, Alex corrects a category and asks about price matching
+      and loyalty rewards during confirmation. The agent says it has no information on either policy
+      and saves Alex's name. It links the returning customer's visit to the first ticket. The
+      walkthrough ends on the usage statistics page.</p>
     <video controls preload="metadata" width="1280" height="800">
       <source src="{walkthrough}" type="video/mp4">
       Your browser can't play this video: <a href="{walkthrough}">download the MP4</a>.

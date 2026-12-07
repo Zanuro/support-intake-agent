@@ -352,10 +352,19 @@ async def test_summary_retains_customer_name_and_urgency_even_when_model_omits_t
     assert "Ana Souza" in text and "high" in text and "Pole snapped." in text
 
 
+async def test_summary_restores_the_actual_ticket_reference_if_the_model_omits_it():
+    reply = {**MODEL_SUMMARY, "next_action": "Support will follow up."}
+    outcome = await Summariser(FakeChatModel(summaries=[json.dumps(reply)]), 5).summarise(
+        closed_record()
+    )
+    assert "TKT-1" in outcome.summary.summary
+
+
 async def test_conflicting_model_urgency_is_replaced_by_the_confirmed_ticket_facts():
     reply = {**MODEL_SUMMARY, "summary": "A low-priority ticket was filed."}
     outcome = await Summariser(FakeChatModel(summaries=[json.dumps(reply)]), 5).summarise(
         closed_record()
     )
     text = " ".join([outcome.summary.summary, *outcome.summary.key_points]).lower()
+    assert outcome.problem is not None and outcome.problem.kind == "summary_conflicting_urgency"
     assert "low-priority" not in text and "high" in text

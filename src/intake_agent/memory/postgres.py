@@ -52,9 +52,7 @@ class PostgresMemoryStore:
         ).format(self._table)
         notes = await self._run(lambda c: _notes(c, query, (list(keys), list(keys))))
         try:
-            return [
-                entry.model_copy(update={"issue": ""}) for entry in _NOTES.validate_python(notes)
-            ]
+            return _NOTES.validate_python(notes)
         except ValidationError as exc:
             message = f"stored notes are unreadable ({exc.error_count()} errors)"
             raise MemoryBadDataError(message) from exc
@@ -63,9 +61,12 @@ class PostgresMemoryStore:
         if not keys:
             return
         upsert = sql.SQL(
-            "INSERT INTO {} (key, conversation_id, closed_at, note) VALUES (%s, %s, %s, %s) "
+            "INSERT INTO {} AS saved (key, conversation_id, closed_at, note) "
+            "VALUES (%s, %s, %s, %s) "
             "ON CONFLICT (key, conversation_id) DO UPDATE "
-            "SET closed_at = EXCLUDED.closed_at, note = EXCLUDED.note"
+            "SET closed_at = EXCLUDED.closed_at, note = EXCLUDED.note || "
+            "CASE WHEN saved.note ? 'issue' THEN jsonb_build_object('issue', saved.note->'issue') "
+            "ELSE jsonb_build_object() END"
         ).format(self._table)
         prune = sql.SQL(
             "DELETE FROM {table} WHERE key = %s AND (closed_at < %s OR conversation_id IN ("

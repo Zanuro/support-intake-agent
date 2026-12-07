@@ -165,3 +165,18 @@ async def test_db_recall_note_does_not_persist_free_text(table):
         doc = row[0]
     assert "issue" not in doc and private not in str(doc)
     assert (await store(table).recall([KEY]))[0].issue == ""
+
+
+@needs_postgres
+async def test_existing_note_keeps_its_original_excerpt_on_read_and_retry(table):
+    existing = note(issue="Original synthetic issue excerpt")
+    dbstore = store(table)
+    await dbstore.remember(existing, [KEY])
+    with psycopg.connect(DATABASE_URL or "", autocommit=True) as db:
+        db.execute(
+            sql.SQL("UPDATE {} SET note = %s::jsonb").format(sql.Identifier(table)),
+            (existing.model_dump_json(),),
+        )
+    assert await dbstore.recall([KEY]) == [existing]
+    await dbstore.remember(existing.model_copy(update={"issue": "Should not replace it"}), [KEY])
+    assert await dbstore.recall([KEY]) == [existing]

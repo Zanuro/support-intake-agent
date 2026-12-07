@@ -10,7 +10,7 @@ import asyncio
 import logging
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel
 
@@ -81,6 +81,11 @@ class SessionStep(BaseModel):
 
     replies: list[str]
     snapshot: SessionSnapshot
+
+
+@runtime_checkable
+class _VoicePreview(Protocol):
+    def preview_reply(self, text: str, language: str) -> None: ...
 
 
 class _ReplySink(Protocol):
@@ -304,6 +309,9 @@ class SessionRunner:
             field_events=record.field_events,
             language=record.language,
             recall=record.recall,
+            preview=(lambda text: channel.preview_reply(text, record.language))
+            if isinstance(channel, _VoicePreview)
+            else None,
         )
         _apply_outcome(record, outcome, turn_index=customer_turn.index)
         for problem in outcome.problems:

@@ -28,7 +28,7 @@ ollama pull qwen3:8b
 INTAKE_USE_FAKES=false make chat
 ```
 
-For voice on an Apple Silicon Mac, run `make setup` then `make voice` for push-to-talk or `make voice HANDS_FREE=1` for hands-free. Speech weights download on first use. Local conversation records are written to `data/conversations/<date>/`. The [setup and hosting guide](docs/running.md) covers configuration, hosted models, and voice controls.
+For voice on an Apple Silicon Mac, run `make setup` then `make voice` for push-to-talk or `make voice HANDS_FREE=1` for hands-free. With headphones, add `INTAKE_VOICE_HEADSET=true` to interrupt by speaking. Speech weights download on first use. Local conversation records are written to `data/conversations/<date>/`. The [setup and hosting guide](docs/running.md) covers configuration, hosted models, and voice controls.
 
 ## How it works
 

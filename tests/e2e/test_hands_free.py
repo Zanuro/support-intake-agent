@@ -75,7 +75,7 @@ def silent_browser(playwright: Playwright, tmp_path_factory) -> Iterator[Browser
 def hands_free_chat(browser: Browser, server: Server, *, allowed: bool = True) -> Chat:
     context = browser.new_context(permissions=["microphone"] if allowed else [])
     chat = new_chat(context, server).open()
-    chat.page.locator("#hands-free").check()  # the click the browser needs before listening
+    chat.page.locator("#hands-free").click()  # permission denial immediately unchecks it
     return chat
 
 
@@ -167,3 +167,16 @@ def test_switching_hands_free_off_while_listening_drops_the_recording(
     assert uploads == []
     assert chat.notes.count() == 0
     chat.page.context.close()
+
+
+def test_speaking_interrupts_a_browser_reply(talking_browser: Browser, voice_server: Server):
+    context = talking_browser.new_context(permissions=["microphone"])
+    context.add_init_script("""Object.defineProperty(window, 'speechSynthesis', {value: {
+        speaking: true, pending: false, cancel() { this.speaking = false; }, speak() {}
+    }});""")
+    chat = new_chat(context, voice_server).open()
+    chat.page.evaluate("window.speechSynthesis.speaking = true")
+    chat.page.locator("#hands-free").check()
+    expect(chat.customer.last).to_have_text("NG-123456(spoken)", timeout=12_000)
+    assert chat.page.evaluate("window.speechSynthesis.speaking") is False
+    context.close()

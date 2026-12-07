@@ -14,7 +14,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable, Coroutine, Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from typing import TextIO
 
@@ -65,6 +65,8 @@ class VoiceOptions:
     misses_before_typing: int = 2  # from this many misses in a row, suggest typing instead
     barge_in: bool = False  # a key press while the agent speaks stops it (needs a keyboard)
     hands_free: bool = False  # listen after each reply; the end-of-speech detector stops it
+    headset: bool = False  # physical isolation during duplex terminal playback
+    partial_stt: bool = False
     vad: VadSettings = field(default_factory=VadSettings)
 
 
@@ -92,6 +94,9 @@ class VoiceChannel:
         self._pending_line: asyncio.Future[str] | None = None
         # The customer cut a reply short (barge-in): the rest of this turn is shown, not spoken.
         self._cut_off = False
+        self._speech_interrupt: asyncio.Event | None = None
+        self._interruption: Audio | None = None
+        self._preview: tuple[str, str, asyncio.Task[Audio]] | None = None
 
     @property
     def kind(self) -> ChannelKind:
@@ -105,6 +110,11 @@ class VoiceChannel:
         """The customer's next utterance, spoken or typed; asks again until it is understood.
         Hands-free, listening pauses (back to Enter) after `misses_before_typing` listens in a
         row without speech, so an empty room isn't asked again forever."""
+        if self._interruption is not None:
+            recording, self._interruption = self._interruption, None
+            self._cut_off = False
+            if (message := await self._recognise(recording)) is not None:
+                return message
         misses = silences = 0
         while True:
             self._cut_off = False
@@ -157,13 +167,33 @@ class VoiceChannel:
         detector = SpeechDetector(LISTEN_SAMPLE_RATE, self._options.vad)
         stop = asyncio.Event()
 
+        samples = bytearray()
+        partial: asyncio.Task[None] | None = None
+        next_preview_s = 1.0
+
         def on_block(block: bytes) -> None:
+            nonlocal partial, next_preview_s
+            if self._options.partial_stt:
+                samples.extend(block)
+                if (
+                    detector.speech is not None
+                    and detector.speech[1] >= next_preview_s
+                    and (partial is None or partial.done())
+                ):
+                    next_preview_s = detector.speech[1] + 1.0
+                    partial = asyncio.create_task(
+                        self._show_partial(Audio(bytes(samples), LISTEN_SAMPLE_RATE))
+                    )
             if detector.feed(block) is not None:
                 stop.set()
 
         with _timed("recording"):
             recording = self._audio.record(stop, on_block)
-            heard = await self._until_stopped(recording, stop)
+            try:
+                heard = await self._until_stopped(recording, stop)
+            finally:
+                if partial is not None:
+                    await partial
         if not isinstance(heard, Audio):
             return heard
         if detector.outcome is VadOutcome.NO_SPEECH:
@@ -175,6 +205,14 @@ class VoiceChannel:
         if detector.speech is not None and heard.sample_rate == LISTEN_SAMPLE_RATE:
             heard = Audio(pcm=detector.crop(heard.pcm), sample_rate=heard.sample_rate)
         return await self._recognise(heard)
+
+    async def _show_partial(self, recording: Audio) -> None:
+        try:
+            partial = await self._stt.transcribe(recording)
+            if partial.text and not partial.low_confidence:
+                self._write(f"(hearing: {partial.text})\n")
+        except SpeechError as exc:
+            self._problem(ErrorStage.STT, exc.kind, str(exc), failure=False)
 
     async def _until_stopped(
         self, recording: Coroutine[object, object, Audio | None], stop: asyncio.Event
@@ -200,12 +238,66 @@ class VoiceChannel:
             listening.cancel()  # Ctrl-C, or a typed answer: stop the microphone
         return EndOfInput() if heard is None else heard
 
+    def preview_reply(self, text: str, language: str) -> None:
+        """Prepare audio for a complete sentence; only send() may play the validated reply."""
+        parts = sentences(speakable(text, language))
+        if len(parts) < 2 or len(parts[0]) > 400:
+            return
+        if self._preview is not None:
+            return
+        self._preview = (
+            parts[0],
+            language,
+            asyncio.create_task(self._tts.synthesize(parts[0], language)),
+        )
+
     async def send(self, text: str, language: str | None = None) -> None:
         """Print the reply as written and speak it in `language` (None: the last one) with ids
         and email addresses spelled out (see `speakable`)."""
         if language is not None:
             self._language = language
-        await self._say(text)
+        if self._options.headset and self._options.hands_free:
+            await self._say_with_microphone(text)
+        else:
+            await self._say(text)
+
+    async def _say_with_microphone(self, text: str) -> None:
+        stop = asyncio.Event()
+        interrupted = asyncio.Event()
+        self._speech_interrupt = interrupted
+        detector = SpeechDetector(LISTEN_SAMPLE_RATE, self._options.vad)
+
+        def listen(block: bytes) -> None:
+            nonlocal detector
+            outcome = detector.feed(block)
+            if detector.started:
+                interrupted.set()
+                if outcome is not None:
+                    stop.set()
+            elif outcome is not None:
+                detector = SpeechDetector(LISTEN_SAMPLE_RATE, self._options.vad)
+
+        task = asyncio.create_task(self._audio.record(stop, listen))
+        try:
+            await self._say(text)
+            if interrupted.is_set():
+                try:
+                    await asyncio.wait_for(stop.wait(), self._options.max_record_s)
+                except TimeoutError:
+                    stop.set()
+            stop.set()
+            audio = await task
+            if audio is not None and interrupted.is_set():
+                self._interruption = audio
+        except AudioError as exc:
+            self._problem(ErrorStage.AUDIO, exc.kind, str(exc))
+        finally:
+            stop.set()
+            self._speech_interrupt = None
+            if not task.done():
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
 
     async def _recognise(self, recording: Audio | None) -> Utterance | EndOfInput | None:
         """Recognise one recorded utterance; None (problem noted) when it wasn't understood,
@@ -244,10 +336,17 @@ class VoiceChannel:
         is spoken until the customer's turn."""
         self._write(f"{AGENT_PREFIX}{text}\n")
         parts = sentences(speakable(text, self._language))
+        preview, self._preview = self._preview, None
+        prepared = None
+        if preview is not None:
+            if parts and preview[:2] == (parts[0], self._language) and not self._cut_off:
+                prepared = preview[2]
+            else:
+                _discard(preview[2])
         if self._cut_off or not parts:
             return
         started = time.perf_counter()
-        upcoming = asyncio.create_task(self._synthesize(parts[0]))
+        upcoming = prepared or asyncio.create_task(self._synthesize(parts[0]))
         try:
             for index in range(len(parts)):
                 spoken = await upcoming
@@ -276,7 +375,7 @@ class VoiceChannel:
         with _timed("playback", f"for {round(spoken.duration_s * 1000)} ms of audio"):
             if not self._options.barge_in:
                 return await self._audio.play(spoken)
-            stop = asyncio.Event()
+            stop = self._speech_interrupt or asyncio.Event()
             playing = asyncio.create_task(self._audio.play(spoken, stop))
             try:
                 done, _ = await asyncio.wait(

@@ -7,7 +7,7 @@ Thinking is switched off: conversation turns are latency-bound.
 
 import json
 import re
-from collections.abc import Generator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 
 import httpx
@@ -57,6 +57,36 @@ class OllamaChatModel:
                 keep_alive=self._keep_alive,
             )
         return to_model_response(response.message)
+
+    async def complete_stream(
+        self,
+        messages: Sequence[ChatMessage],
+        tools: Sequence[ToolSpec],
+        preview: Callable[[str], None],
+    ) -> ModelResponse:
+        """Send cumulative prose for speculative synthesis; dispatch tools only after done."""
+        text = ""
+        calls: list[Message.ToolCall] = []
+        finished = False
+        with self._translated_errors():
+            chunks = await self._client.chat(
+                self._model,
+                to_ollama_messages(messages),
+                tools=[to_ollama_tool(t) for t in tools],
+                stream=True,
+                think=False,
+                keep_alive=self._keep_alive,
+            )
+            async for chunk in chunks:
+                calls.extend(chunk.message.tool_calls or [])
+                if chunk.message.content:
+                    text += chunk.message.content
+                    if not calls:
+                        preview(text)
+                finished = bool(chunk.done)
+        if not finished:
+            raise BadModelResponseError("Ollama closed the stream before the final message.")
+        return to_model_response(Message(role="assistant", content=text, tool_calls=calls))
 
     async def complete_json(
         self, messages: Sequence[ChatMessage], schema: dict[str, JsonValue]

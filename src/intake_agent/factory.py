@@ -410,6 +410,8 @@ def voice_options(settings: Settings) -> VoiceOptions:
         max_record_s=settings.voice_max_record_s,
         misses_before_typing=settings.voice_misses_before_typing,
         barge_in=settings.voice_input_dir is None,  # Enter while it speaks: the keyboard is there
+        partial_stt=settings.voice_input_dir is None,
+        headset=settings.voice_headset and settings.voice_input_dir is None,
         hands_free=settings.voice_mode == "hands_free",
         vad=VadSettings(
             silence_s=settings.voice_silence_s,

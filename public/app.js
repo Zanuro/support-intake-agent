@@ -414,6 +414,7 @@ const recorder = {
   startedAt: 0,
   timer: null,
   latched: false, // tapped (or hands-free): records until the next tap, not until release
+  generation: 0,
   starting: false,
   auto: false, // opened by hands-free after a reply; the level detector stops it
   discard: null, // why the recording is dropped instead of sent: "no_speech" | "cancelled"
@@ -440,11 +441,20 @@ function extensionFor(type) {
 async function startRecording({ auto = false } = {}) {
   if (recorder.media || recorder.starting || ui.mic.disabled) return;
   recorder.starting = true;
+  const generation = recorder.generation;
   try {
-    recorder.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recorder.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   } catch {
     recorder.starting = false;
     micUnavailable();
+    return;
+  }
+  const track = recorder.stream.getAudioTracks()[0];
+  const duplex = auto && track?.getSettings().echoCancellation === true && audioContext();
+  if (auto && !duplex) await spokenReplyFinished();
+  if (generation !== recorder.generation || ui.mic.disabled || (auto && !handsFreeOn())) {
+    recorder.starting = false;
+    releaseMic();
     return;
   }
   const mimeType = pickMimeType();
@@ -465,7 +475,7 @@ async function startRecording({ auto = false } = {}) {
   recorder.startedAt = performance.now();
   recorder.starting = false;
   recorder.timer = setTimeout(stopRecording, MAX_RECORD_MS);
-  if (canSpeak) window.speechSynthesis.cancel(); // don't record the bot's own voice
+  if (canSpeak && !auto) window.speechSynthesis.cancel();
   ui.mic.classList.add("recording");
   ui.mic.setAttribute("aria-pressed", "true");
   ui.hint.textContent = "Listening… release (or tap again) to send.";
@@ -492,7 +502,7 @@ function setUpHandsFree() {
     if (ui.handsFree.checked) {
       audioContext(); // created during the click, so the browser lets it run
       listenHandsFree();
-    } else if (recorder.auto) {
+    } else if (recorder.auto || recorder.starting) {
       cancelRecording();
     }
   });
@@ -501,7 +511,6 @@ function setUpHandsFree() {
 // Open the microphone after a reply, once the spoken reply (if any) has finished.
 async function listenHandsFree() {
   if (!handsFreeOn()) return;
-  await spokenReplyFinished();
   if (!handsFreeOn() || state.closed || ui.mic.disabled || recorder.media) return;
   startRecording({ auto: true });
 }
@@ -543,7 +552,7 @@ function startVad(stream) {
   analyser.fftSize = 1024;
   source.connect(analyser);
   const samples = new Float32Array(analyser.fftSize);
-  const began = performance.now();
+  let began = performance.now();
   let noise = null;
   let voicedMs = 0;
   let started = false;
@@ -563,7 +572,11 @@ function startVad(stream) {
       noise = rms < noise ? rms : noise + (rms - noise) * 0.01;
       if (!started) voicedMs = Math.max(0, voicedMs - VAD_TICK_MS);
     }
-    if (!started && voicedMs >= SPEECH_START_MS) started = true;
+    if (!started && canSpeak && window.speechSynthesis.speaking) began = now;
+    if (!started && voicedMs >= SPEECH_START_MS) {
+      started = true;
+      if (canSpeak && window.speechSynthesis.speaking) window.speechSynthesis.cancel();
+    }
     if (started && now - lastVoice >= SILENCE_MS) {
       stopRecording();
     } else if (!started && now - began >= NO_SPEECH_MS) {
@@ -582,6 +595,7 @@ function stopVad() {
 
 // Drop a recording in progress without sending it (hands-free switched off, new conversation).
 function cancelRecording() {
+  recorder.generation++;
   if (!recorder.media) return;
   recorder.discard = "cancelled";
   stopRecording();

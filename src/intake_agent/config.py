@@ -161,6 +161,7 @@ class Settings(BaseSettings):
     voice_misses_before_typing: int = Field(default=2, ge=1)
     # Hands-free (TASK-032): listen after each reply; an end-of-speech detector stops the
     # recording after `voice_silence_s` of silence, or gives up after `voice_no_speech_s`.
+    voice_headset: bool = False
     voice_mode: Literal["push_to_talk", "hands_free"] = "push_to_talk"
     voice_silence_s: float = Field(default=0.8, gt=0)
     voice_no_speech_s: float = Field(default=8.0, gt=0)

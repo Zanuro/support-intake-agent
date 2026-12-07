@@ -2,7 +2,7 @@
 
 import asyncio
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from pydantic import BaseModel
 
@@ -37,6 +37,7 @@ from intake_agent.llm import (
     RateLimitedError,
     Role,
 )
+from intake_agent.llm.port import StreamingChatModel
 
 DEFAULT_MAX_LLM_CALLS = 3
 # The longest wait a rate-limited call's Retry-After may ask for before the one retry.
@@ -101,6 +102,7 @@ class IntakeAgent:
         field_events: Sequence[FieldEvent] = (),
         language: str = DEFAULT_LANGUAGE,
         recall: Recall | None = None,
+        preview: Callable[[str], None] | None = None,
     ) -> TurnOutcome:
         """Run the tool loop for the customer message `state.utterance`; never more than
         `max_llm_calls` model calls.
@@ -113,7 +115,7 @@ class IntakeAgent:
         messages = _prompt(state, history, field_events, language, recall)
         for call in range(self._max_llm_calls):
             try:
-                response = await self._complete(turn, messages)
+                response = await self._complete(turn, messages, preview)
             except ChatModelError as exc:
                 return turn.gave_up_on_model(exc)
             turn.note_fallback(response)
@@ -134,13 +136,21 @@ class IntakeAgent:
             f"No reply after {self._max_llm_calls} model calls in one turn.",
         )
 
-    async def _complete(self, turn: "_Turn", messages: list[ChatMessage]) -> ModelResponse:
+    async def _complete(
+        self, turn: "_Turn", messages: list[ChatMessage], preview: Callable[[str], None] | None
+    ) -> ModelResponse:
         """One model call, retried once after a short pause when it fails (a retry does not
         count against the per-turn call cap). A rate-limited call waits what the server asked
         for instead, unless that is longer than `max_retry_wait_s`: then it is not retried.
         A second failure is raised."""
-        try:
+
+        async def request() -> ModelResponse:
+            if preview is not None and isinstance(self._model, StreamingChatModel):
+                return await self._model.complete_stream(messages, self._specs, preview)
             return await self._model.complete(messages, self._specs)
+
+        try:
+            return await request()
         except RateLimitedError as exc:
             wait = self._retry_delay_s if exc.retry_after_s is None else exc.retry_after_s
             if wait > self._max_retry_wait_s:  # recorded once, when the turn gives up
@@ -151,7 +161,7 @@ class IntakeAgent:
             turn.problem(exc.kind, f"{exc} (retried)")
             wait = self._retry_delay_s
         await asyncio.sleep(wait)
-        return await self._model.complete(messages, self._specs)
+        return await request()
 
 
 def _prompt(

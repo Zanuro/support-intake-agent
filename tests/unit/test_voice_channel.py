@@ -711,3 +711,28 @@ class SlowAudio(FakeAudio):
             await asyncio.sleep(0.032)
         await stop.wait()
         return recording
+
+
+async def test_streaming_preview_is_provisional_and_final_audio_is_recognised_again():
+    stt = FakeSpeechToText([heard("provisional"), heard("confirmed words")])
+    channel, output = make_channel(
+        keys=Keys(None),
+        stt=stt,
+        audio=FakeAudio([synthetic(("speech", 1.6), ("quiet", 1.5))]),
+        options=VoiceOptions(hands_free=True, partial_stt=True),
+    )
+    said = await receive(channel)
+    assert said.text == "confirmed words"
+    assert "provisional" in output.getvalue()
+
+
+async def test_headset_speech_interrupts_playback_and_preserves_the_start():
+    channel, _ = make_channel(
+        keys=Keys(None),
+        stt=FakeSpeechToText([heard("wait please")]),
+        audio=FakeAudio([UTTERANCE], play_s=5),
+        options=VoiceOptions(hands_free=True, barge_in=True, headset=True),
+    )
+    await asyncio.wait_for(channel.send("Let me read your ticket back."), timeout=1)
+    assert (await receive(channel)).text == "wait please"
+    assert any(problem.kind == "reply_interrupted" for problem in channel.take_problems())

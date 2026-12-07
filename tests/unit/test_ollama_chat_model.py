@@ -275,3 +275,14 @@ async def test_structured_call_failures_are_translated_to_port_errors(failure, e
 
     with pytest.raises(error):
         await stub.model().complete_json([ChatMessage(role=Role.USER, content="…")], SUMMARY_SCHEMA)
+
+
+async def test_voice_stream_previews_text_and_returns_all_tool_calls():
+    first = {**chat_reply("Could you "), "done": False}
+    last = chat_reply("confirm?")
+    stub = StubOllama(httpx.Response(200, text="\n".join(map(json.dumps, [first, last]))))
+    seen = []
+    response = await stub.model().complete_stream([], [TOOL], seen.append)
+    assert response.text == "Could you confirm?"
+    assert seen == ["Could you ", "Could you confirm?"]
+    assert stub.requests[0]["stream"]

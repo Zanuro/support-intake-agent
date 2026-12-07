@@ -1,8 +1,8 @@
 """ChatModel port: one chat completion with tool definitions. No vendor imports."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from enum import StrEnum
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, JsonValue
 
@@ -78,6 +78,16 @@ class ChatModel(Protocol):
 
     async def complete(
         self, messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]
+    ) -> ModelResponse: ...
+
+
+@runtime_checkable
+class StreamingChatModel(Protocol):
+    async def complete_stream(
+        self,
+        messages: Sequence[ChatMessage],
+        tools: Sequence[ToolSpec],
+        preview: Callable[[str], None],
     ) -> ModelResponse: ...
 
 

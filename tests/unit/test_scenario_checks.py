@@ -260,3 +260,8 @@ def test_the_earlier_issue_must_be_said_only_when_the_scenario_expects_it():
     assert mismatches(said, expecting(issue_said=False)) == [
         "recall: the earlier issue was said, expected it kept back (no matching email)"
     ]
+
+
+def test_handoff_scenario_cannot_pass_if_offer_was_missing():
+    expected = COMPLETE.model_copy(update={"review_offer_turns": [1]})
+    assert any("review offer" in item for item in mismatches(record(), expected))

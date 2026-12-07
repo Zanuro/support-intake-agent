@@ -63,3 +63,5 @@ TASK-039 refreshed the [voice and web demos](recording-demos.md). The voice reco
 TASK-041 followed up on the first full real-model evaluation. Price matching is indexed as its own policy topic, an empty search still gets an answer when the model uses its last call, and a warranty-period search finds the coverage article. The field-recovery path now handles complete dictated order numbers, an explicitly spoken email, and a damaged condition stated on arrival in Spanish or Portuguese. The speech report shows both the raw order transcription and the result of the product's prefix repair.
 
 TASK-042 re-recorded the four local voice cases and both production browser conversations after TASK-041. All four local runs passed their saved-record checks on the first attempt. The browser walkthrough includes both unsupported policy questions from the evaluation.
+
+TASK-043 added a 90-day Neon archive of structured per-turn events, an authenticated daily expiry job, and an updated live storage notice. New Postgres recall notes omit the issue excerpt. The local terminal and the customer's own downloadable record keep their original format.

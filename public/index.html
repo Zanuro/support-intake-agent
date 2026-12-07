@@ -19,7 +19,9 @@
           A support bot for a fictional outdoor-gear shop: it asks for your order number, what went
           wrong, the kind of problem and how urgent it is, reads the ticket back and files it.
           Runs on the open-weight model <strong id="model-name">…</strong>.
-          Conversations are not stored on the server: the record comes back to this page.
+          The full conversation comes back to this page for download.
+          <span id="event-note" hidden>We keep structured events for 90 days: who spoke and which
+            fields changed. Messages, contact details, descriptions, summaries and audio stay out of this archive.</span>
           <span id="memory-note" hidden>To recognise returning customers, a short ticket note
           (ticket number, date, kind of problem; not the conversation) is kept for 30 days under
           a scrambled form of your order number or email.</span>
@@ -77,7 +79,7 @@
         <p id="summary" class="summary"></p>
         <ul id="key-points" class="key-points"></ul>
         <details class="record">
-          <summary>Full JSON record</summary>
+          <summary>Full JSON record (includes what you shared)</summary>
           <pre id="record-json"></pre>
         </details>
         <button type="button" id="download" class="secondary">Download JSON</button>

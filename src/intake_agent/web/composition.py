@@ -11,6 +11,7 @@ import secrets
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from datetime import timedelta
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -37,12 +38,18 @@ from intake_agent.speech import RecordedAudio, RecordingToText, SpeechError, Tra
 from intake_agent.speech.fake import FakeSpeechToText
 from intake_agent.speech.hosted_stt import OpenAICompatibleSpeechToText
 from intake_agent.storage import InMemoryConversationRepository
+from intake_agent.storage.port import ConversationRepository
 from intake_agent.web.app import Health, WebServices, create_app
 from intake_agent.web.bot_check import BotCheck, NoBotCheck, TurnstileCheck
 from intake_agent.web.error_reporting import init_error_reporting
 from intake_agent.web.limits import SlidingWindowLimiter
 from intake_agent.web.observe import configure_logging
-from intake_agent.web.postgres_stores import PostgresRateLimitStore, PostgresStatsStore
+from intake_agent.web.postgres_stores import (
+    EVENT_RETENTION_DAYS,
+    PostgresEventArchive,
+    PostgresRateLimitStore,
+    PostgresStatsStore,
+)
 from intake_agent.web.ratelimit import InMemoryRateLimitStore, RateLimitStore, SharedRateLimiter
 from intake_agent.web.stats import StatsStore
 
@@ -133,13 +140,27 @@ def services_from_settings(
         + stats_problems
     )
     secret = _session_secret(settings)
+    archive = None
+    if settings.event_archive == "postgres":
+        if (
+            not settings.memory_database_url
+            or not settings.archive_cron_secret
+            or not settings.session_secret
+        ):
+            problems.append(
+                "The event archive needs DATABASE_URL, INTAKE_SESSION_SECRET and CRON_SECRET."
+            )
+        else:
+            archive = PostgresEventArchive(settings.memory_database_url, secret)
     recogniser = _recogniser(settings, transport)
     # The instance's memory of which models are over their daily quota: every request's models
     # share it, so a capped model is skipped until its cap ends, not asked again per request.
     caps = DailyCaps(SystemClock())
 
     @asynccontextmanager
-    async def open_runner() -> AsyncGenerator[SessionRunner]:
+    async def open_runner(
+        archive_repo: ConversationRepository | None = None,
+    ) -> AsyncGenerator[SessionRunner]:
         """A fresh runner per request: models checked once in /api/health, not per turn; the
         record lives in memory for the request and goes back to the browser."""
         async with open_models(
@@ -148,7 +169,7 @@ def services_from_settings(
             yield make_session_runner(
                 settings,
                 models,
-                InMemoryConversationRepository(),
+                archive_repo or InMemoryConversationRepository(),
                 knowledge=knowledge,
                 memory=memory,
             )
@@ -168,10 +189,14 @@ def services_from_settings(
             rate_limit=settings.rate_limit_store,
             turnstile_site_key=bot_check.site_key,
             stats=settings.stats,
+            event_archive_days=EVENT_RETENTION_DAYS if archive is not None else None,
         )
 
     return WebServices(
         open_runner=open_runner,
+        archived_runner=partial(open_runner, archive) if archive is not None else None,
+        archive_cleanup=archive,
+        cron_secret=settings.archive_cron_secret,
         recogniser=recogniser if recogniser is not None else FakeSpeechToText(),
         secret=secret,
         clock=SystemClock(),

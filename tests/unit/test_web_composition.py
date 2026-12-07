@@ -531,3 +531,15 @@ def test_sentry_reporting_starts_only_with_a_dsn_read_from_sentry_dsn(monkeypatc
     app_from_environment(lambda: Settings(_env_file=None), report=report)
 
     assert started == [("https://public@sentry.example/1", "production"), (None, "production")]
+
+
+def test_event_archiving_requires_database_and_private_cleanup_credentials():
+    from intake_agent.web.composition import app_from_settings
+
+    client = TestClient(
+        app_from_settings(
+            Settings(event_archive="postgres", memory_database_url=None, archive_cron_secret=None)
+        )
+    )
+    assert client.get("/api/health").status_code == 503
+    assert client.post("/api/start").status_code == 503

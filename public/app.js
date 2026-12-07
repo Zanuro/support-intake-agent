@@ -84,7 +84,14 @@ async function api(path, options) {
     body = null;
   }
   if (!response.ok) {
-    const line = body && body.line ? body.line : DEMO_UNAVAILABLE;
+    let line = body && body.line ? body.line : DEMO_UNAVAILABLE;
+    const wait = response.headers.get("Retry-After");
+    if (body && body.error === "daily_start_limit" && wait && /^\d+$/.test(wait)) {
+      const now = Date.parse(response.headers.get("Date")) || Date.now();
+      const reset = new Date(now + Number(wait) * 1000);
+      line += " Your local reset time is " +
+        reset.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) + ".";
+    }
     throw new ApiError(response.status, body && body.error ? body.error : "http", line);
   }
   if (body === null) throw new ApiError(response.status, "bad_response", DEMO_UNAVAILABLE); // e.g. a proxy's page

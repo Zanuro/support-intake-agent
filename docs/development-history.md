@@ -71,3 +71,5 @@ The [final local-model evaluation](evals/2026-12-07-qwen3-8b.md) covers all ten 
 TASK-045 added consent-based resume for an unfinished case and full draft import from the customer’s downloaded or local record.
 
 TASK-046 added customer-requested human review and a private operator queue. Frustration offers review, and a clear acceptance is kept separate from ticket confirmation.
+
+TASK-048 distinguishes the daily conversation-start cap from the one-minute request limit. The live page gives the reset time in the visitor’s local time zone.

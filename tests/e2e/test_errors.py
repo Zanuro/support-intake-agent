@@ -228,3 +228,21 @@ def test_a_failed_start_can_be_retried_with_new_conversation(page: Page, server:
     expect(chat.agent.first).to_contain_text("Nimbus Gear support")
     assert chat.say(ORDER).startswith("Thanks, noted.")
     assert chat.log.uncaught == []
+
+
+def test_daily_limit_shows_reset_in_the_visitors_time_zone(page: Page, server: Server):
+    page.route(
+        "**/api/start",
+        lambda route: route.fulfill(
+            status=429,
+            content_type="application/json",
+            headers={"Retry-After": "60", "Date": "Mon, 07 Dec 2026 23:59:00 GMT"},
+            body=json.dumps({"error": "daily_start_limit", "line": "Resets at 00:00 UTC."}),
+        ),
+    )
+    page.goto(server.url)
+    expected = page.evaluate("""
+        new Date('2026-12-08T00:00:00Z').toLocaleString(undefined,
+            { dateStyle: 'medium', timeStyle: 'short' })
+    """)
+    expect(page.locator("#transcript")).to_contain_text(f"Your local reset time is {expected}.")

@@ -121,7 +121,7 @@ def install_request_observer(app: FastAPI, stats: StatsStore | None, clock: Cloc
             response.headers[REQUEST_ID_HEADER] = request_id
             if notes.error is not None:
                 notes.counts[metric(REFUSED, notes.error)] += 1
-                if notes.error == RATE_LIMITED_ERROR:
+                if notes.error in {RATE_LIMITED_ERROR, "daily_start_limit"}:
                     notes.counts[RATE_LIMITED] += 1
             _summarise(request, response.status_code, duration_ms, request_id, notes)
             if stats is not None and notes.counts:

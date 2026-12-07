@@ -208,6 +208,14 @@ class _Conversations:
             notes_of(request).degraded("rate_limit_store")
         if decision.retry_after is not None:
             headers = {"Retry-After": str(math.ceil(decision.retry_after))}
+            if decision.daily:
+                raise RequestRefusedError(
+                    HTTP_TOO_MANY_REQUESTS,
+                    "daily_start_limit",
+                    "This connection has reached its daily limit for new conversations. "
+                    "New conversations are available again at 00:00 UTC.",
+                    headers,
+                )
             raise RequestRefusedError(
                 HTTP_TOO_MANY_REQUESTS, "too_many_requests", TOO_MANY_REQUESTS, headers
             )

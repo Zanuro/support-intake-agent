@@ -77,6 +77,7 @@ class InMemoryRateLimitStore:
 class LimitDecision:
     retry_after: float | None  # None: allowed; else seconds until it would be
     fell_back: bool = False  # the shared store failed: this instance's limiter decided
+    daily: bool = False
 
 
 @dataclass(frozen=True)
@@ -125,12 +126,13 @@ class SharedRateLimiter:
             kind = "timed out" if isinstance(exc, TimeoutError) else str(exc)
             log.warning("rate limit store unavailable (%s): using this instance's limit", kind)
             return LimitDecision(self._fallback.retry_after(client), fell_back=True)
-        waits = [
-            max((counter.expires_at - now).total_seconds(), 1.0)
-            for limit, counter, count in zip(limits, counters, counts, strict=True)
-            if count > limit.allowed
-        ]
-        return LimitDecision(max(waits) if waits else None)
+        # The daily window resets at a minute boundary, so its wait always covers
+        # the minute window as well whenever both have been exceeded.
+        for limit, counter, count in reversed(list(zip(limits, counters, counts, strict=True))):
+            if count > limit.allowed:
+                wait = max((counter.expires_at - now).total_seconds(), 1.0)
+                return LimitDecision(wait, daily=limit == self._day)
+        return LimitDecision(None)
 
 
 def _counter(limit: _Limit, hashed_client: str, now: datetime) -> Counter:

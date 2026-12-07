@@ -30,7 +30,6 @@ from intake_agent.web.ratelimit import (
 )
 
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
-TOO_MANY_LINE = "You're sending messages very fast. Please wait a moment and try again."
 BOT_CHECK_LINE = "Sorry, we couldn't confirm you're a person. Please reload the page and try again."
 SECRET = "test-web-secret-not-for-production"
 
@@ -463,7 +462,8 @@ def test_a_client_over_its_daily_conversation_starts_gets_a_429_until_the_day_en
 
     assert turn.status_code == 200  # turns of an open conversation go on
     assert refused.status_code == 429
-    assert refused.json() == {"error": "too_many_requests", "line": TOO_MANY_LINE}
+    assert refused.json()["error"] == "daily_start_limit"
+    assert "00:00 UTC" in refused.json()["line"]
     assert refused.headers["retry-after"] == str(12 * 3600)  # NOW is 12:00 UTC
     assert runners.built == 3
 
@@ -616,3 +616,12 @@ def test_start_from_customer_held_fields_revalidates_requires_fresh_confirmation
     assert done["record"]["ticket"]["customer_name"] == "Dana"
     invalid = client.post("/api/start", json={"resume_fields": {**prior, "order_number": "123"}})
     assert invalid.status_code == 400
+
+
+def test_daily_limit_wins_when_both_limits_expire_in_the_same_minute():
+    late = MovableClock(NOW.replace(hour=23, minute=59, second=52))
+    client = client_for(limiter=shared_limiter(per_minute=1, starts_per_day=1, clock=late))
+    assert client.post("/api/start").status_code == 200
+    refused = client.post("/api/start")
+    assert refused.headers["retry-after"] == "8"
+    assert refused.json()["error"] == "daily_start_limit"

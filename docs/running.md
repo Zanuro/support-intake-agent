@@ -101,8 +101,8 @@ browser (public/index.html + app.js)                 Vercel Python function api/
   (existing cap), and per client IP 20 conversation requests per minute plus 20 conversation starts
   per UTC day. Since TASK-033 these are counted in Neon and shared by every function instance (until
   then an in-memory sliding window per instance, which is now only the fail-open fallback); see
-  [the 033 section below](running.md#rate-limit-bot-protection-and-observability-033). The hard limit is still
-  Groq's quota, whose 429 becomes the apology line.
+  [the 033 section below](running.md#rate-limit-bot-protection-and-observability-033). A daily refusal shows the midnight UTC reset and the visitor’s local time. Existing open conversations can continue. The provider has its own
+  Groq quota, whose 429 becomes the apology line.
 - **Capacity:** Groq's free tier allows ~7 000 input tokens/min for `qwen/qwen3.8-27b`; one model call
   is ~1.6–2k input tokens and a turn takes 1–2 calls, so the demo comfortably serves **about one
   conversation at a time**. There is also a **daily cap of 200 000 tokens** (TPD, rolling) for the

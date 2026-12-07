@@ -88,17 +88,55 @@ _BEFORE_UNIT = re.compile(
 _NUMBER_WORD = re.compile(rf"\b({'|'.join(_NUMBER_WORDS)})\b", re.IGNORECASE)
 
 
-def _numbers(text: str) -> list[str]:
+_MEASURES = {
+    "days": "day days día días dia dias",
+    "weeks": "week weeks semana semanas",
+    "months": "month months mes meses mês",
+    "years": "year years año años ano anos",
+    "hours": "hour hours hora horas",
+    "minutes": "minute minutes minuto minutos",
+    "percent": "% percent",
+    "usd": "dollar dollars dólar dólares dolares usd",
+    "eur": "euro euros eur",
+}
+_MEASURE = {word: unit for unit, names in _MEASURES.items() for word in names.split()}
+_QUANTITY = re.compile(
+    rf"(?:({_NUMBER.pattern})\s*(?:to|a|até|[-\u2013])\s*)?({_NUMBER.pattern})\s*"
+    rf"(?:(?:business|working) )?({'|'.join(sorted(_MEASURE, key=len, reverse=True))})(?!\w)",
+    re.I,
+)
+_CURRENCY = re.compile(rf"([$€])\s*({_NUMBER.pattern})")
+
+
+def _numeric_text(text: str) -> str:
     text = _COMPOUND.sub(
         lambda m: str(int(_NUMBER_WORDS[m[1].lower()]) + _UNITS[m[2].lower()]), text
     )
     text = _BEFORE_UNIT.sub(lambda m: {"dos": "2", "once": "11"}.get(m[1].lower(), "1") + " ", text)
-    spelled = _NUMBER_WORD.sub(lambda match: _NUMBER_WORDS[match.group(1).lower()], text)
-    return [n.replace(",", ".") for n in _NUMBER.findall(spelled)]
+    return _NUMBER_WORD.sub(lambda match: _NUMBER_WORDS[match.group(1).lower()], text)
+
+
+def _quantities(text: str) -> set[tuple[str, str]]:
+    amounts = {
+        (n.replace(",", "."), _MEASURE[unit.casefold()])
+        for first, last, unit in _QUANTITY.findall(text)
+        for n in (first, last)
+        if n
+    }
+    amounts.update(
+        (n.replace(",", "."), "usd" if currency == "$" else "eur")
+        for currency, n in _CURRENCY.findall(text)
+    )
+    return amounts
 
 
 def invented_numbers(reply: str, sources: Sequence[str]) -> list[str]:
     """Numbers in `reply` (digits or number words) that none of `sources` states, in reply order:
     a policy answer must not add a day count, price or percentage the articles don't give."""
-    known = {number for source in sources for number in _numbers(source)}
-    return list(dict.fromkeys(n for n in _numbers(reply) if n not in known))
+    normalized = [_numeric_text(source) for source in sources]
+    known = {n.replace(",", ".") for source in normalized for n in _NUMBER.findall(source)}
+    units = {quantity for source in normalized for quantity in _quantities(source)}
+    answer = _numeric_text(reply)
+    wrong_units = {n for n, unit in _quantities(answer) if (n, unit) not in units}
+    numbers = (n.replace(",", ".") for n in _NUMBER.findall(answer))
+    return list(dict.fromkeys(n for n in numbers if n not in known or n in wrong_units))

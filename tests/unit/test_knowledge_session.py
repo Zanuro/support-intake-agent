@@ -228,3 +228,16 @@ async def test_failed_search_cannot_lend_authority_to_a_numeric_claim():
     ).run(ScriptedChannel([QUESTION]))
     assert "42" not in agent_lines(record)[1]
     assert "don't have that information" in agent_lines(record)[1]
+
+
+async def test_a_day_count_in_a_passage_cannot_be_quoted_as_weeks():
+    model = FakeChatModel(
+        [
+            tool_call("search_knowledge_base", query="refund time"),
+            ModelResponse(text="The Refund policy allows 10 weeks."),
+        ]
+    )
+    record = await runner(
+        model, InMemoryConversationRepository(), FakeKnowledgeBase([REFUNDS])
+    ).run(ScriptedChannel([QUESTION]))
+    assert "don't have that information" in agent_lines(record)[1]

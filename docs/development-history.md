@@ -55,3 +55,7 @@ Updated by every task (`.tasks/`, [PRD 001](../.prds/001-intake-agent-foundation
 TASK-035 added multilingual article tags, article diversity in retrieval, summary language retries, policy and tone guards, and a second-turn requirement before closing an off-topic request.
 
 TASK-036 added provisional local transcripts, streaming Ollama output, first-sentence voice preparation, and hands-free speech interruption in the terminal and browser.
+
+TASK-037 added rubric-based summary judging and saved the full synthetic session records for failed conversation evaluations. TASK-038 aligned extraction scoring with the deployed field-recovery logic and tightened checks on unsupported policy replies and urgency changes.
+
+TASK-039 refreshed the [voice and web demos](recording-demos.md). The voice recorder now joins the actual sentence-level reply audio for each turn. The browser walkthrough follows two confirmed production tickets and shows recall after an unnamed correction.

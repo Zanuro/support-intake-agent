@@ -20,13 +20,16 @@ from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, SecretStr
 
+from intake_agent.channels.spoken import sentences, speakable
 from intake_agent.config import Settings
 from intake_agent.demo.spec import DemoConversation, judge
 from intake_agent.demo.timeline import Beat, UnpairedAudioError, pair_audio
-from intake_agent.domain.record import ConversationRecord
+from intake_agent.domain.record import ConversationRecord, Speaker
 from intake_agent.factory import open_session_runner, open_voice_channel
 from intake_agent.scenarios.clips import ClipGenerationError, say_clips
 from intake_agent.scenarios.runner import RecordNotSavedError
+from intake_agent.speech import Audio, InvalidAudioError
+from intake_agent.speech.audio import read_wav, write_wav
 
 # The demo's memory keys are hashed with their own secret, never one from `.env`: a kept run's
 # notes stay readable by a later `make demo ONLY=…` whatever the environment.
@@ -88,7 +91,12 @@ async def record_until_shown(
     for attempt in range(1, attempts + 1):
         try:
             run = await hold(conversation, folder / f"attempt-{attempt}", memory_from=memory_from)
-        except (ClipGenerationError, RecordNotSavedError) as exc:
+        except (
+            ClipGenerationError,
+            RecordNotSavedError,
+            UnpairedAudioError,
+            InvalidAudioError,
+        ) as exc:
             problems = [f"crashed: {type(exc).__name__}: {exc}"]
         else:
             problems = judge(run.record, conversation, earlier.record if earlier else None)
@@ -153,13 +161,35 @@ async def hold_by_voice(
         raise RecordNotSavedError(f"the record was not saved to {records}")
     text = await asyncio.to_thread(Path(saved_to).read_text, encoding="utf-8")
     replies = await asyncio.to_thread(lambda: sorted(replies_dir.glob("reply-*.wav")))
+    record = ConversationRecord.model_validate_json(text)
+    replies = await asyncio.to_thread(reply_audio_by_turn, record, replies, replies_dir)
     return HeldRun(
-        record=ConversationRecord.model_validate_json(text),
+        record=record,
         record_path=Path(saved_to),
         clips=clips,
         replies=replies,
         memory_dir=memory,
     )
+
+
+def reply_audio_by_turn(record: ConversationRecord, clips: list[Path], folder: Path) -> list[Path]:
+    """Kokoro writes one WAV per sentence. Preserve every sample, grouped by the speaking turn."""
+    agent_turns = [turn for turn in record.turns if turn.role is Speaker.AGENT]
+    counts = [len(sentences(speakable(turn.text, turn.language or "en"))) for turn in agent_turns]
+    if sum(counts) != len(clips) or not all(counts):
+        raise UnpairedAudioError(f"{len(clips)} reply clips for {sum(counts)} spoken sentences")
+    offset = 0
+    replies = []
+    for turn, count in zip(agent_turns, counts, strict=True):
+        parts = [read_wav(path) for path in clips[offset : offset + count]]
+        rate = parts[0].sample_rate
+        if any(part.sample_rate != rate for part in parts):
+            raise UnpairedAudioError(f"reply {turn.index} has inconsistent sample rates")
+        target = folder / f"turn-{turn.index:03d}.wav"
+        write_wav(target, Audio(b"".join(part.pcm for part in parts), rate))
+        replies.append(target)
+        offset += count
+    return replies
 
 
 def _fresh(folder: Path) -> None:

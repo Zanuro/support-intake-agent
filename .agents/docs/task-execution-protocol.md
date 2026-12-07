@@ -85,7 +85,7 @@ If any check fails, fix before proceeding. Then run the verification layers the 
 
 **Error-handling pass.** List every failure path the slice introduced (bad input, runtime/vendor error, I/O error, malformed model output) and confirm each has a failing-first test, a specific exception type, a customer-facing line or labelled startup message, and an `errors[]` entry where a conversation exists.
 
-**README pass.** Update `README.md`: fill this task's row in **Progress** (what works now + how to try it) and add any decision made or refined in **Key design decisions** (one line of rationale, link to the PRD note or ADR). Every task does this — the README is the running record the reviewer reads.
+**Documentation pass.** Record completed work and how to verify it in `docs/development-history.md`. Record design decisions and their rationale in `docs/design-notes.md`, linking the PRD or ADR. Keep the README focused on setup, capabilities and demos.
 
 ### 6. Mark done
 

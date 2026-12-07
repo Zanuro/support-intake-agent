@@ -1,14 +1,14 @@
 {
   "schema_version": "1",
-  "conversation_id": "26881487899f49e4bfbb0c94190e189c",
+  "conversation_id": "fe64b30bce9a44dd97a023e7013f4244",
   "channel": "voice",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-06T18:01:58.022012Z",
-  "ended_at": "2026-12-06T18:02:26.099591Z",
+  "started_at": "2026-12-07T13:49:27.170179Z",
+  "ended_at": "2026-12-07T13:49:56.812737Z",
   "language": "es",
   "ticket": {
-    "ticket_id": "TKT-D8P6RP",
+    "ticket_id": "TKT-V23KU8",
     "order_number": "NG-604218",
     "description": "La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado.",
     "category": "damaged_item",
@@ -35,13 +35,6 @@
     },
     {
       "turn": 5,
-      "field": "order_number",
-      "proposed": "NG-604218",
-      "accepted": true,
-      "reason_code": null
-    },
-    {
-      "turn": 5,
       "field": "description",
       "proposed": "La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado.",
       "accepted": true,
@@ -57,7 +50,7 @@
     {
       "turn": 5,
       "field": "urgency",
-      "proposed": "medium",
+      "proposed": "media",
       "accepted": true,
       "reason_code": null
     }
@@ -67,11 +60,13 @@
       "turn": 3,
       "query": "how long do refunds take",
       "article_ids": [
-        "refund-policy"
+        "refund-policy",
+        "shipping-and-tracking"
       ],
-      "top_score": 8.711,
+      "top_score": 8.776,
       "titles": [
-        "Refund policy"
+        "Refund policy",
+        "Shipping and tracking"
       ]
     }
   ],
@@ -83,7 +78,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-06T18:01:58.022080Z",
+      "at": "2026-12-07T13:49:27.170268Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -92,10 +87,10 @@
       "index": 1,
       "role": "customer",
       "text": "Hola, mi número de pedido es ng604218.",
-      "at": "2026-12-06T18:02:01.704011Z",
+      "at": "2026-12-07T13:49:29.781994Z",
       "latency_ms": null,
       "stt": {
-        "confidence": 0.736869928983264,
+        "confidence": 0.7491616928988717,
         "language": "es",
         "audio_ms": 4584
       },
@@ -105,8 +100,8 @@
       "index": 2,
       "role": "agent",
       "text": "¿Me puede decir qué problema tuvo con su pedido y cuán urgente es?",
-      "at": "2026-12-06T18:02:04.755824Z",
-      "latency_ms": 3052,
+      "at": "2026-12-07T13:49:35.762153Z",
+      "latency_ms": 5980,
       "stt": null,
       "language": "es"
     },
@@ -114,10 +109,10 @@
       "index": 3,
       "role": "customer",
       "text": "Antes de eso, ¿cuánto tarda un reembolso?",
-      "at": "2026-12-06T18:02:07.648762Z",
+      "at": "2026-12-07T13:49:37.085943Z",
       "latency_ms": null,
       "stt": {
-        "confidence": 0.7923559159932478,
+        "confidence": 0.8005128644648839,
         "language": "es",
         "audio_ms": 2958
       },
@@ -126,9 +121,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "De acuerdo con nuestro artículo **Refund policy**, los reembolsos suelen tardar entre 5 y 10 días laborales una vez que el depósito bancario se procesa. Sin embargo, este proceso puede variar según el banco. ¿Me puede contar qué salió mal con su pedido?",
-      "at": "2026-12-06T18:02:13.101867Z",
-      "latency_ms": 5453,
+      "text": "Nuestra política de reembolsos indica que el reembolso se realizará el día en que el almacén apruebe la inspección del producto, lo cual ocurre dentro de 3 días hábiles de recibirlo. El reembolso se devuelve al método de pago original. Esto se describe en el artículo \"Refund policy\". ¿Me puede contar qué salió mal?",
+      "at": "2026-12-07T13:49:44.963548Z",
+      "latency_ms": 7878,
       "stt": null,
       "language": "es"
     },
@@ -136,10 +131,10 @@
       "index": 5,
       "role": "customer",
       "text": "La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado. La urgencia es media.",
-      "at": "2026-12-06T18:02:17.342515Z",
+      "at": "2026-12-07T13:49:48.202730Z",
       "latency_ms": null,
       "stt": {
-        "confidence": 0.8493077337433597,
+        "confidence": 0.841079623347041,
         "language": "es",
         "audio_ms": 7601
       },
@@ -149,8 +144,8 @@
       "index": 6,
       "role": "agent",
       "text": "Le leo su ticket. Pedido NG-604218. Lo que pasó: \"La cremallera de mi saco de dormir se rompió la primera noche, así que es un artículo dañado.\" Lo he registrado como un artículo dañado, con urgencia media. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.",
-      "at": "2026-12-06T18:02:21.514351Z",
-      "latency_ms": 4172,
+      "at": "2026-12-07T13:49:52.546778Z",
+      "latency_ms": 4344,
       "stt": null,
       "language": "es"
     },
@@ -158,10 +153,10 @@
       "index": 7,
       "role": "customer",
       "text": "Sí, correcto.",
-      "at": "2026-12-06T18:02:25.089213Z",
+      "at": "2026-12-07T13:49:55.601071Z",
       "latency_ms": null,
       "stt": {
-        "confidence": 0.6381178002192679,
+        "confidence": 0.6329031060646866,
         "language": "es",
         "audio_ms": 1448
       },
@@ -170,24 +165,24 @@
     {
       "index": 8,
       "role": "agent",
-      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-D8P6RP, es decir, T K T, D 8 P 6 R P. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
-      "at": "2026-12-06T18:02:25.090155Z",
+      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-V23KU8, es decir, T K T, V 2 3 K U 8. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
+      "at": "2026-12-07T13:49:55.602313Z",
       "latency_ms": 1,
       "stt": null,
       "language": "es"
     }
   ],
   "summary": {
-    "summary": "The customer reported that the zipper on their sleeping bag broke on the first night, making it a damaged item. The conversation ended with the customer confirming the ticket submission.",
+    "summary": "The customer reported that the zipper on their sleeping bag broke on the first night, making it a damaged item. The conversation concluded with the customer confirming the ticket submission.",
     "key_points": [
       "Order number: NG-604218",
-      "What happened: The zipper on the sleeping bag broke on the first night",
+      "What happened: The zipper on the sleeping bag broke on the first night.",
       "Kind of problem: Damaged item",
       "Urgency: Medium",
-      "Ticket number: TKT-D8P6RP"
+      "Ticket number: TKT-V23KU8"
     ],
-    "customer_goal": "The customer wants to report a damaged item and resolve the issue.",
-    "next_action": "The support team should follow up with the customer to provide further assistance and update them on the status of their ticket.",
+    "customer_goal": "The customer wanted to report a damaged item and get a refund.",
+    "next_action": "The support team should follow up with the customer to provide an update on the refund process and the status of the damaged item.",
     "generated_by": "llm"
   },
   "summary_error": null,

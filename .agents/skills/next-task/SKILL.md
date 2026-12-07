@@ -70,7 +70,7 @@ After all acceptance criteria pass and checks are green:
 
 1. Mark status as Done in the task file
 2. Check off all completed acceptance criteria
-3. Confirm the error-handling pass and README pass (`.agents/docs/task-execution-protocol.md` § 5): every new failure path tested and handled; README **Progress** row and **Key design decisions** updated.
+3. Confirm the error-handling pass and README pass (`.agents/docs/task-execution-protocol.md` § 5): every new failure path tested and handled; progress and design notes updated in `docs/development-history.md` and `docs/design-notes.md`.
 4. Run the green gate: `make check && make test`, then `make docker-test`. Both must pass — no "pre-existing failure" exceptions. If the task touched an external-service adapter and credentials are available, also run `make test-integration`.
 5. **Run the verification layers** the change touched (unit, runtime, storage, external boundary — playbook: `.agents/docs/task-verification-playbook.md`). Write the `Verified:` block into the commit body, with a labelled reason for every skipped layer. Only then commit.
 6. Create one atomic commit referencing the task ID; the `Verified:` block from step 4 goes in the commit body.

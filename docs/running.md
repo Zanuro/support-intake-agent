@@ -67,6 +67,12 @@ reply, the turn ends after `INTAKE_VOICE_SILENCE_S` (0.8 s) of silence, gives up
 talk or type). On the web page, tick **Hands-free** (off on every visit; it needs the click before the
 browser lets it listen): the microphone opens after each spoken reply and sends after 0.8 s of
 silence; with nothing said in 8 s it switches the microphone off and says so.
+### Live voice and interruptions
+
+Terminal hands-free mode prints provisional Whisper transcripts while the microphone is open. The final transcription of the complete utterance drives intake. With headphones, run `INTAKE_VOICE_HEADSET=true make voice HANDS_FREE=1` to interrupt a spoken reply by talking. Headphones isolate playback from the terminal microphone. Enter still interrupts playback with speakers.
+
+Ollama streams reply tokens during a voice conversation. Kokoro can prepare the first complete sentence while the model continues. The session plays that audio only if the sentence matches the validated reply. The web app uses echo-cancelled microphone input to detect an interruption when the browser supports it, and otherwise waits for playback to finish.
+
 ## Hosting
 
 **Live: <https://nimbus-intake-demo.vercel.app>** (Vercel Hobby, personal scope; production domain public).

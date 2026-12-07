@@ -62,4 +62,5 @@ def _latest_sources(record: ConversationRecord) -> list[str]:
     titles = (
         title for lookup in record.kb_lookups if lookup.turn == latest for title in lookup.titles
     )
-    return list(dict.fromkeys(titles))
+    reply = " ".join(t.text for t in record.turns if t.index > latest and t.role is Speaker.AGENT)
+    return list(dict.fromkeys(title for title in titles if title.casefold() in reply.casefold()))

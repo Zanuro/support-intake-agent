@@ -53,3 +53,5 @@ Updated by every task (`.tasks/`, [PRD 001](../.prds/001-intake-agent-foundation
 | 034 Grounded updates | Saves clearly stated names and missing order numbers, applies contrasted category and urgency corrections, validates descriptions and multilingual spoken digits. | Grounding and session regression tests | implemented |
 
 TASK-035 added multilingual article tags, article diversity in retrieval, summary language retries, policy and tone guards, and a second-turn requirement before closing an off-topic request.
+
+TASK-036 added provisional local transcripts, streaming Ollama output, first-sentence voice preparation, and hands-free speech interruption in the terminal and browser.

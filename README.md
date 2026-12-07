@@ -6,7 +6,7 @@ Nimbus Gear is a fictional outdoor shop. Its support agent interviews customers 
 
 ## Try a conversation
 
-Start with “My order is NG-482913. The zipper on my sleeping bag broke on the first night.” Give an urgency, ask how refunds work, or correct a detail during the read-back. The agent can cite shop policies during intake and link a returning customer’s report to an earlier ticket. An incomplete conversation produces a record showing which details are missing.
+Start with “My order is NG-482913. The zipper on my sleeping bag broke on the first night.” Give an urgency, ask how refunds work, or correct a detail during the read-back. The agent can cite shop policies during intake and link a returning customer’s report to an earlier ticket. Continue an unfinished case by identifying the same issue, or choose **Resume from JSON** to restore all fields from your downloaded record.
 
 The [demo gallery](https://nimbus-intake-demo.vercel.app/demo/) includes a [captioned local voice recording](public/demo/nimbus-demo.mp4) and a [browser walkthrough](public/demo/web-walkthrough.mp4). You can inspect the [records from the voice demo](public/demo/records/) alongside the video.
 

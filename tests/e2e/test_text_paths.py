@@ -293,3 +293,22 @@ def test_enter_spam_and_double_clicks_send_a_message_once(chat: Chat):
     assert len(sent) == 2
     expect(chat.customer).to_have_count(2)
     expect(chat.agent.last).to_contain_text("What kind of problem")  # the token still works
+
+
+def test_resume_downloaded_unfinished_record(chat: Chat):
+    chat.converse(ORDER, DESCRIPTION)
+    chat.page.locator("#end-conversation").click()
+    expect(chat.page.locator("#download")).to_be_visible()
+    _, record = downloaded_record(chat)
+    chat.page.locator("#resume-file").set_input_files(
+        {
+            "name": "unfinished.json",
+            "mimeType": "application/json",
+            "buffer": json.dumps(record).encode(),
+        },
+        timeout=2000,
+    )
+    expect(chat.field("description")).to_have_text(DESCRIPTION)
+    expect(chat.message).to_be_enabled()
+    chat.converse("broken", "asap", "yes")
+    expect(chat.page.locator("#status")).to_have_text("complete")

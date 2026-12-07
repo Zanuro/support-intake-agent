@@ -30,6 +30,8 @@ const ui = {
   mic: el("mic"),
   hint: el("hint"),
   newConversation: el("new-conversation"),
+  resume: el("resume-ticket"),
+  resumeFile: el("resume-file"),
   endConversation: el("end-conversation"),
   speak: el("speak-replies"),
   handsFree: el("hands-free"),
@@ -286,6 +288,7 @@ function updateControls() {
   ui.send.disabled = !open || state.busy;
   ui.mic.disabled = !open || state.busy || !recorder.supported;
   ui.endConversation.disabled = !open || state.busy;
+  ui.resume.disabled = !state.available || state.busy;
   ui.newConversation.disabled = !state.available || state.busy;
 }
 
@@ -310,20 +313,17 @@ function handleError(error) {
   if (error.error === "unavailable") setUnavailable();
 }
 
-async function startConversation() {
+async function startConversation(resume = {}) {
   if (canSpeak) window.speechSynthesis.cancel();
   cancelRecording();
-  ui.transcript.replaceChildren();
-  renderEmptyPanel();
-  state.record = null;
-  state.token = null;
-  state.closed = true;
   setBusy(true);
   const pending = addMessage("agent pending", "Connecting…");
   let replied = false;
   try {
-    const body = await postJson("/api/start", await startPayload());
-    pending.remove();
+    const body = await postJson("/api/start", { ...await startPayload(), ...resume });
+    ui.transcript.replaceChildren();
+    renderEmptyPanel();
+    state.record = null;
     state.closed = false;
     applyStep(body);
     replied = true;
@@ -754,7 +754,25 @@ ui.message.addEventListener("input", autoGrow);
 ui.message.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey) submitTyped(event);
 });
-ui.newConversation.addEventListener("click", startConversation);
+ui.newConversation.addEventListener("click", () => startConversation());
+ui.resume.addEventListener("click", () => ui.resumeFile.click());
+ui.resumeFile.addEventListener("change", async () => {
+  const file = ui.resumeFile.files[0];
+  ui.resumeFile.value = "";
+  if (!file || state.busy) return;
+  try {
+    if (file.size > 1024 * 1024) throw new Error();
+    const record = JSON.parse(await file.text());
+    if (!["incomplete", "abandoned", "failed", "in_progress"].includes(record.status)
+        || record.ticket || !record.draft || !Object.values(record.draft).some(Boolean)) {
+      throw new Error();
+    }
+    const language = ["en", "es", "pt"].includes(record.language) ? record.language : "en";
+    await startConversation({ resume_fields: record.draft, language });
+  } catch {
+    note("Choose a downloaded JSON record for an unfinished ticket with saved fields.");
+  }
+});
 ui.endConversation.addEventListener("click", endConversation);
 ui.download.addEventListener("click", downloadRecord);
 setUpSpeech();

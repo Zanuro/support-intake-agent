@@ -596,3 +596,23 @@ def test_a_bot_check_that_is_down_lets_the_conversation_start_with_a_warning(cap
 def test_a_start_without_a_body_is_still_a_start():
     """The bot check is off by default: the page (and older pages) may send no token."""
     assert client_for().post("/api/start").status_code == 200
+
+
+def test_start_from_customer_held_fields_revalidates_requires_fresh_confirmation():
+    client = client_for()
+    prior = {
+        "order_number": "NG-123456",
+        "description": DESCRIPTION,
+        "category": "wrong_item",
+        "urgency": "high",
+        "customer_name": "Dana",
+    }
+    restored = client.post("/api/start", json={"resume_fields": prior, "language": "es"}).json()
+    assert restored["view"]["phase"] == "confirming"
+    assert restored["record"] is None
+    assert DESCRIPTION in restored["replies"][0]
+    assert restored["view"]["language"] == "es"
+    done = client.post("/api/turn", json={"token": restored["token"], "text": "sí"}).json()
+    assert done["record"]["ticket"]["customer_name"] == "Dana"
+    invalid = client.post("/api/start", json={"resume_fields": {**prior, "order_number": "123"}})
+    assert invalid.status_code == 400

@@ -434,3 +434,30 @@ async def test_order_number_and_the_same_email_together_hear_what_it_was_about()
     )
 
     assert "tent pole" in agent_lines(second)[1].lower()
+
+
+async def test_resuming_unfinished_case_restores_saved_category_only_after_acceptance():
+    world = World()
+    first = await world.runner().run(ScriptedChannel(FIRST_CONVERSATION[:3]))
+    assert first.ticket is None and first.draft.category == "damaged_item"
+    runner = world.runner(day=DAY_TWO)
+    start = await runner.start(ChannelKind.TEXT)
+    offer = await runner.step(start.snapshot, "NG-123456")
+    assert "continue" in offer.replies[0].lower()
+    assert offer.snapshot.record.draft.category is None
+    no = await runner.step(offer.snapshot, "No, something new")
+    assert no.snapshot.record.draft.category is None
+    yes = await runner.step(offer.snapshot, "Yes, same issue")
+    assert yes.snapshot.record.previous_conversation_ids == [first.conversation_id]
+    assert yes.snapshot.record.draft.category == "damaged_item"
+    assert first.draft.description != yes.snapshot.record.draft.description
+
+
+async def test_terminal_resumes_customer_owned_record_with_full_wording():
+    world = World()
+    old = await world.runner().run(ScriptedChannel(FIRST_CONVERSATION[:3]))
+    resumed = await world.runner(day=DAY_TWO).run(ScriptedChannel(["asap", "yes"]), resume=old)
+    assert resumed.ticket.description == DESCRIPTION
+    assert resumed.ticket.order_number == "NG-123456"
+    assert resumed.previous_conversation_ids == [old.conversation_id]
+    assert resumed.conversation_id != old.conversation_id

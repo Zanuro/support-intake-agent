@@ -101,22 +101,19 @@ browser (public/index.html + app.js)                 Vercel Python function api/
   (existing cap), and per client IP 20 conversation requests per minute plus 20 conversation starts
   per UTC day. Since TASK-033 these are counted in Neon and shared by every function instance (until
   then an in-memory sliding window per instance, which is now only the fail-open fallback); see
-  [the 033 section below](running.md#rate-limit-bot-protection-and-observability-033). A daily refusal shows the midnight UTC reset and the visitor’s local time. Existing open conversations can continue. The provider has its own
-  Groq quota, whose 429 becomes the apology line.
+  [the 033 section below](running.md#rate-limit-bot-protection-and-observability-033). A daily refusal shows the midnight UTC reset and the visitor’s local time. Existing open conversations can continue. Groq also enforces a shared model quota. When it blocks an unprocessed turn, the agent asks the customer to resend the last message, gives the provider’s retry estimate when available, and offers human review.
 - **Capacity:** Groq's free tier allows ~7 000 input tokens/min for `qwen/qwen3.8-27b`; one model call
   is ~1.6–2k input tokens and a turn takes 1–2 calls, so the demo comfortably serves **about one
   conversation at a time**. There is also a **daily cap of 200 000 tokens** (TPD, rolling) for the
   model: a full conversation spends ~15–20k tokens (chat turns + summary), so **about 10
-  conversations a day**, shared with anything else using the same key. Over either limit the page
-  says "Sorry, I'm getting a lot of requests right now…" (seen live on 2026-12-06 after a day of
-  scenario runs: `tokens per day (TPD): Limit 200000, Used 199886`). Transcription has its own,
+  conversations a day**, shared with anything else using the same key. The provider recorded this daily limit on 2026-12-06 after a day of
+  scenario runs (`tokens per day (TPD): Limit 200000, Used 199886`). Transcription has its own,
   separate quota and kept working.
 - **Fallback model (TASK-022):** each Groq model has its own quota, so a 429 on `qwen/qwen3.8-27b`
   sends the call at once to `openai/gpt-oss-20b` (8 000 tokens/min, 200 000 tokens/day, 1 000
   requests/day of its own). That is **about 2x the free tier's capacity**: ~20 conversations a day
   and two at a time. A daily cap is remembered per function instance until its Retry-After, so a
-  capped model isn't asked again on every request. With both models capped the page still says
-  "Sorry, I'm getting a lot of requests right now, please try again in a moment." gpt-oss-20b is
+  capped model isn't asked again on every request. When both models are capped, the reply explains the shared AI limit in the conversation language. gpt-oss-20b is
   the weaker interviewer (see Evaluation results), so it is the fallback, not the primary.
 - **Bundle:** `pyproject.toml` + `uv.lock` without the `local` extra (Vercel installs with uv);
   `.vercelignore` keeps tests, docs, evals and data out (the `knowledge_base/` articles go in, ~11 KB);

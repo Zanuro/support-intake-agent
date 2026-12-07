@@ -258,7 +258,10 @@ async def test_a_failed_model_call_is_retried_once_before_the_customer_hears_an_
     ]
 
 
-RATE_LIMIT_REPLY = "Sorry, I'm getting a lot of requests right now, please try again in a moment."
+RATE_LIMIT_REPLY = (
+    "The demo's AI has reached its shared usage limit. Resend your last message later. "
+    "To request human review now, say “I want to speak to a person.”"
+)
 
 
 async def test_rate_limited_again_on_the_retry_asks_to_try_again_in_a_moment():
@@ -271,6 +274,24 @@ async def test_rate_limited_again_on_the_retry_asks_to_try_again_in_a_moment():
     assert outcome.reply == RATE_LIMIT_REPLY
     assert outcome.model_busy and not outcome.model_failed  # a quota, not an outage
     assert [p.kind for p in outcome.problems] == ["rate_limited", "rate_limited"]
+
+
+@pytest.mark.parametrize(
+    ("language", "wait", "try_again", "human"),
+    [
+        ("es", 72, "Vuelva a enviar su último mensaje en unos 2 minutos.", "revisión humana"),
+        ("en", 21, "Resend your last message in about a minute.", "human review"),
+        ("pt", None, "Reenvie sua última mensagem mais tarde.", "revisão humana"),
+    ],
+)
+async def test_shared_provider_quota_gives_a_localized_next_step(language, wait, try_again, human):
+    error = RateLimitedError("upstream private diagnostics", retry_after_s=wait)
+    outcome = await IntakeAgent(FakeChatModel([error, error])).respond(
+        said(TicketDraft(), "NG345539"), language=language
+    )
+    assert try_again in outcome.reply and human in outcome.reply
+    assert "private diagnostics" not in outcome.reply
+    assert outcome.model_busy and outcome.draft.order_number is None
 
 
 async def test_rate_limited_call_is_retried_after_the_wait_the_server_asked_for():
@@ -305,7 +326,7 @@ async def test_rate_limited_call_asking_for_a_longer_wait_than_allowed_is_not_re
     )
 
     assert len(model.requests) == 1
-    assert outcome.reply == RATE_LIMIT_REPLY
+    assert "Resend your last message in about a minute." in outcome.reply
     assert outcome.model_busy and not outcome.model_failed  # a quota, not an outage
     [problem] = outcome.problems
     assert problem.kind == "rate_limited"
@@ -686,7 +707,7 @@ async def test_fallback_reply_repeats_the_rejection_hint_in_the_conversation_lan
     ("failure", "reply"),
     [
         (ChatModelTimeoutError("slow"), "Lo siento, tuve un problema técnico"),
-        (RateLimitedError("busy", retry_after_s=0.0), "Lo siento, estoy recibiendo muchas"),
+        (RateLimitedError("busy", retry_after_s=0.0), "La IA de la demo ha alcanzado"),
     ],
 )
 async def test_model_down_apologies_are_in_the_conversation_language(failure, reply):

@@ -131,7 +131,7 @@ async def test_a_rate_limited_long_yes_never_submits_and_keeps_the_read_back_sta
 
     record = await runner(model).run(channel)
 
-    assert channel.sent[2].startswith("Sorry, I'm getting a lot of requests")
+    assert channel.sent[2].startswith("The demo's AI has reached its shared usage limit")
     assert record.ticket is not None  # the next plain yes confirms the standing read-back
     assert sum("TKT-1" in reply for reply in channel.sent) == 1
 

@@ -7,6 +7,7 @@ without all three). Field words (label, question, hint) and the customer wording
 English in the field specs (`domain/fields.py`) and translated here. Pure data + lookups.
 """
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -49,6 +50,9 @@ class Line(StrEnum):
     GOODBYE = "goodbye"
     MODEL_FAILED = "model_failed"
     RATE_LIMITED = "rate_limited"
+    RETRY_LATER = "retry_later"
+    RETRY_MINUTE = "retry_minute"
+    RETRY_MINUTES = "retry_minutes"
     DIDNT_GET_THAT = "didnt_get_that"
     DIDNT_CATCH = "didnt_catch"
     DIDNT_CATCH_HANDS_FREE = "didnt_catch_hands_free"  # TASK-032: no Enter to press
@@ -195,11 +199,27 @@ CATALOG: Mapping[Line, Mapping[Language, str]] = {
         PT: "Desculpe, tive um problema técnico e não entendi. Pode repetir?",
     },
     Line.RATE_LIMITED: {
-        EN: "Sorry, I'm getting a lot of requests right now, please try again in a moment.",
-        ES: "Lo siento, estoy recibiendo muchas solicitudes ahora mismo, por favor inténtelo de "
-        "nuevo en un momento.",
-        PT: "Desculpe, estou recebendo muitas solicitações agora, por favor tente de novo em um "
-        "instante.",
+        EN: "The demo's AI has reached its shared usage limit. {retry} "
+        "To request human review now, say “I want to speak to a person.”",
+        ES: "La IA de la demo ha alcanzado su límite de uso compartido. {retry} "
+        "Para solicitar una revisión humana ahora, diga «Quiero hablar con una persona».",
+        PT: "A IA da demonstração atingiu seu limite de uso compartilhado. {retry} "
+        "Para solicitar uma revisão humana agora, diga “Quero falar com uma pessoa”.",
+    },
+    Line.RETRY_LATER: {
+        EN: "Resend your last message later.",
+        ES: "Vuelva a enviar su último mensaje más tarde.",
+        PT: "Reenvie sua última mensagem mais tarde.",
+    },
+    Line.RETRY_MINUTE: {
+        EN: "Resend your last message in about a minute.",
+        ES: "Vuelva a enviar su último mensaje en un minuto aproximadamente.",
+        PT: "Reenvie sua última mensagem em cerca de um minuto.",
+    },
+    Line.RETRY_MINUTES: {
+        EN: "Resend your last message in about {minutes} minutes.",
+        ES: "Vuelva a enviar su último mensaje en unos {minutes} minutos.",
+        PT: "Reenvie sua última mensagem em cerca de {minutes} minutos.",
     },
     Line.DIDNT_GET_THAT: {
         EN: "Sorry, I didn't quite get that.",
@@ -381,6 +401,16 @@ def line(key: Line, language: str, **values: str) -> str:
     """A catalog line in the conversation language, with its {placeholders} filled in."""
     text = translate(CATALOG[key], language)
     return text.format(**values) if values else text
+
+
+def provider_limit_reply(language: str, retry_after_s: float | None) -> str:
+    """Give the upstream retry estimate in rounded-up minutes when one is available."""
+    retry = line(Line.RETRY_LATER, language)
+    if retry_after_s is not None and math.isfinite(retry_after_s) and retry_after_s > 0:
+        minutes = math.ceil(retry_after_s / 60)
+        key = Line.RETRY_MINUTE if minutes == 1 else Line.RETRY_MINUTES
+        retry = line(key, language, minutes=str(minutes))
+    return line(Line.RATE_LIMITED, language, retry=retry)
 
 
 @dataclass(frozen=True)

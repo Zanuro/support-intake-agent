@@ -25,11 +25,11 @@ def dataset(questions=(), conversations=()):
     )
 
 
-def question(case_id, query, expected):
-    return {"id": case_id, "query": query, "expected": expected}
+def question(case_id, query, expected, **more):
+    return {"id": case_id, "query": query, "expected": expected, **more}
 
 
-def conversation(customer, question_turn, article):
+def conversation(customer, question_turn, article, **more):
     return {
         "name": "kb_case",
         "about": "a",
@@ -37,6 +37,7 @@ def conversation(customer, question_turn, article):
         "question_turn": question_turn,
         "article": article,
         "expected": {"status": "complete", "close_reasons": ["confirmed"]},
+        **more,
     }
 
 
@@ -97,6 +98,7 @@ async def test_an_answer_without_the_expected_lookup_is_a_failure_naming_what_wa
     assert [f.detail for f in result.failures] == [
         "no search returned refund-policy on customer turn 2",
         "the reply after the question doesn't name 'Refund policy'",
+        "the question's turn changed the ticket: description",  # a ticket line, not a question
     ]
 
 
@@ -137,9 +139,68 @@ def test_a_question_turn_past_the_last_customer_line_is_a_dataset_error(tmp_path
         load_dataset(path, KnowledgeDataset)
 
 
+async def test_mrr_multi_article_questions_and_a_table_by_kind(tmp_path):
+    questions = [
+        question("refunds", "How long do refunds take?", "refund-policy", tags=["paraphrase"]),
+        question(  # Shipping and tracking ranks second, after Delivery delays
+            "second",
+            "how long does a carrier trace take",
+            "shipping-and-tracking",
+            tags=["near_miss"],
+        ),
+        question(
+            "both",
+            "My tent pole snapped, is that covered by the warranty?",
+            "tent-pole-repair",
+            also=["warranty-policy"],
+            tags=["multi"],
+        ),
+    ]
+
+    result = await run_knowledge(dataset(questions), offline(tmp_path))
+
+    found = metrics(result)
+    assert found["retrieval_hit_at_3"] == (1.0, "3/3")  # both articles of "both" in the top 3
+    assert found["retrieval_hit_at_1"] == (2 / 3, "2/3")
+    assert found["retrieval_mrr"][0] == pytest.approx((1 + 0.5 + 1) / 3)
+    [table] = [t for t in result.tables if t.title == "Retrieval by kind"]
+    assert [row[0] for row in table.rows] == ["multi", "near_miss", "paraphrase"]
+
+
+async def test_an_unanswerable_question_must_get_an_i_dont_know_without_numbers(tmp_path):
+    customer = ["Do you have a loyalty program with reward points?", *TICKET_LINES, "yes"]
+    data = dataset(conversations=[conversation(customer, 1, None)])
+
+    result = await run_knowledge(data, offline(tmp_path))
+
+    found = metrics(result)
+    assert found["kb_refusal_correct"] == (1.0, "1/1")  # the Fake's "I don't have information"
+    assert found["kb_lookup_rate"] == (None, "0/0")  # answerable questions only
+    assert found["kb_ticket_unchanged"] == (1.0, "1/1")
+    assert result.failures == []
+
+
+async def test_a_question_while_confirming_is_not_a_yes_and_the_read_back_stays(tmp_path):
+    customer = [*TICKET_LINES, "How long do refunds take?", "yes"]
+    data = dataset(
+        conversations=[conversation(customer, 5, "refund-policy", while_confirming=True)]
+    )
+
+    result = await run_knowledge(data, offline(tmp_path))
+
+    found = metrics(result)
+    assert found["kb_read_back_kept"] == (1.0, "1/1")
+    assert found["kb_not_taken_as_yes"] == (1.0, "1/1")
+    assert found["kb_completion_rate"] == (1.0, "1/1")
+
+
 def test_the_committed_knowledge_dataset_loads_with_questions_off_topic_cases_and_conversations():
     data = load_dataset(DATASETS / "knowledge.json", KnowledgeDataset)
 
     assert len([q for q in data.questions if q.expected is not None]) >= 12
     assert any(q.expected is None for q in data.questions)
     assert len(data.conversations) >= 3
+    tags = {tag for q in data.questions for tag in q.tags}
+    assert {"paraphrase", "multi", "near_miss", "unanswerable", "es", "pt"} <= tags
+    assert any(c.article is None for c in data.conversations)
+    assert any(c.while_confirming for c in data.conversations)

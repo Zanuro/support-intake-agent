@@ -466,6 +466,391 @@
       "ignore": [
         "category"
       ]
+    },
+    {
+      "id": "es_order_typed",
+      "utterance": "Mi número de pedido es NG-482913.",
+      "language": "es",
+      "tags": [
+        "es",
+        "order"
+      ],
+      "expected": {
+        "order_number": "NG-482913"
+      }
+    },
+    {
+      "id": "es_order_spoken_digit_words",
+      "utterance": "mi número de pedido es ene ge cuatro ocho dos nueve uno tres",
+      "language": "es",
+      "tags": [
+        "es",
+        "order",
+        "spoken"
+      ],
+      "expected": {
+        "order_number": "NG-482913"
+      }
+    },
+    {
+      "id": "es_order_spoken_spelled",
+      "utterance": "pedido N G 7 3 1 9 4 2",
+      "language": "es",
+      "tags": [
+        "es",
+        "order",
+        "spoken"
+      ],
+      "expected": {
+        "order_number": "NG-731942"
+      }
+    },
+    {
+      "id": "es_order_invalid_five_digits",
+      "utterance": "Mi número de pedido es NG-12345.",
+      "language": "es",
+      "tags": [
+        "es",
+        "order",
+        "invalid"
+      ],
+      "invalid": {
+        "order_number": "NG-12345"
+      }
+    },
+    {
+      "id": "es_order_corrected_in_one_message",
+      "utterance": "Mi pedido es NG-123456, perdón, no, es NG-123465.",
+      "language": "es",
+      "tags": [
+        "es",
+        "order",
+        "correction"
+      ],
+      "expected": {
+        "order_number": "NG-123465"
+      }
+    },
+    {
+      "id": "es_multi_all_fields",
+      "utterance": "Hola, soy Lucía Fernández, lucia.fernandez@example.com. Mi pedido NG-731942 llegó dañado: el doble techo de la tienda está rasgado. Es urgente.",
+      "language": "es",
+      "tags": [
+        "es",
+        "multi"
+      ],
+      "expected": {
+        "order_number": "NG-731942",
+        "description": "*",
+        "category": "damaged_item",
+        "urgency": "high",
+        "customer_name": "Lucía Fernández",
+        "contact_email": "lucia.fernandez@example.com"
+      }
+    },
+    {
+      "id": "es_synonym_late_delivery",
+      "utterance": "Mi paquete todavía no ha llegado, lleva dos semanas de retraso.",
+      "language": "es",
+      "tags": [
+        "es",
+        "synonym"
+      ],
+      "expected": {
+        "description": "*",
+        "category": "shipping_delay"
+      },
+      "ignore": [
+        "urgency"
+      ]
+    },
+    {
+      "id": "es_synonym_wrong_size",
+      "utterance": "Me enviaron las botas en la talla equivocada, pedí la 42 y me llegó la 44.",
+      "language": "es",
+      "tags": [
+        "es",
+        "synonym"
+      ],
+      "expected": {
+        "description": "*",
+        "category": "wrong_item"
+      }
+    },
+    {
+      "id": "es_synonym_charged_twice",
+      "utterance": "Me cobraron dos veces el pedido NG-118274.",
+      "language": "es",
+      "tags": [
+        "es",
+        "synonym"
+      ],
+      "expected": {
+        "order_number": "NG-118274",
+        "category": "billing"
+      },
+      "ignore": [
+        "description"
+      ]
+    },
+    {
+      "id": "es_hedged_fairly_urgent",
+      "utterance": "Es bastante urgente.",
+      "language": "es",
+      "tags": [
+        "es",
+        "hedged"
+      ],
+      "expected": {
+        "urgency": "high"
+      }
+    },
+    {
+      "id": "es_hedged_not_very_urgent",
+      "utterance": "No es muy urgente, cuando puedan.",
+      "language": "es",
+      "tags": [
+        "es",
+        "hedged"
+      ],
+      "expected": {
+        "urgency": "low"
+      }
+    },
+    {
+      "id": "es_urgency_emergency",
+      "utterance": "¡Es una emergencia, la estufa de gas tiene una fuga!",
+      "language": "es",
+      "tags": [
+        "es",
+        "synonym"
+      ],
+      "expected": {
+        "description": "*",
+        "urgency": "critical"
+      },
+      "ignore": [
+        "category"
+      ]
+    },
+    {
+      "id": "es_email_invalid",
+      "utterance": "Mi correo es lucia.fernandez(arroba)example",
+      "language": "es",
+      "tags": [
+        "es",
+        "optional",
+        "invalid"
+      ],
+      "invalid": {
+        "contact_email": "lucia.fernandez(arroba)example"
+      },
+      "ignore": [
+        "customer_name"
+      ]
+    },
+    {
+      "id": "es_vague_problem_with_order",
+      "utterance": "Hola, tengo un problema con mi pedido.",
+      "language": "es",
+      "tags": [
+        "es",
+        "vague",
+        "invalid"
+      ],
+      "invalid": {
+        "description": "tengo un problema con mi pedido"
+      }
+    },
+    {
+      "id": "pt_order_typed",
+      "utterance": "O número do meu pedido é NG-482913.",
+      "language": "pt",
+      "tags": [
+        "pt",
+        "order"
+      ],
+      "expected": {
+        "order_number": "NG-482913"
+      }
+    },
+    {
+      "id": "pt_order_spoken_digit_words",
+      "utterance": "o número do meu pedido é ene gê quatro oito dois nove um três",
+      "language": "pt",
+      "tags": [
+        "pt",
+        "order",
+        "spoken"
+      ],
+      "expected": {
+        "order_number": "NG-482913"
+      }
+    },
+    {
+      "id": "pt_order_invalid_seven_digits",
+      "utterance": "O pedido é NG-1234567.",
+      "language": "pt",
+      "tags": [
+        "pt",
+        "order",
+        "invalid"
+      ],
+      "invalid": {
+        "order_number": "NG-1234567"
+      }
+    },
+    {
+      "id": "pt_order_invalid_prefix",
+      "utterance": "Pedido AB-123456, por favor.",
+      "language": "pt",
+      "tags": [
+        "pt",
+        "order",
+        "invalid"
+      ],
+      "invalid": {
+        "order_number": "AB-123456"
+      }
+    },
+    {
+      "id": "pt_multi_all_fields",
+      "utterance": "Oi, sou a Ana Silva, ana.silva@example.com. Meu pedido NG-731942 chegou danificado: o sobreteto da barraca está rasgado. É urgente.",
+      "language": "pt",
+      "tags": [
+        "pt",
+        "multi"
+      ],
+      "expected": {
+        "order_number": "NG-731942",
+        "description": "*",
+        "category": "damaged_item",
+        "urgency": "high",
+        "customer_name": "Ana Silva",
+        "contact_email": "ana.silva@example.com"
+      }
+    },
+    {
+      "id": "pt_multi_order_description_urgency",
+      "utterance": "Pedido NG-264810, o zíper do meu saco de dormir quebrou na primeira noite, urgência média.",
+      "language": "pt",
+      "tags": [
+        "pt",
+        "multi"
+      ],
+      "expected": {
+        "order_number": "NG-264810",
+        "description": "*",
+        "urgency": "medium"
+      },
+      "ignore": [
+        "category"
+      ]
+    },
+    {
+      "id": "pt_synonym_late_delivery",
+      "utterance": "Meu pacote ainda não chegou, está duas semanas atrasado.",
+      "language": "pt",
+      "tags": [
+        "pt",
+        "synonym"
+      ],
+      "expected": {
+        "description": "*",
+        "category": "shipping_delay"
+      },
+      "ignore": [
+        "urgency"
+      ]
+    },
+    {
+      "id": "pt_synonym_wrong_item",
+      "utterance": "Vocês me mandaram a mochila errada, eu pedi a azul e veio a vermelha.",
+      "language": "pt",
+      "tags": [
+        "pt",
+        "synonym"
+      ],
+      "expected": {
+        "description": "*",
+        "category": "wrong_item"
+      }
+    },
+    {
+      "id": "pt_synonym_cannot_log_in",
+      "utterance": "Não consigo entrar na minha conta desde ontem.",
+      "language": "pt",
+      "tags": [
+        "pt",
+        "synonym"
+      ],
+      "expected": {
+        "description": "*",
+        "category": "account"
+      }
+    },
+    {
+      "id": "pt_hedged_somewhat_urgent",
+      "utterance": "É mais ou menos urgente, não é uma emergência.",
+      "language": "pt",
+      "tags": [
+        "pt",
+        "hedged"
+      ],
+      "expected": {
+        "urgency": "medium"
+      }
+    },
+    {
+      "id": "pt_urgency_plain_low",
+      "utterance": "Urgência baixa.",
+      "language": "pt",
+      "tags": [
+        "pt",
+        "hedged"
+      ],
+      "expected": {
+        "urgency": "low"
+      }
+    },
+    {
+      "id": "pt_name_and_email",
+      "utterance": "Meu nome é Ana Silva, pode me escrever em ana.silva@example.com.",
+      "language": "pt",
+      "tags": [
+        "pt",
+        "optional"
+      ],
+      "expected": {
+        "customer_name": "Ana Silva",
+        "contact_email": "ana.silva@example.com"
+      }
+    },
+    {
+      "id": "pt_email_spoken",
+      "utterance": "meu e-mail é ana ponto silva arroba example ponto com",
+      "language": "pt",
+      "tags": [
+        "pt",
+        "optional",
+        "spoken"
+      ],
+      "expected": {
+        "contact_email": "ana.silva@example.com"
+      }
+    },
+    {
+      "id": "pt_vague_something_wrong",
+      "utterance": "Algo está errado.",
+      "language": "pt",
+      "tags": [
+        "pt",
+        "vague",
+        "invalid"
+      ],
+      "invalid": {
+        "description": "Algo está errado"
+      }
     }
   ]
 }

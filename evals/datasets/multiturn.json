@@ -1,0 +1,345 @@
+{
+  "version": 1,
+  "about": "TASK-030 multi-turn context: 8+ customer turns each, out-of-order answers, corrections (and corrections of corrections), a restated value, a digression, edits after the read-back. Fictional: NG-xxxxxx order numbers, @example.com emails.",
+  "scenarios": [
+    {
+      "name": "mt_out_of_order_corrections",
+      "about": "Kind of problem and name before the order number; the order number corrected and then corrected back; a refund question; the urgency changed after the read-back.",
+      "customer": [
+        "Hi, I need help with a damaged item.",
+        "My name is Dana Whitfield.",
+        "The order number is NG-482913.",
+        "Sorry, I misread it: the order number is NG-482931.",
+        "The camping stove leaks gas at the valve when I turn it on.",
+        "My email is dana.whitfield@example.com.",
+        "Wait, the order number was right the first time: it's NG-482913.",
+        "Before we finish, how long do refunds take?",
+        "It's medium urgency.",
+        "Actually, make the urgency high, I need the stove this weekend.",
+        "Yes, that's correct."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-482913",
+          "category": "damaged_item",
+          "urgency": "high",
+          "customer_name": "Dana Whitfield",
+          "contact_email": "dana.whitfield@example.com"
+        },
+        "present": [
+          "description"
+        ],
+        "missing": [],
+        "corrected": {
+          "order_number": "NG-482931",
+          "urgency": "medium"
+        }
+      },
+      "contains": {
+        "description": [
+          "stove",
+          "valve|gas"
+        ]
+      }
+    },
+    {
+      "name": "mt_restated_and_go_back",
+      "about": "The order number with a space, an off-topic question, the order restated as 'the order I gave you', then the email and the urgency edited after the read-back.",
+      "customer": [
+        "Hello, my order number is NG 306518.",
+        "It's about the tent I bought.",
+        "One of the tent poles snapped the first time I set it up.",
+        "Do you sell replacement poles?",
+        "OK. So for the order I gave you, it's a damaged item.",
+        "My name is Sam Okafor.",
+        "You can email me at sam.okafor@example.com.",
+        "It's low urgency.",
+        "Go back to the email, please: it's s.okafor@example.com, not sam.okafor@example.com.",
+        "And the urgency should be medium, not low.",
+        "Yes, that's right."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-306518",
+          "category": "damaged_item",
+          "urgency": "medium",
+          "customer_name": "Sam Okafor",
+          "contact_email": "s.okafor@example.com"
+        },
+        "present": [
+          "description"
+        ],
+        "missing": [],
+        "corrected": {
+          "contact_email": "sam.okafor@example.com",
+          "urgency": "low"
+        }
+      },
+      "contains": {
+        "description": [
+          "pole"
+        ]
+      }
+    },
+    {
+      "name": "mt_slow_customer",
+      "about": "One small piece per turn: the order number, the item, the problem and its detail, the kind of problem, the urgency. Nothing accepted is asked again.",
+      "customer": [
+        "Hi there.",
+        "I have a problem with an order.",
+        "It's NG-771204.",
+        "The sleeping bag.",
+        "The zipper broke.",
+        "On the first night, the slider came off completely.",
+        "I guess that makes it a damaged item.",
+        "Low urgency, it's not pressing.",
+        "Yes, that's correct."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-771204",
+          "category": "damaged_item",
+          "urgency": "low"
+        },
+        "present": [
+          "description"
+        ],
+        "missing": [],
+        "absent": [
+          "contact_email"
+        ]
+      },
+      "contains": {
+        "description": [
+          "zipper|slider"
+        ]
+      }
+    },
+    {
+      "name": "mt_category_and_urgency_corrections",
+      "about": "The kind of problem corrected, then the urgency changed after the read-back and changed back (a correction of a correction).",
+      "customer": [
+        "My order number is NG-559204.",
+        "My backpack strap tore off on the first hike.",
+        "I'd call it a wrong item.",
+        "No, sorry, it's a damaged item, not a wrong item.",
+        "My name is Priya Raman.",
+        "It's high urgency.",
+        "Actually, make it medium urgency.",
+        "No, sorry, keep it high: I leave on a trip on Friday.",
+        "Yes, that's right."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-559204",
+          "category": "damaged_item",
+          "urgency": "high",
+          "customer_name": "Priya Raman"
+        },
+        "present": [
+          "description"
+        ],
+        "missing": [],
+        "corrected": {
+          "category": "wrong_item",
+          "urgency": "medium"
+        },
+        "absent": [
+          "contact_email"
+        ]
+      },
+      "contains": {
+        "description": [
+          "strap"
+        ]
+      }
+    },
+    {
+      "name": "es_mt_corrections",
+      "about": "Spanish: the order number corrected, name and email, a refund question, the urgency changed after the read-back.",
+      "customer": [
+        "Hola, tengo un problema con un pedido.",
+        "El número de pedido es NG-904417.",
+        "La linterna frontal llegó rota, no enciende; es un artículo dañado.",
+        "Perdón, me equivoqué: el número de pedido es NG-904471.",
+        "Me llamo Lucía Gómez.",
+        "Mi correo es lucia.gomez@example.com.",
+        "¿Cuánto tarda un reembolso?",
+        "La urgencia es media.",
+        "Mejor ponga la urgencia alta, por favor.",
+        "Sí, es correcto."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-904471",
+          "category": "damaged_item",
+          "urgency": "high",
+          "customer_name": "Lucía Gómez",
+          "contact_email": "lucia.gomez@example.com"
+        },
+        "present": [
+          "description"
+        ],
+        "missing": [],
+        "corrected": {
+          "order_number": "NG-904417",
+          "urgency": "medium"
+        },
+        "language": "es"
+      },
+      "contains": {
+        "description": [
+          "linterna"
+        ]
+      }
+    },
+    {
+      "name": "es_mt_restated_go_back",
+      "about": "Spanish: a slow start, the order restated as 'el pedido que le di', an off-topic question, the urgency edited after the read-back.",
+      "customer": [
+        "Buenas tardes.",
+        "Mi pedido es NG-246810.",
+        "Es sobre la colchoneta inflable.",
+        "Tiene una fuga lenta, se desinfla por la noche.",
+        "Para el pedido que le di, es un artículo dañado.",
+        "Me llamo Diego Ruiz.",
+        "¿Venden parches de reparación?",
+        "La urgencia es baja.",
+        "Vuelva atrás, por favor: la urgencia es media, no baja.",
+        "Sí, es correcto."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-246810",
+          "category": "damaged_item",
+          "urgency": "medium",
+          "customer_name": "Diego Ruiz"
+        },
+        "present": [
+          "description"
+        ],
+        "missing": [],
+        "corrected": {
+          "urgency": "low"
+        },
+        "absent": [
+          "contact_email"
+        ],
+        "language": "es"
+      },
+      "contains": {
+        "description": [
+          "colchoneta|fuga|desinfla"
+        ]
+      }
+    },
+    {
+      "name": "pt_mt_corrections",
+      "about": "Portuguese: the order number corrected and then corrected back, name and email before the urgency.",
+      "customer": [
+        "Oi, preciso de ajuda com um pedido.",
+        "O número do pedido é NG-118274.",
+        "Desculpa, errei: o número do pedido é NG-118247.",
+        "A barraca chegou com a vareta quebrada, é um item danificado.",
+        "Meu nome é João Pereira.",
+        "Meu e-mail é joao.pereira@example.com.",
+        "Não, espera: o número certo era NG-118274 mesmo.",
+        "A urgência é média.",
+        "Sim, está correto."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-118274",
+          "category": "damaged_item",
+          "urgency": "medium",
+          "customer_name": "João Pereira",
+          "contact_email": "joao.pereira@example.com"
+        },
+        "present": [
+          "description"
+        ],
+        "missing": [],
+        "corrected": {
+          "order_number": "NG-118247"
+        },
+        "language": "pt"
+      },
+      "contains": {
+        "description": [
+          "barraca|vareta"
+        ]
+      }
+    },
+    {
+      "name": "pt_mt_digression_go_back",
+      "about": "Portuguese: a delivery question mid-intake, the order restated as 'o pedido que eu te passei', then the name added and the urgency changed after the read-back.",
+      "customer": [
+        "Olá.",
+        "Meu pedido NG-731942 veio com problema.",
+        "A fivela da mochila quebrou na primeira trilha.",
+        "Quanto tempo demora a entrega de uma troca?",
+        "Para o pedido que eu te passei, é um item danificado.",
+        "A urgência é alta.",
+        "Volta um pouco: meu nome é Ana Souza, pode colocar no chamado.",
+        "E a urgência na verdade é média, não alta.",
+        "Sim, está correto."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-731942",
+          "category": "damaged_item",
+          "urgency": "medium",
+          "customer_name": "Ana Souza"
+        },
+        "present": [
+          "description"
+        ],
+        "missing": [],
+        "corrected": {
+          "urgency": "high"
+        },
+        "absent": [
+          "contact_email"
+        ],
+        "language": "pt"
+      },
+      "contains": {
+        "description": [
+          "fivela|mochila"
+        ]
+      }
+    }
+  ]
+}

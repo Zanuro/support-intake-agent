@@ -82,6 +82,10 @@ SOURCES = [
         ("Banks take five to ten business days.", []),  # number words count as their digits
         ("Refunds arrive within 14 days, or 3 if you pay by card.", ["14", "3"]),
         ("It takes about a week, sometimes twenty days.", ["20"]),
+        # Spanish and Portuguese number words too (TASK-030); articles ("un", "uma") aren't numbers
+        ("El banco tarda de cinco a diez días hábiles, según un artículo.", []),
+        ("O banco leva de cinco a dez dias úteis, ou quinze dias.", ["15"]),
+        ("Los reembolsos tardan treinta días.", ["30"]),
     ],
 )
 def test_numbers_a_reply_states_that_no_source_states_are_invented(reply, invented):

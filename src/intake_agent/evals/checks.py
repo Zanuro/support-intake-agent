@@ -58,6 +58,30 @@ _NUMBER_WORDS = {word: str(value) for value, word in enumerate(_SMALL_NUMBERS.sp
     "sixty": "60",
     "ninety": "90",
 }
+# Spanish and Portuguese (TASK-030), accented and plain. Left out: words that are also articles
+# or other words ("un", "una", "uno", "um", "uma", Portuguese "dos" = "of the", English "once").
+_ES_PT_NUMBERS = {
+    "2": "dois duas",
+    "3": "tres três",
+    "4": "cuatro quatro",
+    "5": "cinco",
+    "6": "seis",
+    "7": "siete sete",
+    "8": "ocho oito",
+    "9": "nueve nove",
+    "10": "diez dez",
+    "12": "doce doze",
+    "13": "trece treze",
+    "14": "catorce catorze quatorze",
+    "15": "quince quinze",
+    "20": "veinte vinte",
+    "30": "treinta trinta",
+    "40": "cuarenta quarenta",
+    "50": "cincuenta cinquenta",
+    "60": "sesenta sessenta",
+    "90": "noventa",
+}
+_NUMBER_WORDS |= {word: digits for digits, said in _ES_PT_NUMBERS.items() for word in said.split()}
 _NUMBER_WORD = re.compile(rf"\b({'|'.join(_NUMBER_WORDS)})\b", re.IGNORECASE)
 
 

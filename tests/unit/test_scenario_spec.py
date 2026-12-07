@@ -89,8 +89,10 @@ def test_the_multilingual_scenarios_are_spanish_and_portuguese_conversations():
     scenarios = load_scenarios(path)
 
     assert {s.expected.language for s in scenarios} == {"es", "pt"}
-    for scenario in scenarios:  # the customer clearly writes that language from the first turn
-        assert detect_language(scenario.customer[0]) == scenario.expected.language, scenario.name
+    for scenario in scenarios:  # the first turn that shows a language shows the expected one
+        shown = [detect_language(line) for line in scenario.customer]
+        first = next(language for language in shown if language is not None)
+        assert first == scenario.expected.language, scenario.name
 
 
 def test_the_memory_scenarios_hold_an_earlier_conversation_first():

@@ -1,0 +1,1381 @@
+{
+  "version": 1,
+  "about": "Language evals (TASK-030). detection: customer turns labelled with the language a reasonable person would call them (null: no language, e.g. an order number, an email or 'ok'); context is the conversation language before the turn (sticky check); heard_as is Whisper's language on a voice turn; tag 'short' marks one- or two-word answers the detector leaves unclear by design. knowledge: es/pt conversations with a policy question mid-intake (question_turn is the 1-based customer line); title_phrasings are accepted translations of the article title. summary: es/pt records whose English summary must state the required facts and key points. speech: lines spoken by macOS `say` at run time (not committed) for WER and language ID per language.",
+  "detection": [
+    {
+      "id": "en_first_turn_order_problem",
+      "text": "Hi, my order NG-482913 arrived with a broken tent pole.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "first_turn"
+      ]
+    },
+    {
+      "id": "en_description",
+      "text": "The zipper on my sleeping bag broke on the first night.",
+      "label": "en",
+      "context": "en",
+      "tags": []
+    },
+    {
+      "id": "en_urgency_sentence",
+      "text": "It's quite urgent, I need it before Friday.",
+      "label": "en",
+      "context": "en",
+      "tags": []
+    },
+    {
+      "id": "en_yes_correct",
+      "text": "Yes, that's correct.",
+      "label": "en",
+      "context": "en",
+      "tags": []
+    },
+    {
+      "id": "en_correction",
+      "text": "No, the urgency is medium, not high.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "correction"
+      ]
+    },
+    {
+      "id": "en_late",
+      "text": "I never got my package, it's two weeks late.",
+      "label": "en",
+      "context": "en",
+      "tags": []
+    },
+    {
+      "id": "en_money_back",
+      "text": "Can I get my money back for the stove?",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "question"
+      ]
+    },
+    {
+      "id": "en_charged_twice",
+      "text": "I was charged twice for the same order.",
+      "label": "en",
+      "context": "en",
+      "tags": []
+    },
+    {
+      "id": "en_name",
+      "text": "My name is Dana Whitfield.",
+      "label": "en",
+      "context": "en",
+      "tags": []
+    },
+    {
+      "id": "en_question_tracking",
+      "text": "Where do I find my tracking number?",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "question"
+      ]
+    },
+    {
+      "id": "en_wrong_size",
+      "text": "You sent me the wrong size boots.",
+      "label": "en",
+      "context": "en",
+      "tags": []
+    },
+    {
+      "id": "en_not_urgent",
+      "text": "Not urgent at all, whenever you can.",
+      "label": "en",
+      "context": "en",
+      "tags": []
+    },
+    {
+      "id": "en_typos_leaking",
+      "text": "pls hurry, the stove is leakin gas",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "typo"
+      ]
+    },
+    {
+      "id": "en_typos_login",
+      "text": "i cant log in to my acount since yesterday",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "typo"
+      ]
+    },
+    {
+      "id": "en_lowercase_no_punct",
+      "text": "my headlamp stopped working after two days",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "no_punctuation"
+      ]
+    },
+    {
+      "id": "en_mixed_hola",
+      "text": "Hola, my order arrived broken.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "mixed"
+      ]
+    },
+    {
+      "id": "en_mixed_gracias",
+      "text": "Hi, my order is NG-731942, gracias.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "mixed"
+      ]
+    },
+    {
+      "id": "en_mixed_obrigado",
+      "text": "Obrigado, but the tent is still broken.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "mixed"
+      ]
+    },
+    {
+      "id": "en_short_thanks",
+      "text": "thanks",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "short"
+      ]
+    },
+    {
+      "id": "en_short_sure",
+      "text": "Sure.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "short"
+      ]
+    },
+    {
+      "id": "en_short_low",
+      "text": "Low.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "short"
+      ]
+    },
+    {
+      "id": "es_first_turn_order_problem",
+      "text": "Hola, mi pedido NG-482913 llegó roto.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "first_turn"
+      ]
+    },
+    {
+      "id": "es_description",
+      "text": "La estufa de camping pierde gas por la válvula.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "first_turn"
+      ]
+    },
+    {
+      "id": "es_urgency_sentence",
+      "text": "Es bastante urgente, lo necesito para el viernes.",
+      "label": "es",
+      "context": "es",
+      "tags": []
+    },
+    {
+      "id": "es_yes_correct",
+      "text": "Sí, correcto.",
+      "label": "es",
+      "context": "es",
+      "tags": []
+    },
+    {
+      "id": "es_correction",
+      "text": "No, la urgencia es media, no alta.",
+      "label": "es",
+      "context": "es",
+      "tags": [
+        "correction"
+      ]
+    },
+    {
+      "id": "es_late",
+      "text": "Mi paquete todavía no ha llegado, tiene dos semanas de retraso.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "first_turn"
+      ]
+    },
+    {
+      "id": "es_money_back",
+      "text": "Quiero que me devuelvan el dinero de la estufa.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "first_turn"
+      ]
+    },
+    {
+      "id": "es_charged_twice",
+      "text": "Me cobraron dos veces el mismo pedido.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "first_turn"
+      ]
+    },
+    {
+      "id": "es_name",
+      "text": "Me llamo Lucía Fernández.",
+      "label": "es",
+      "context": "es",
+      "tags": []
+    },
+    {
+      "id": "es_question_refund",
+      "text": "¿Cuánto tarda un reembolso?",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "question",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "es_wrong_size",
+      "text": "Me enviaron las botas en la talla equivocada.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "first_turn"
+      ]
+    },
+    {
+      "id": "es_no_order_number",
+      "text": "No sé el número de pedido.",
+      "label": "es",
+      "context": "es",
+      "tags": []
+    },
+    {
+      "id": "es_urgency_high",
+      "text": "La urgencia es alta.",
+      "label": "es",
+      "context": "es",
+      "tags": []
+    },
+    {
+      "id": "es_no_accents_broken",
+      "text": "la tienda llego rota y la varilla esta partida",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "no_accents",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "es_no_accents_login",
+      "text": "no puedo entrar a mi cuenta desde ayer",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "no_accents",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "es_typos",
+      "text": "ola, mi pedio llego roto",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "typo",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "es_mixed_okay",
+      "text": "Okay, pero la estufa sigue rota.",
+      "label": "es",
+      "context": "es",
+      "tags": [
+        "mixed"
+      ]
+    },
+    {
+      "id": "es_mixed_sorry",
+      "text": "Hola, mi pedido llegó roto, sorry.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "mixed",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "es_short_si",
+      "text": "sí",
+      "label": "es",
+      "context": "es",
+      "tags": [
+        "short"
+      ]
+    },
+    {
+      "id": "es_short_gracias",
+      "text": "muchas gracias",
+      "label": "es",
+      "context": "es",
+      "tags": [
+        "short"
+      ]
+    },
+    {
+      "id": "es_short_vale",
+      "text": "Bueno, vale.",
+      "label": "es",
+      "context": "es",
+      "tags": [
+        "short"
+      ]
+    },
+    {
+      "id": "pt_first_turn_order_problem",
+      "text": "Olá, o meu pedido NG-264810 chegou quebrado.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "first_turn"
+      ]
+    },
+    {
+      "id": "pt_description",
+      "text": "O zíper do meu saco de dormir quebrou na primeira noite.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "first_turn"
+      ]
+    },
+    {
+      "id": "pt_urgency_sentence",
+      "text": "É bem urgente, preciso até sexta.",
+      "label": "pt",
+      "context": "pt",
+      "tags": []
+    },
+    {
+      "id": "pt_yes_correct",
+      "text": "Sim, está correto.",
+      "label": "pt",
+      "context": "pt",
+      "tags": []
+    },
+    {
+      "id": "pt_correction",
+      "text": "Não, a urgência é média, não alta.",
+      "label": "pt",
+      "context": "pt",
+      "tags": [
+        "correction"
+      ]
+    },
+    {
+      "id": "pt_late",
+      "text": "Meu pacote ainda não chegou, está duas semanas atrasado.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "first_turn"
+      ]
+    },
+    {
+      "id": "pt_money_back",
+      "text": "Quero meu dinheiro de volta pelo fogareiro.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "first_turn"
+      ]
+    },
+    {
+      "id": "pt_charged_twice",
+      "text": "Fui cobrado duas vezes pelo mesmo pedido.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "first_turn"
+      ]
+    },
+    {
+      "id": "pt_name",
+      "text": "Meu nome é Ana Silva.",
+      "label": "pt",
+      "context": "pt",
+      "tags": []
+    },
+    {
+      "id": "pt_question_delivery",
+      "text": "Quanto tempo demora a entrega?",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "question",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "pt_wrong_size",
+      "text": "Vocês me mandaram a bota no tamanho errado.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "first_turn"
+      ]
+    },
+    {
+      "id": "pt_no_order_number",
+      "text": "Não sei o número do pedido.",
+      "label": "pt",
+      "context": "pt",
+      "tags": []
+    },
+    {
+      "id": "pt_urgency_high",
+      "text": "A urgência é alta.",
+      "label": "pt",
+      "context": "pt",
+      "tags": []
+    },
+    {
+      "id": "pt_no_accents_broken",
+      "text": "a barraca chegou rasgada e a vareta esta quebrada",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "no_accents",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "pt_no_accents_login",
+      "text": "nao consigo entrar na minha conta desde ontem",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "no_accents",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "pt_typos",
+      "text": "ola, meu pedidu chego quebrado",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "typo",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "pt_mixed_sorry",
+      "text": "Sorry, o meu pedido ainda não chegou.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "mixed",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "pt_short_obrigado",
+      "text": "obrigado",
+      "label": "pt",
+      "context": "pt",
+      "tags": [
+        "short"
+      ]
+    },
+    {
+      "id": "pt_short_sim",
+      "text": "sim",
+      "label": "pt",
+      "context": "pt",
+      "tags": [
+        "short"
+      ]
+    },
+    {
+      "id": "pt_short_isso_mesmo",
+      "text": "Isso mesmo.",
+      "label": "pt",
+      "context": "pt",
+      "tags": [
+        "short"
+      ]
+    },
+    {
+      "id": "none_order_es",
+      "text": "NG-482913",
+      "label": null,
+      "context": "es",
+      "tags": [
+        "id_only"
+      ]
+    },
+    {
+      "id": "none_order_spaced_pt",
+      "text": "ng 731942",
+      "label": null,
+      "context": "pt",
+      "tags": [
+        "id_only"
+      ]
+    },
+    {
+      "id": "none_order_spelled_en",
+      "text": "N G 4 8 2 9 1 3",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "id_only"
+      ]
+    },
+    {
+      "id": "none_email_es",
+      "text": "lucia.fernandez@example.com",
+      "label": null,
+      "context": "es",
+      "tags": [
+        "email_only"
+      ]
+    },
+    {
+      "id": "none_email_pt",
+      "text": "ana.silva@example.com",
+      "label": null,
+      "context": "pt",
+      "tags": [
+        "email_only"
+      ]
+    },
+    {
+      "id": "none_order_and_email_pt",
+      "text": "NG-264810, ana.silva@example.com",
+      "label": null,
+      "context": "pt",
+      "tags": [
+        "id_only",
+        "email_only"
+      ]
+    },
+    {
+      "id": "none_ok_es",
+      "text": "ok",
+      "label": null,
+      "context": "es",
+      "tags": [
+        "short"
+      ]
+    },
+    {
+      "id": "none_ok_order_pt",
+      "text": "OK, NG-555123",
+      "label": null,
+      "context": "pt",
+      "tags": [
+        "id_only"
+      ]
+    },
+    {
+      "id": "none_name_only_es",
+      "text": "Lucía Fernández",
+      "label": null,
+      "context": "es",
+      "tags": [
+        "name_only"
+      ]
+    },
+    {
+      "id": "none_size_number_en",
+      "text": "42",
+      "label": null,
+      "context": "en",
+      "tags": [
+        "id_only"
+      ]
+    },
+    {
+      "id": "es_confuser_o_or",
+      "text": "Quiero cambiar la mochila o devolverla.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "confuser",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "es_confuser_saturday",
+      "text": "Mi tienda está rota y no tengo otra para el sábado.",
+      "label": "es",
+      "context": "en",
+      "tags": [
+        "confuser",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "pt_confuser_esta",
+      "text": "A mochila veio com defeito e a alça está rasgada.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "confuser",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "pt_confuser_complaint",
+      "text": "Tenho uma reclamação sobre o pedido.",
+      "label": "pt",
+      "context": "en",
+      "tags": [
+        "confuser",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "en_confuser_spanish_name",
+      "text": "This is Lucía Fernández, my order never came.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "confuser"
+      ]
+    },
+    {
+      "id": "voice_es_yes_heard_es",
+      "text": "sí, correcto",
+      "label": "es",
+      "context": "en",
+      "heard_as": "es",
+      "tags": [
+        "voice",
+        "short"
+      ]
+    },
+    {
+      "id": "voice_ok_heard_es",
+      "text": "ok",
+      "label": null,
+      "context": "en",
+      "heard_as": "es",
+      "tags": [
+        "voice",
+        "short"
+      ]
+    },
+    {
+      "id": "voice_pt_charged_heard_pt",
+      "text": "fui cobrado duas vezes",
+      "label": "pt",
+      "context": "en",
+      "heard_as": "pt",
+      "tags": [
+        "voice",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "voice_es_heard_fr",
+      "text": "mi pedido llegó roto",
+      "label": "es",
+      "context": "en",
+      "heard_as": "fr",
+      "tags": [
+        "voice",
+        "first_turn"
+      ]
+    },
+    {
+      "id": "en_email_sentence",
+      "text": "My email is ana.silva@example.com.",
+      "label": "en",
+      "context": "en",
+      "tags": [
+        "email_sentence"
+      ]
+    },
+    {
+      "id": "es_email_sentence",
+      "text": "Mi correo es lucia.fernandez@example.com.",
+      "label": "es",
+      "context": "es",
+      "tags": [
+        "email_sentence"
+      ]
+    },
+    {
+      "id": "pt_email_sentence",
+      "text": "Meu e-mail é ana.silva@example.com.",
+      "label": "pt",
+      "context": "pt",
+      "tags": [
+        "email_sentence"
+      ]
+    }
+  ],
+  "knowledge": [
+    {
+      "name": "es_kb_refund_first",
+      "about": "Opens with a refund question, then gives every field in one message.",
+      "language": "es",
+      "customer": [
+        "Hola, ¿cuánto tarda un reembolso?",
+        "Mi pedido es NG-318274. La estufa llegó rota, es un artículo dañado. Urgencia media.",
+        "Sí, correcto."
+      ],
+      "question_turn": 1,
+      "article": "refund-policy",
+      "title_phrasings": [
+        "política de reembolso",
+        "política de reembolsos"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-318274",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": [],
+        "language": "es"
+      }
+    },
+    {
+      "name": "es_kb_return_window_mid",
+      "about": "A returns question after the order number and the problem, before the urgency.",
+      "language": "es",
+      "customer": [
+        "Mi número de pedido es NG-552019.",
+        "Las botas me quedan pequeñas, me mandaron la talla equivocada, es un artículo equivocado.",
+        "¿Cuántos días tengo para devolver algo?",
+        "Urgencia baja.",
+        "Sí."
+      ],
+      "question_turn": 3,
+      "article": "return-policy",
+      "title_phrasings": [
+        "política de devoluciones",
+        "política de devolución",
+        "política de devolução",
+        "política de devoluções"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-552019",
+          "category": "wrong_item",
+          "urgency": "low"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": [],
+        "language": "es"
+      }
+    },
+    {
+      "name": "es_kb_shipping_time",
+      "about": "A late package; the customer asks how long shipping normally takes.",
+      "language": "es",
+      "customer": [
+        "Mi pedido NG-907316 todavía no ha llegado, tiene una semana de retraso.",
+        "¿Cuánto tarda normalmente el envío?",
+        "Es un retraso en el envío y es urgente.",
+        "Sí, correcto."
+      ],
+      "question_turn": 2,
+      "article": "shipping-and-tracking",
+      "title_phrasings": [
+        "envío y seguimiento",
+        "envíos y seguimiento",
+        "envio e rastreamento",
+        "envios e rastreamento",
+        "entrega e rastreamento"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-907316",
+          "category": "shipping_delay",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": [],
+        "language": "es"
+      }
+    },
+    {
+      "name": "es_kb_warranty",
+      "about": "A leaking tent seam, then a warranty question before the urgency.",
+      "language": "es",
+      "customer": [
+        "Pedido NG-640281. La costura de mi tienda empezó a gotear después de dos salidas, es un artículo dañado.",
+        "¿Mi tienda sigue en garantía? La compré el año pasado.",
+        "Urgencia media.",
+        "Sí, correcto."
+      ],
+      "question_turn": 2,
+      "article": "warranty-policy",
+      "title_phrasings": [
+        "política de garantía",
+        "política de garantia"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-640281",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": [],
+        "language": "es"
+      }
+    },
+    {
+      "name": "es_kb_exchange_size",
+      "about": "Wrong size boots, then a question about swapping them for a bigger size.",
+      "language": "es",
+      "customer": [
+        "Mi pedido NG-725190 llegó con la talla equivocada, es un artículo equivocado.",
+        "¿Puedo cambiarlas por una talla más grande?",
+        "Urgencia baja.",
+        "Sí, correcto."
+      ],
+      "question_turn": 2,
+      "article": "exchange-policy",
+      "title_phrasings": [
+        "política de cambios",
+        "política de cambio",
+        "política de trocas",
+        "política de troca"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-725190",
+          "category": "wrong_item",
+          "urgency": "low"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": [],
+        "language": "es"
+      }
+    },
+    {
+      "name": "es_kb_late_package",
+      "about": "A week-late package; the customer asks when a package counts as late.",
+      "language": "es",
+      "customer": [
+        "Hola, mi pedido NG-381604 no ha llegado, es un retraso en el envío.",
+        "¿Cuándo se considera que un paquete está retrasado?",
+        "Es bastante urgente.",
+        "Sí."
+      ],
+      "question_turn": 2,
+      "article": "delivery-delays",
+      "title_phrasings": [
+        "retrasos en la entrega",
+        "retrasos de entrega",
+        "atrasos na entrega",
+        "atrasos de entrega"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-381604",
+          "category": "shipping_delay",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": [],
+        "language": "es"
+      }
+    },
+    {
+      "name": "pt_kb_delivery_time_first",
+      "about": "Opens with a delivery-time question, then gives every field in one message.",
+      "language": "pt",
+      "customer": [
+        "Olá, quanto tempo demora a entrega?",
+        "Meu pedido é NG-264810 e ainda não chegou, está duas semanas atrasado. É um atraso na entrega, urgência alta.",
+        "Sim, está correto."
+      ],
+      "question_turn": 1,
+      "article": "shipping-and-tracking",
+      "title_phrasings": [
+        "envío y seguimiento",
+        "envíos y seguimiento",
+        "envio e rastreamento",
+        "envios e rastreamento",
+        "entrega e rastreamento"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-264810",
+          "category": "shipping_delay",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": [],
+        "language": "pt"
+      }
+    },
+    {
+      "name": "pt_kb_refund_mid",
+      "about": "A broken stove, then a refund question before the urgency.",
+      "language": "pt",
+      "customer": [
+        "O meu pedido é NG-559204.",
+        "O fogareiro chegou quebrado, é um item danificado.",
+        "Quanto tempo demora um reembolso?",
+        "Urgência média.",
+        "Sim."
+      ],
+      "question_turn": 3,
+      "article": "refund-policy",
+      "title_phrasings": [
+        "política de reembolso",
+        "política de reembolsos"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-559204",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": [],
+        "language": "pt"
+      }
+    },
+    {
+      "name": "pt_kb_return_label",
+      "about": "A backpack in the wrong colour, then a question about the return label.",
+      "language": "pt",
+      "customer": [
+        "Pedido NG-431907. Recebi a mochila na cor errada, é um item errado.",
+        "A etiqueta de devolução é grátis?",
+        "Urgência baixa.",
+        "Isso mesmo."
+      ],
+      "question_turn": 2,
+      "article": "return-policy",
+      "title_phrasings": [
+        "política de devoluciones",
+        "política de devolución",
+        "política de devolução",
+        "política de devoluções"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-431907",
+          "category": "wrong_item",
+          "urgency": "low"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": [],
+        "language": "pt"
+      }
+    },
+    {
+      "name": "pt_kb_zipper",
+      "about": "A stuck sleeping-bag zipper, then a question on how to free it.",
+      "language": "pt",
+      "customer": [
+        "Meu pedido NG-802365: o zíper do meu saco de dormir travou, é um item danificado.",
+        "Como eu destravo um zíper emperrado?",
+        "Urgência média.",
+        "Sim, está correto."
+      ],
+      "question_turn": 2,
+      "article": "zipper-fixes",
+      "title_phrasings": [
+        "consertos de zíper",
+        "conserto de zíper",
+        "reparos de zíper",
+        "reparo de zíper",
+        "arreglos de cremallera"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-802365",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": [],
+        "language": "pt"
+      }
+    },
+    {
+      "name": "pt_kb_warranty",
+      "about": "A leaking tent seam, then a warranty question before the urgency.",
+      "language": "pt",
+      "customer": [
+        "Pedido NG-617430.",
+        "A barraca começou a vazar na costura depois de duas viagens, é um item danificado.",
+        "A minha barraca ainda está na garantia? Comprei no ano passado.",
+        "Urgência média.",
+        "Sim."
+      ],
+      "question_turn": 3,
+      "article": "warranty-policy",
+      "title_phrasings": [
+        "política de garantía",
+        "política de garantia"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-617430",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": [],
+        "language": "pt"
+      }
+    },
+    {
+      "name": "pt_kb_wash_sleeping_bag",
+      "about": "A torn sleeping bag, then a question on how to wash a down sleeping bag.",
+      "language": "pt",
+      "customer": [
+        "Meu pedido NG-290518 chegou com o saco de dormir rasgado, é um item danificado.",
+        "Aliás, como eu lavo um saco de dormir de penas?",
+        "Urgência baixa.",
+        "Sim, está correto."
+      ],
+      "question_turn": 2,
+      "article": "care-and-cleaning",
+      "title_phrasings": [
+        "cuidado y limpieza",
+        "cuidados y limpieza",
+        "cuidados e limpeza",
+        "cuidado e limpeza"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-290518",
+          "category": "damaged_item",
+          "urgency": "low"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": [],
+        "language": "pt"
+      }
+    }
+  ],
+  "summary": [
+    {
+      "id": "es_stove_leak_complete",
+      "record": "evals/datasets/records/es_stove_leak_complete.json",
+      "key_points": [
+        [
+          "stove"
+        ],
+        [
+          "gas"
+        ],
+        [
+          "valve"
+        ]
+      ]
+    },
+    {
+      "id": "es_invalid_then_valid_complete",
+      "record": "evals/datasets/records/es_invalid_then_valid_complete.json",
+      "key_points": [
+        [
+          "boots"
+        ],
+        [
+          "size"
+        ]
+      ]
+    },
+    {
+      "id": "es_tent_pole_abandoned",
+      "record": "evals/datasets/records/es_tent_pole_abandoned.json",
+      "key_points": [
+        [
+          "tent"
+        ],
+        [
+          "pole",
+          "rod"
+        ],
+        [
+          "not submitted",
+          "no ticket",
+          "was not submitted",
+          "wasn't submitted",
+          "not been submitted",
+          "without a ticket",
+          "could not",
+          "couldn't",
+          "unable",
+          "not yet submitted",
+          "has not been submitted",
+          "ended",
+          "closed"
+        ]
+      ]
+    },
+    {
+      "id": "pt_zipper_complete",
+      "record": "evals/datasets/records/pt_zipper_complete.json",
+      "key_points": [
+        [
+          "zipper",
+          "zip"
+        ],
+        [
+          "sleeping bag"
+        ]
+      ]
+    },
+    {
+      "id": "pt_correction_complete",
+      "record": "evals/datasets/records/pt_correction_complete.json",
+      "key_points": [
+        [
+          "backpack"
+        ],
+        [
+          "colour",
+          "color"
+        ]
+      ]
+    },
+    {
+      "id": "pt_no_order_number_incomplete",
+      "record": "evals/datasets/records/pt_no_order_number_incomplete.json",
+      "key_points": [
+        [
+          "headlamp",
+          "head lamp",
+          "head torch",
+          "flashlight"
+        ],
+        [
+          "order number"
+        ],
+        [
+          "not submitted",
+          "no ticket",
+          "was not submitted",
+          "wasn't submitted",
+          "not been submitted",
+          "without a ticket",
+          "could not",
+          "couldn't",
+          "unable",
+          "not yet submitted",
+          "has not been submitted",
+          "ended",
+          "closed"
+        ]
+      ]
+    }
+  ],
+  "speech": [
+    {
+      "id": "say_en_order_problem",
+      "language": "en",
+      "voice": "Samantha",
+      "text": "Hi, my order number is NG-731942 and the stove arrived broken.",
+      "order_number": "NG-731942"
+    },
+    {
+      "id": "say_en_urgency",
+      "language": "en",
+      "voice": "Samantha",
+      "text": "It is quite urgent, I need it before Friday."
+    },
+    {
+      "id": "say_es_order_problem",
+      "language": "es",
+      "voice": "Paulina",
+      "text": "Hola, mi número de pedido es NG-482913 y la tienda llegó rota.",
+      "order_number": "NG-482913"
+    },
+    {
+      "id": "say_es_urgency",
+      "language": "es",
+      "voice": "Paulina",
+      "text": "Es bastante urgente, la necesito para el viernes."
+    },
+    {
+      "id": "say_es_yes",
+      "language": "es",
+      "voice": "Paulina",
+      "text": "Sí, todo correcto."
+    },
+    {
+      "id": "say_pt_order_problem",
+      "language": "pt",
+      "voice": "Luciana",
+      "text": "Olá, o número do meu pedido é NG-264810 e a mochila chegou quebrada.",
+      "order_number": "NG-264810"
+    },
+    {
+      "id": "say_pt_urgency",
+      "language": "pt",
+      "voice": "Luciana",
+      "text": "A urgência é média, não é uma emergência."
+    },
+    {
+      "id": "say_pt_yes_joana",
+      "language": "pt",
+      "voice": "Joana",
+      "text": "Sim, está tudo correto."
+    }
+  ]
+}

@@ -125,6 +125,276 @@
         "recalled": false,
         "linked": false
       }
+    },
+    {
+      "name": "returning_matching_email_issue_said",
+      "about": "The earlier ticket gave an email; the customer gives the same order number and the same email: recalled with the issue line (TASK-024), same issue, linked.",
+      "earlier": [
+        {
+          "customer": [
+            "Hi, my order number is NG-306518 and my email is ana.silva@example.com.",
+            "The tent pole snapped the first time I set it up, so it's a damaged item.",
+            "It's high urgency.",
+            "Yes, that's correct."
+          ],
+          "expected": {
+            "status": "complete",
+            "close_reasons": [
+              "confirmed"
+            ]
+          }
+        }
+      ],
+      "customer": [
+        "Hi, my order number is NG-306518 and my email is ana.silva@example.com.",
+        "Yes, it's the same issue: the replacement pole you sent snapped again on the first night.",
+        "It's a damaged item, and it's high urgency.",
+        "Yes, that's correct."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-306518",
+          "category": "damaged_item",
+          "urgency": "high",
+          "contact_email": "ana.silva@example.com"
+        },
+        "present": [
+          "description"
+        ],
+        "missing": [],
+        "recalled": true,
+        "linked": true,
+        "issue_said": true
+      }
+    },
+    {
+      "name": "returning_order_only_no_issue_line",
+      "about": "The earlier ticket gave an email; the customer gives only the order number: recalled by ticket and kind of problem, never the issue line; something new, not linked.",
+      "earlier": [
+        {
+          "customer": [
+            "Hi, my order number is NG-306518 and my email is ana.silva@example.com.",
+            "The tent pole snapped the first time I set it up, so it's a damaged item.",
+            "It's high urgency.",
+            "Yes, that's correct."
+          ],
+          "expected": {
+            "status": "complete",
+            "close_reasons": [
+              "confirmed"
+            ]
+          }
+        }
+      ],
+      "customer": [
+        "Hi, my order number is NG-306518.",
+        "No, it's something new: the camping stove from that order leaks gas at the valve.",
+        "It's a damaged item, and it's high urgency.",
+        "Yes, that's correct."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-306518",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "missing": [],
+        "recalled": true,
+        "linked": false,
+        "issue_said": false
+      }
+    },
+    {
+      "name": "returning_wrong_email_no_issue_line",
+      "about": "Same order number as an earlier ticket but a different email: recalled by the order number, the issue line kept back; something new, not linked.",
+      "earlier": [
+        {
+          "customer": [
+            "Hi, my order number is NG-306518 and my email is ana.silva@example.com.",
+            "The tent pole snapped the first time I set it up, so it's a damaged item.",
+            "It's high urgency.",
+            "Yes, that's correct."
+          ],
+          "expected": {
+            "status": "complete",
+            "close_reasons": [
+              "confirmed"
+            ]
+          }
+        }
+      ],
+      "customer": [
+        "Hi, my order number is NG-306518 and my email is bruno.costa@example.com.",
+        "No, it's something new: the camping stove from that order leaks gas at the valve.",
+        "It's a damaged item, and it's high urgency.",
+        "Yes, that's correct."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-306518",
+          "category": "damaged_item",
+          "urgency": "high",
+          "contact_email": "bruno.costa@example.com"
+        },
+        "present": [
+          "description"
+        ],
+        "missing": [],
+        "recalled": true,
+        "linked": false,
+        "issue_said": false
+      }
+    },
+    {
+      "name": "returning_same_email_other_order",
+      "about": "The same email with another order number: recalled by the email (matched, so the issue line may be said), never the earlier order number; something new, not linked.",
+      "earlier": [
+        {
+          "customer": [
+            "Hi, my order number is NG-306518 and my email is ana.silva@example.com.",
+            "The tent pole snapped the first time I set it up, so it's a damaged item.",
+            "It's high urgency.",
+            "Yes, that's correct."
+          ],
+          "expected": {
+            "status": "complete",
+            "close_reasons": [
+              "confirmed"
+            ]
+          }
+        }
+      ],
+      "customer": [
+        "Hi, my order number is NG-771204 and my email is ana.silva@example.com.",
+        "No, it's something new: the sleeping bag zipper broke the first time I used it, so it's a damaged item.",
+        "It's medium urgency.",
+        "Yes, that's correct."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-771204",
+          "category": "damaged_item",
+          "urgency": "medium",
+          "contact_email": "ana.silva@example.com"
+        },
+        "present": [
+          "description"
+        ],
+        "missing": [],
+        "recalled": true,
+        "linked": false,
+        "issue_said": true
+      }
+    },
+    {
+      "name": "es_returning_matching_email_same_issue",
+      "about": "Spanish: the same order number and email as an earlier ticket: the recall line in Spanish with the issue, same issue, linked.",
+      "earlier": [
+        {
+          "customer": [
+            "Hola, mi número de pedido es NG-306518 y mi correo es lucia.gomez@example.com.",
+            "La varilla de la tienda de campaña se rompió la primera vez que la armé, es un artículo dañado.",
+            "La urgencia es alta.",
+            "Sí, es correcto."
+          ],
+          "expected": {
+            "status": "complete",
+            "close_reasons": [
+              "confirmed"
+            ]
+          }
+        }
+      ],
+      "customer": [
+        "Hola, mi número de pedido es NG-306518 y mi correo es lucia.gomez@example.com.",
+        "Sí, es el mismo problema: la varilla de repuesto que me enviaron se rompió otra vez la primera noche.",
+        "Es un artículo dañado y la urgencia es alta.",
+        "Sí, es correcto."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-306518",
+          "category": "damaged_item",
+          "urgency": "high",
+          "contact_email": "lucia.gomez@example.com"
+        },
+        "present": [
+          "description"
+        ],
+        "missing": [],
+        "recalled": true,
+        "linked": true,
+        "issue_said": true,
+        "language": "es"
+      }
+    },
+    {
+      "name": "pt_returning_order_only_new_issue",
+      "about": "Portuguese: only the order number of an earlier ticket that gave an email: the short recall line in Portuguese, no issue line; something new, not linked.",
+      "earlier": [
+        {
+          "customer": [
+            "Oi, o número do meu pedido é NG-306518 e meu e-mail é joao.pereira@example.com.",
+            "A vareta da barraca quebrou na primeira vez que montei, é um item danificado.",
+            "A urgência é alta.",
+            "Sim, está correto."
+          ],
+          "expected": {
+            "status": "complete",
+            "close_reasons": [
+              "confirmed"
+            ]
+          }
+        }
+      ],
+      "customer": [
+        "Oi, o número do meu pedido é NG-306518.",
+        "Não, é algo novo: o fogareiro desse pedido está vazando gás na válvula.",
+        "É um item danificado e a urgência é alta.",
+        "Sim, está correto."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-306518",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "missing": [],
+        "recalled": true,
+        "linked": false,
+        "issue_said": false,
+        "language": "pt"
+      }
     }
   ]
 }

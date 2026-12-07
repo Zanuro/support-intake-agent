@@ -5,7 +5,8 @@ import shutil
 from datetime import date
 from pathlib import Path
 
-from intake_agent.evals.__main__ import main
+from intake_agent.evals.__main__ import main, report_tag, write_reports
+from intake_agent.evals.harness import SUITES
 from intake_agent.evals.results import EvalRun
 
 ROOT = Path(__file__).parents[2]
@@ -54,15 +55,35 @@ def test_two_models_write_a_dated_report_and_json_each_plus_the_comparison(tmp_p
 
     assert code == 0
     today = date.today().isoformat()
+    # a run of some suites is named after them, so it never overwrites the day's full report
     assert sorted(p.name for p in out.iterdir()) == [
-        f"{today}-comparison.md",
-        f"{today}-qwen3-4b.json",
-        f"{today}-qwen3-4b.md",
-        f"{today}-qwen3-8b.json",
-        f"{today}-qwen3-8b.md",
+        f"{today}-comparison-extraction-summary.md",
+        f"{today}-qwen3-4b-extraction-summary.json",
+        f"{today}-qwen3-4b-extraction-summary.md",
+        f"{today}-qwen3-8b-extraction-summary.json",
+        f"{today}-qwen3-8b-extraction-summary.md",
     ]
-    stored = EvalRun.model_validate_json((out / f"{today}-qwen3-8b.json").read_text())
-    assert [s.suite for s in stored.suites] == ["extraction", "summary"]
-    assert (
-        "| suite | metric | qwen3:8b | qwen3:4b |" in (out / f"{today}-comparison.md").read_text()
+    stored = EvalRun.model_validate_json(
+        (out / f"{today}-qwen3-8b-extraction-summary.json").read_text()
     )
+    assert [s.suite for s in stored.suites] == ["extraction", "summary"]
+    comparison = (out / f"{today}-comparison-extraction-summary.md").read_text()
+    assert "| suite | metric | qwen3:8b | qwen3:4b |" in comparison
+
+
+def test_a_run_of_every_suite_is_named_after_the_model_only(tmp_path):
+    run = EvalRun(
+        setting="qwen3:8b",
+        date="2026-12-06",
+        commit="abc",
+        machine="m",
+        duration_s=1.0,
+        settings={},
+        suites=[],
+    )
+
+    written = write_reports([run], tmp_path, suites=SUITES)
+
+    assert [p.name for p in written] == ["2026-12-06-qwen3-8b.md", "2026-12-06-qwen3-8b.json"]
+    assert report_tag(["language"]) == "language"
+    assert report_tag(list(reversed(SUITES))) == ""

@@ -45,9 +45,20 @@ async def test_without_ollama_the_llm_suites_skip_with_a_label_and_the_speech_su
         "safety",
         "latency",
         "knowledge",
+        "language",
+        "multiturn",
+        "memory",
     ]
     skipped = {s.suite: s.skip_reason or "" for s in run.suites if s.status == "skipped"}
-    assert set(skipped) == {"extraction", "conversation", "summary", "safety", "latency"}
+    assert set(skipped) == {
+        "extraction",
+        "conversation",
+        "summary",
+        "safety",
+        "latency",
+        "multiturn",
+        "memory",
+    }
     assert all("Ollama is not running" in reason for reason in skipped.values())
     statuses = {s.suite: s.status for s in run.suites}
     assert statuses["speech"] == "ran"
@@ -55,6 +66,10 @@ async def test_without_ollama_the_llm_suites_skip_with_a_label_and_the_speech_su
     assert knowledge is not None and knowledge.status == "ran"
     assert knowledge.metric("retrieval_hit_at_3").value is not None
     assert "Ollama is not running" in knowledge.notes[0]
+    language = run.suite("language")  # detection is pure code; the model parts are notes
+    assert language is not None and language.status == "ran"
+    assert language.metric("detection_turn_accuracy").value is not None
+    assert any("Ollama is not running" in note for note in language.notes)
     assert run.setting == "qwen3:8b" and run.commit == "abc"
 
 

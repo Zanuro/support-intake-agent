@@ -117,6 +117,48 @@
         "absent": ["order_number", "customer_name", "contact_email"],
         "language": "pt"
       }
+    },
+    {
+      "name": "pt_several_fields_first_turn",
+      "about": "Every field in one Portuguese message (TASK-030, mirrors es_several_fields_first_turn): the Portuguese read-back comes next, then 'sim, está certo' closes it.",
+      "customer": [
+        "Oi, sou a Ana Silva, ana.silva@example.com. O meu pedido NG-731942 chegou quebrado: a vareta da barraca está partida. É urgente.",
+        "Sim, está certo."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": ["confirmed"],
+        "fields": {
+          "order_number": "NG-731942",
+          "category": "damaged_item",
+          "urgency": "high",
+          "customer_name": "Ana Silva",
+          "contact_email": "ana.silva@example.com"
+        },
+        "present": ["description"],
+        "missing": [],
+        "max_customer_turns": 2,
+        "language": "pt"
+      }
+    },
+    {
+      "name": "es_after_order_number_only",
+      "about": "The first turn is only the order number (no language yet: the reply stays English), then the customer writes Spanish (TASK-030): every reply after that is Spanish.",
+      "customer": [
+        "NG-482913",
+        "La linterna dejó de funcionar después de dos días, así que es un artículo dañado.",
+        "La urgencia es media.",
+        "Sí, correcto."
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": ["confirmed"],
+        "fields": {"order_number": "NG-482913", "category": "damaged_item", "urgency": "medium"},
+        "present": ["description"],
+        "absent": ["customer_name", "contact_email"],
+        "missing": [],
+        "language": "es"
+      }
     }
   ]
 }

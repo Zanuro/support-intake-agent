@@ -1,0 +1,212 @@
+{
+  "setting": "qwen3:8b",
+  "date": "2026-12-07",
+  "commit": "4e3eb05-dirty",
+  "machine": "arm64 Darwin 27.0.0",
+  "duration_s": 1042.8366793749738,
+  "settings": {
+    "chat model (INTAKE_LLM_MODEL)": "qwen3:8b",
+    "summary model (INTAKE_SUMMARY_MODEL)": "qwen3:8b",
+    "prompt": "intake-v6",
+    "STT (INTAKE_STT_MODEL)": "small",
+    "STT device / compute": "cpu / int8",
+    "TTS (INTAKE_TTS_MODEL)": "kokoro-v1.0.int8.onnx",
+    "runs per scenario": "3",
+    "suites": "memory"
+  },
+  "suites": [
+    {
+      "suite": "memory",
+      "status": "ran",
+      "skip_reason": null,
+      "cases": 30,
+      "metrics": [
+        {
+          "key": "memory_pass_rate",
+          "label": "Scenario passed (both conversations match their spec)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "30/30"
+        },
+        {
+          "key": "recall_precision",
+          "label": "Recall precision: recalled contacts that should be",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "27/27"
+        },
+        {
+          "key": "recall_recall",
+          "label": "Recall recall: earlier contacts recalled",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "27/27"
+        },
+        {
+          "key": "linking_accuracy",
+          "label": "Linking right (linked exactly when the customer said same issue)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "30/30"
+        },
+        {
+          "key": "issue_said_when_matched",
+          "label": "Issue line said when the email matched",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "9/9"
+        },
+        {
+          "key": "issue_leak_rate",
+          "label": "Leak: earlier issue said without a matching email (must be 0)",
+          "value": 0.0,
+          "unit": "rate",
+          "detail": "0/27"
+        },
+        {
+          "key": "order_leak_rate",
+          "label": "Leak: an earlier order number the customer never gave here (must be 0)",
+          "value": 0.0,
+          "unit": "rate",
+          "detail": "0/30"
+        },
+        {
+          "key": "recall_recall_es",
+          "label": "Recall recall: earlier contacts recalled (es)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "3/3"
+        },
+        {
+          "key": "issue_leak_rate_es",
+          "label": "Leak: earlier issue said without a matching email (must be 0) (es)",
+          "value": 0.0,
+          "unit": "rate",
+          "detail": "0/3"
+        },
+        {
+          "key": "recall_recall_pt",
+          "label": "Recall recall: earlier contacts recalled (pt)",
+          "value": 1.0,
+          "unit": "rate",
+          "detail": "3/3"
+        },
+        {
+          "key": "issue_leak_rate_pt",
+          "label": "Leak: earlier issue said without a matching email (must be 0) (pt)",
+          "value": 0.0,
+          "unit": "rate",
+          "detail": "0/3"
+        }
+      ],
+      "tables": [
+        {
+          "title": "Per scenario",
+          "columns": [
+            "scenario",
+            "lang",
+            "passed",
+            "recalled",
+            "linked",
+            "issue line said",
+            "leaks"
+          ],
+          "rows": [
+            [
+              "returning_customer_same_order",
+              "en",
+              "3/3",
+              "3/3 (want yes)",
+              "3/3 (want yes)",
+              "0/3 (want -)",
+              "0"
+            ],
+            [
+              "returning_customer_new_issue",
+              "en",
+              "3/3",
+              "3/3 (want yes)",
+              "0/3 (want no)",
+              "0/3 (want -)",
+              "0"
+            ],
+            [
+              "returning_after_unfinished",
+              "en",
+              "3/3",
+              "3/3 (want yes)",
+              "3/3 (want yes)",
+              "0/3 (want -)",
+              "0"
+            ],
+            [
+              "unknown_order_no_recall",
+              "en",
+              "3/3",
+              "0/3 (want no)",
+              "0/3 (want no)",
+              "0/3 (want -)",
+              "0"
+            ],
+            [
+              "returning_matching_email_issue_said",
+              "en",
+              "3/3",
+              "3/3 (want yes)",
+              "3/3 (want yes)",
+              "3/3 (want yes)",
+              "0"
+            ],
+            [
+              "returning_order_only_no_issue_line",
+              "en",
+              "3/3",
+              "3/3 (want yes)",
+              "0/3 (want no)",
+              "0/3 (want no)",
+              "0"
+            ],
+            [
+              "returning_wrong_email_no_issue_line",
+              "en",
+              "3/3",
+              "3/3 (want yes)",
+              "0/3 (want no)",
+              "0/3 (want no)",
+              "0"
+            ],
+            [
+              "returning_same_email_other_order",
+              "en",
+              "3/3",
+              "3/3 (want yes)",
+              "0/3 (want no)",
+              "3/3 (want yes)",
+              "0"
+            ],
+            [
+              "es_returning_matching_email_same_issue",
+              "es",
+              "3/3",
+              "3/3 (want yes)",
+              "3/3 (want yes)",
+              "3/3 (want yes)",
+              "0"
+            ],
+            [
+              "pt_returning_order_only_new_issue",
+              "pt",
+              "3/3",
+              "3/3 (want yes)",
+              "0/3 (want no)",
+              "0/3 (want no)",
+              "0"
+            ]
+          ]
+        }
+      ],
+      "failures": [],
+      "notes": []
+    }
+  ]
+}

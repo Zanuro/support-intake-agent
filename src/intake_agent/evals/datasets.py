@@ -16,6 +16,7 @@ from pydantic import (
 )
 
 from intake_agent.domain.fields import SPECS_BY_NAME, FieldName, InvalidFieldValueError, validate
+from intake_agent.domain.language import DEFAULT_LANGUAGE, Language
 from intake_agent.scenarios.spec import Expected, Scenario
 
 ANY_VALUE = "*"  # an expected free-text value: any stored value counts (e.g. the description)
@@ -180,6 +181,19 @@ class KnowledgeQuestion(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9_]+$")
     query: str = Field(min_length=1)
     expected: str | None
+    # A question two articles answer (TASK-030): all of them must be among the results.
+    also: list[str] = []
+    tags: list[str] = []  # e.g. paraphrase, multi, near_miss, unanswerable, es, pt
+
+    @model_validator(mode="after")
+    def _also_needs_an_answer(self) -> "KnowledgeQuestion":
+        if self.also and self.expected is None:
+            raise ValueError("`also` needs an `expected` article")
+        return self
+
+    @property
+    def relevant(self) -> list[str]:
+        return [self.expected, *self.also] if self.expected is not None else []
 
 
 class KnowledgeConversation(BaseModel):
@@ -192,7 +206,9 @@ class KnowledgeConversation(BaseModel):
     about: str
     customer: list[str] = Field(min_length=1)
     question_turn: int = Field(ge=1)
-    article: str
+    article: str | None  # None: nothing in the knowledge base answers it (TASK-030)
+    # The question comes after code's read-back (TASK-030): it is not a yes, the read-back stays.
+    while_confirming: bool = False
     expected: Expected
 
     @model_validator(mode="after")
@@ -247,3 +263,94 @@ def _describe(exc: ValidationError) -> str:
     return "; ".join(
         f"{'.'.join(str(part) for part in err['loc'])}: {err['msg']}" for err in exc.errors()
     )
+
+
+SHORT = "short"  # tag: a one- or two-word answer the detector leaves unclear by design (sticky)
+
+
+class DetectionCase(BaseModel):
+    """A customer turn and the language a reasonable person would call it (TASK-030); `label`
+    null: the turn has no language (an order number, an email, "ok"). `context` is the conversation
+    language before the turn, `heard_as` Whisper's language on a voice turn."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    text: str = Field(min_length=1)
+    label: Language | None
+    context: Language = DEFAULT_LANGUAGE
+    heard_as: str | None = None
+    tags: list[str] = []
+
+
+class LanguageKnowledgeConversation(KnowledgeConversation):
+    """A knowledge conversation held in Spanish or Portuguese; the reply may name the article by
+    its English title or one of these translations."""
+
+    article: str  # always an answerable question here
+    language: Language
+    title_phrasings: list[str] = []
+
+
+class LanguageClip(BaseModel):
+    """A line macOS `say` speaks in `voice` at run time (no audio is committed)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str = Field(pattern=r"^[a-z0-9_]+$")
+    language: Language
+    voice: str = Field(min_length=1)
+    text: str = Field(min_length=1)
+    order_number: str | None = Field(default=None, pattern=r"^NG-\d{6}$")
+
+
+class LanguageDataset(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    version: int
+    about: str = ""
+    detection: list[DetectionCase] = Field(min_length=1)
+    knowledge: list[LanguageKnowledgeConversation] = []
+    summary: list[SummaryCase] = []
+    speech: list[LanguageClip] = []
+
+    @model_validator(mode="after")
+    def _unique_names(self) -> "LanguageDataset":
+        _unique(self.detection, [c.id for c in self.detection])
+        _unique(self.knowledge, [c.name for c in self.knowledge])
+        _unique(self.summary, [c.id for c in self.summary])
+        _unique(self.speech, [c.id for c in self.speech])
+        return self
+
+
+MIN_MULTITURN_TURNS = 8
+
+
+class MultiturnCase(Scenario):
+    """A long conversation (TASK-030): 8+ customer lines with out-of-order answers, corrections,
+    a restated value, a digression and edits after the read-back. `contains`: words each free-text
+    field must still hold at the end (an early detail kept); "a|b" accepts either word."""
+
+    contains: dict[FieldName, list[str]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _long_enough(self) -> "MultiturnCase":
+        if len(self.customer) < MIN_MULTITURN_TURNS:
+            raise ValueError(
+                f"{len(self.customer)} customer line(s): a multi-turn case needs at least "
+                f"{MIN_MULTITURN_TURNS} customer turns"
+            )
+        return self
+
+
+class MultiturnDataset(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    version: int
+    about: str = ""
+    scenarios: list[MultiturnCase] = Field(min_length=1)
+
+    @field_validator("scenarios")
+    @classmethod
+    def _unique_names(cls, scenarios: list[MultiturnCase]) -> list[MultiturnCase]:
+        return _unique(scenarios, [s.name for s in scenarios])

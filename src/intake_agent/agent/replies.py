@@ -215,7 +215,8 @@ def recall_line(contact: MemoryEntry, *, today: date, language: str, ask: bool) 
         said = line(Line.RECALL_UNFINISHED, language, when=when, issue=issue)
     else:
         said = line(Line.RECALL_UNFINISHED_BLANK, language, when=when)
-    return f"{said} {line(Line.RECALL_QUESTION, language)}" if ask else said
+    question = Line.RESUME_QUESTION if contact.ticket_id is None else Line.RECALL_QUESTION
+    return f"{said} {line(question, language)}" if ask else said
 
 
 def _when(day: date, today: date, language: str) -> str:

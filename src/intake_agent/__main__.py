@@ -6,6 +6,7 @@ import asyncio
 import logging
 import os
 import sys
+from pathlib import Path
 
 from pydantic import ValidationError
 
@@ -21,6 +22,7 @@ from intake_agent.factory import (
 from intake_agent.knowledge import KnowledgeBaseError
 from intake_agent.llm import BadModelResponseError, ChatModelError, ChatModelTimeoutError
 from intake_agent.memory import MemorySettingsError
+from intake_agent.session import InvalidDraftError
 from intake_agent.speech import SpeechError
 
 EXIT_NOT_SAVED = 1
@@ -29,7 +31,7 @@ EXIT_INTERRUPTED = 130  # shell convention for Ctrl-C
 
 
 def main(argv: list[str] | None = None) -> int:
-    voice = _parse(argv).voice
+    args = _parse(argv)
     try:
         settings = Settings()
     except ValidationError as exc:
@@ -39,7 +41,17 @@ def main(argv: list[str] | None = None) -> int:
         level=settings.log_level, stream=sys.stderr, format="%(levelname)s %(name)s: %(message)s"
     )
     try:
-        record, saved_to = asyncio.run(_converse(settings, voice=voice))
+        resume = None
+        if args.resume is not None:
+            try:
+                resume = ConversationRecord.model_validate_json(args.resume.read_bytes())
+            except (OSError, ValidationError):
+                print("Choose a readable conversation JSON file.", file=sys.stderr)
+                return EXIT_STARTUP_ERROR
+        record, saved_to = asyncio.run(_converse(settings, voice=args.voice, resume=resume))
+    except InvalidDraftError as exc:
+        print(str(exc), file=sys.stderr)
+        return EXIT_STARTUP_ERROR
     except StartupError as exc:
         print(f"Cannot start: {_startup_problem(exc.cause, settings)}", file=sys.stderr)
         return EXIT_STARTUP_ERROR
@@ -77,16 +89,21 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--voice", action="store_true", help="talk instead of typing (push-to-talk)"
     )
+    parser.add_argument(
+        "--resume", type=Path, help="continue an unfinished local conversation JSON file"
+    )
     return parser.parse_args(argv)
 
 
-async def _converse(settings: Settings, *, voice: bool) -> tuple[ConversationRecord, str | None]:
+async def _converse(
+    settings: Settings, *, voice: bool, resume: ConversationRecord | None = None
+) -> tuple[ConversationRecord, str | None]:
     """Voice checks its audio and speech models first: a missing microphone fails fast. Voice on
     Ollama also warms the chat model up before the greeting (TASK-032)."""
     channel = await open_voice_channel(settings) if voice else make_text_channel()
     warm_up = voice and settings.llm_provider == "ollama"  # a hosted model has nothing to load
     async with open_session_runner(settings, warm_up=warm_up) as runner:
-        record = await runner.run(channel)
+        record = await runner.run(channel, resume=resume)
         return record, runner.saved_to
 
 

@@ -54,7 +54,7 @@ The expanded detector identified 60 of 69 held-out utterances correctly, includi
 | Speech recognition and read-back | Improve natural spoken email recognition and browser email spelling. Localize Spanish and Portuguese letter names when spelling ticket IDs. Improve digit recognition so fewer customers need to repeat an incomplete number. Exercise hands-free interruption on a physical microphone in a noisy room. |
 | Voice latency and phone support | Evaluate neural voice-activity detection in noisy rooms and add a real-time telephony adapter if phone calls are required. The local terminal already supports provisional transcripts, streamed Ollama output and interruption with headphones. |
 | Knowledge answers | Assess hybrid keyword and semantic retrieval on a larger independent set. Add a runtime check for numbers unsupported by the retrieved passages. The evaluation harness already checks for them. |
-| Customer continuity | Offer to reopen an unfinished ticket with its collected fields. Add frustration detection and escalation. Returning customers can already identify and link an earlier issue. |
+| Customer continuity | Add frustration detection and escalation. Returning customers can already identify and link an earlier issue. |
 | Operations and measurement | Repeat end-to-end measurements against the hosted provider and across multiple local runs. Add per-stage traces, alerts on degraded service, clearer daily-quota messages, and shared database connections within each request. Evaluate external record storage and dedicated speech workers if traffic warrants them. |
 
 ## Historical evaluation results

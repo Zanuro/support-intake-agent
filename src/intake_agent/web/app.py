@@ -21,9 +21,11 @@ from pydantic import BaseModel, Field, SecretStr
 from intake_agent import session_token
 from intake_agent.channels import Utterance
 from intake_agent.clock import Clock
+from intake_agent.domain.language import Language
 from intake_agent.domain.record import ChannelKind, ConversationRecord, ErrorStage, SttInfo
+from intake_agent.domain.ticket import ProposedValues
 from intake_agent.error_log import record_error
-from intake_agent.session import SessionRunner, SessionSnapshot, SessionStep
+from intake_agent.session import InvalidDraftError, SessionRunner, SessionSnapshot, SessionStep
 from intake_agent.speech import RecordedAudio, RecordingToText, SpeechError, Transcript
 from intake_agent.storage.port import StorageError
 from intake_agent.web.bot_check import BotCheck, NoBotCheck, Verdict
@@ -130,6 +132,8 @@ def client_address(request: Request) -> str:
 class StartRequest(BaseModel):
     # The Turnstile widget's token, when bot protection is on (TASK-033).
     turnstile_token: str | None = Field(default=None, max_length=4096)
+    resume_fields: ProposedValues | None = None
+    language: Language = Language.EN
 
 
 class EndRequest(BaseModel):
@@ -252,7 +256,15 @@ class _Conversations:
         archived = self._services.archived_runner
         async with (archived or self._services.open_runner)() as runner:
             models = {"stt": self._services.recogniser.model_id}
-            step = await runner.start(ChannelKind.TEXT, models=models)
+            try:
+                step = await runner.start(
+                    ChannelKind.TEXT,
+                    models=models,
+                    resume_fields=body.resume_fields if body else None,
+                    language=body.language if body else Language.EN,
+                )
+            except InvalidDraftError as exc:
+                raise RequestRefusedError(HTTP_BAD_REQUEST, "invalid_draft", str(exc)) from exc
         step.snapshot.archive_events = archived is not None
         return self._respond(step, None, notes)
 

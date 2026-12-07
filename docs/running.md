@@ -277,3 +277,8 @@ message text, order numbers, emails or the client IP (the same rule as `errors[]
   `printf '<dsn>' | vercel env add SENTRY_DSN production --sensitive` → `make deploy`. Check by
   looking for the "error reporting to Sentry is on" log line after the next cold start. The SDK sends
   events from a background thread, so an unreachable Sentry never delays a request.
+
+
+### Resume an unfinished ticket
+
+When the agent recognizes an unfinished case, it asks whether to continue. Confirming restores the saved category and urgency where the new ticket still lacks them. The 30-day recall note contains only limited details. To restore all fields, choose **Resume from JSON** and select your downloaded unfinished record. The browser sends the draft fields and language. The server validates the values and asks for the next missing detail or reads back a complete draft for fresh confirmation. The terminal accepts the same file with `uv run python -m intake_agent --resume path/to/record.json`, including with `--voice`.

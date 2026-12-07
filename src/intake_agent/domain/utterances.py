@@ -90,6 +90,17 @@ _NEW_WORDS = _words(
 _NEGATIONS = _words("no,not,nope,isnt,nao")
 
 
+_RESUME_VERBS = _words("continue,resume,continuar,retomar,retome,continuemos")
+_RESUME_FILLER = _words(
+    "the,this,it,is,its,issue,case,ticket,problem,please,el,la,o,problema,por,favor"
+)
+
+
+def resume_consent_only(utterance: str) -> bool:
+    words = set(phrase_key(utterance).split())
+    return bool(words) and words <= (_YES_WORDS | _SAME_WORDS | _RESUME_VERBS | _RESUME_FILLER)
+
+
 def same_issue_answer(utterance: str) -> bool | None:
     """True for 'yes, same issue' / 'it's still broken'; False for 'no, something new' / 'not the
     same'; None when the message doesn't answer the question (a question back, or a new
@@ -98,7 +109,7 @@ def same_issue_answer(utterance: str) -> bool | None:
         return None
     words = set(phrase_key(utterance).split())
     negated = bool(words & _NEGATIONS)
-    if words & _SAME_WORDS:
+    if words & (_SAME_WORDS | _RESUME_VERBS):
         return not negated
     if words & _NEW_WORDS:
         return False

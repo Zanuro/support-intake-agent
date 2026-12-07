@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from intake_agent import __version__
 from intake_agent.agent import PROMPT_VERSION, IntakeAgent, Line, Summariser, TurnOutcome, line
+from intake_agent.agent.messages import field_words
 from intake_agent.agent.problems import ProblemKind, TurnProblem
 from intake_agent.agent.replies import closing_line, read_back, recall_line
 from intake_agent.agent.summariser import interrupted_summary
@@ -42,10 +43,11 @@ from intake_agent.domain.record import (
     SttInfo,
     Turn,
 )
-from intake_agent.domain.ticket import TicketDraft, missing, to_ticket
+from intake_agent.domain.ticket import ProposedValues, TicketDraft, apply, missing, to_ticket
 from intake_agent.domain.utterances import (
     is_farewell,
     repair_spoken_order,
+    resume_consent_only,
     same_issue_answer,
 )
 from intake_agent.error_log import record_error
@@ -59,6 +61,10 @@ SAVE_FAILED = line(Line.SAVE_FAILED, DEFAULT_LANGUAGE)
 OUTPUT_CLOSED = "output_closed"
 CORRECTION_SAVED_BY_CODE = "correction_saved_by_code"  # TASK-025 / 031, INFO
 SAVED_TO_FALLBACK = line(Line.SAVED_TO_FALLBACK, DEFAULT_LANGUAGE)
+
+
+class InvalidDraftError(ValueError):
+    """Customer-supplied ticket fields could not be restored."""
 
 
 class SessionClosedError(Exception):
@@ -139,18 +145,56 @@ class SessionRunner:
         return self._keeper.saved_to
 
     async def start(
-        self, kind: ChannelKind, models: Mapping[str, str] | None = None
+        self,
+        kind: ChannelKind,
+        models: Mapping[str, str] | None = None,
+        *,
+        resume_fields: ProposedValues | None = None,
+        language: str = DEFAULT_LANGUAGE,
     ) -> SessionStep:
         """Open a conversation: the greeting and the snapshot to pass to the first `step`.
         `models` are the channel's own models (e.g. speech), recorded in the metadata."""
         replies = _CollectedReplies()
         record = self._new_record(kind, models or {})
         self._keeper = RecordKeeper(self._repository, self._fallback_repository, self._clock)
-        await self._agent_says(replies, record, GREETING)
+        state = await self._opening(replies, record, resume_fields, language)
         return SessionStep(
             replies=replies.sent,
-            snapshot=self._snapshot(record, IntakeState(caps=self._caps)),
+            snapshot=self._snapshot(record, state),
         )
+
+    async def _opening(
+        self,
+        channel: _ReplySink,
+        record: ConversationRecord,
+        fields: ProposedValues | None,
+        language: str,
+    ) -> IntakeState:
+        if fields is None:
+            await self._agent_says(channel, record, GREETING)
+            return IntakeState(caps=self._caps)
+        values = fields.model_dump(exclude_none=True)
+        if not values or any(len(value) > 1000 for value in values.values()):
+            raise InvalidDraftError("Choose an unfinished record with valid ticket fields.")
+        draft, results = apply(TicketDraft(), fields)
+        if not all(r.accepted for r in results):
+            raise InvalidDraftError("The saved fields failed validation. Start a new ticket.")
+        record.language = language
+        submitted = "\n".join(f"{key}: {value}" for key, value in values.items())
+        state = IntakeState(
+            caps=self._caps,
+            heard=(submitted,),
+            draft=draft,
+            phase=Phase.COLLECTING if missing(draft) else Phase.CONFIRMING,
+        )
+        record.field_events = [
+            FieldEvent(turn=0, field=r.field, proposed=r.proposed, accepted=True) for r in results
+        ]
+        _sync(record, state)
+        customer = await self._append(record, Speaker.CUSTOMER, submitted, language=language)
+        reply, state = _continue_draft(state, language)
+        await self._agent_says(channel, record, reply, reply_to=customer)
+        return state
 
     async def step(self, snapshot: SessionSnapshot, utterance: Utterance | str) -> SessionStep:
         """One customer turn: the agent's replies (an answer, the read-back, or the closing line)
@@ -192,14 +236,24 @@ class SessionRunner:
         )
         return snapshot.record.model_copy(deep=True), snapshot.state
 
-    async def run(self, channel: Channel) -> ConversationRecord:
+    async def run(
+        self, channel: Channel, *, resume: ConversationRecord | None = None
+    ) -> ConversationRecord:
         """Hold one conversation; the record is saved after every turn and once more at the end."""
         record = self._new_record(channel.kind, channel.models)
         state = IntakeState(caps=self._caps)
         self._keeper = RecordKeeper(self._repository, self._fallback_repository, self._clock)
+        fields = None
+        if resume is not None:
+            if resume.ticket is not None or resume.status.value == "complete":
+                raise InvalidDraftError("This ticket was already submitted.")
+            fields = ProposedValues.model_validate(resume.draft.model_dump())
+            record.previous_conversation_ids = [resume.conversation_id]
         output_open = True
         try:
-            await self._agent_says(channel, record, GREETING)
+            state = await self._opening(
+                channel, record, fields, resume.language if resume else DEFAULT_LANGUAGE
+            )
             while not state.closed:
                 incoming = await channel.receive()
                 self._channel_problems(channel, record)
@@ -217,7 +271,9 @@ class SessionRunner:
             output_open = False
             self._output_closed(record, state, exc)
         finally:
-            interrupted = await self._finish(channel, record, output_open=output_open)
+            interrupted = record.close_reason is not None and await self._finish(
+                channel, record, output_open=output_open
+            )
             if interrupted:  # saved first, then let Ctrl-C end the program
                 raise asyncio.CancelledError
         return record
@@ -301,6 +357,35 @@ class SessionRunner:
             return await self._close(channel, record, state.submit(), reply_to=customer_turn)
         answered_recall = _read_recall_answer(record, text)
         before = state.draft
+        recall = record.recall
+        if (
+            answered_recall
+            and recall
+            and recall.same_issue
+            and recall.contacts[0].ticket_id is None
+        ):
+            contact = recall.contacts[0]
+            state, restored = state.update(
+                ProposedValues(
+                    category=contact.category if state.draft.category is None else None,
+                    urgency=contact.urgency if state.draft.urgency is None else None,
+                )
+            )
+            record.field_events.extend(
+                FieldEvent(
+                    turn=customer_turn.index,
+                    field=r.field,
+                    proposed=r.proposed,
+                    accepted=r.accepted,
+                    reason_code=r.reason_code,
+                )
+                for r in restored
+            )
+            if resume_consent_only(text):
+                reply, state = _continue_draft(state, record.language)
+                _sync(record, state)
+                await self._agent_says(channel, record, reply, reply_to=customer_turn)
+                return state
         confirming = state.phase is Phase.CONFIRMING  # a read-back stands for this answer
         outcome = await self._agent.respond(
             state,
@@ -610,3 +695,10 @@ def _apply_outcome(record: ConversationRecord, outcome: TurnOutcome, turn_index:
 
 def _milliseconds_between(start: datetime, end: datetime) -> int:
     return round((end - start).total_seconds() * 1000)
+
+
+def _continue_draft(state: IntakeState, language: str) -> tuple[str, IntakeState]:
+    if not state.missing:
+        return read_back(state.draft, language), state.read_back_given()
+    question = field_words(state.missing[0], language).question
+    return f"{line(Line.RESTORED, language)} {question}", state

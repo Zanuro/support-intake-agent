@@ -337,3 +337,5 @@ exception or reason code, and an `errors[]` entry when a conversation exists.
 | Eval: a whole suite crashes | — | suite reported `Crashed: …`; the next suite runs |
 | Eval: bad or unreadable dataset / record file | `Bad dataset <file>: <json path>: <problem>` (or `Cannot read the dataset …`) | nothing measured, exit 2 |
 | Ctrl-C while recording / Ctrl-D at the voice prompt | microphone closed, goodbye line | `abandoned`, saved (same as text) |
+
+Unfinished cases reuse category and urgency from existing recall notes after customer consent. Full drafts come from a customer-selected JSON file and pass through field validation. The browser sends only the fields and language and starts a fresh conversation.

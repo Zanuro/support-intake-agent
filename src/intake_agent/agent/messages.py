@@ -64,6 +64,8 @@ class Line(StrEnum):
     RECALL_TICKET_SHORT = "recall_ticket_short"  # TASK-024: no issue line without the email
     RECALL_UNFINISHED = "recall_unfinished"
     RECALL_UNFINISHED_BLANK = "recall_unfinished_blank"
+    RESUME_QUESTION = "resume_question"
+    RESTORED = "restored"
     RECALL_QUESTION = "recall_question"
     WHEN_TODAY = "when_today"
     WHEN_DATE = "when_date"
@@ -280,6 +282,16 @@ CATALOG: Mapping[Line, Mapping[Language, str]] = {
         EN: "I see you contacted us {when}, but that request wasn't finished.",
         ES: "Veo que nos contactó {when}, pero esa solicitud no se terminó.",
         PT: "Vejo que você falou com a gente {when}, mas essa solicitação não foi concluída.",
+    },
+    Line.RESUME_QUESTION: {
+        EN: "Continue the same issue using the saved ticket fields, or start something new?",
+        ES: "¿Quiere continuar el mismo problema con los datos guardados o empezar uno nuevo?",
+        PT: "Quer continuar o mesmo problema com os dados salvos ou começar um novo?",
+    },
+    Line.RESTORED: {
+        EN: "I've restored the saved ticket fields.",
+        ES: "He recuperado los datos guardados de la solicitud.",
+        PT: "Recuperei os dados salvos da solicitação.",
     },
     Line.RECALL_QUESTION: {
         EN: "Is this about the same issue, or something new?",

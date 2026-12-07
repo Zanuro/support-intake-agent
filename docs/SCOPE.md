@@ -39,7 +39,7 @@ Derived per conversation: `language`, `sentiment` / frustration level, `summary`
 ### Core (must ship)
 
 Status after PRD 001 (TASK-011): all core items shipped; where each is satisfied is mapped in
-[README → Requirements coverage](../README.md#requirements-coverage).
+[README → Requirements coverage](evaluation-notes.md#requirements-coverage).
 
 - [x] **C1 Natural conversation** — multi-turn dialogue, one question at a time, handles answers that
       carry several fields at once or arrive out of order.

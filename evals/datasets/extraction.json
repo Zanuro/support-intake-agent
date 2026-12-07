@@ -448,7 +448,7 @@
         "description"
       ],
       "expected": {
-        "description": "*"
+        "description": "The left strap of my daypack started fraying after one hike and now the buckle has fallen off."
       },
       "ignore": [
         "category"

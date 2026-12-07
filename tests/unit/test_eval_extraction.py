@@ -71,7 +71,7 @@ async def test_each_case_is_one_first_turn_through_the_agent_and_scores_come_per
     )
     cases = dataset(
         case(id="right", utterance="My order is NG-482913", expected={"order_number": "NG-482913"}),
-        case(id="wrong", utterance="It's urgent", expected={"urgency": "high"}),
+        case(id="wrong", utterance="I leave tomorrow", expected={"urgency": "high"}),
     )
 
     result = await run_extraction(cases, Settings(), open_models=models_from(scripted))

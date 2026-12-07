@@ -246,6 +246,11 @@ class IntakeState(BaseModel):
                 Refusal.NOT_READ_BACK,
                 "the ticket has not been read back to the customer yet",
             )
+        for name, value in stated_values(self.utterance).items():
+            if getattr(self.draft, name.value) != value:
+                raise SubmitRefusedError(
+                    Refusal.CHANGED_SINCE_READ_BACK, "Save the stated value before submitting."
+                )
         if self._required_changed:  # an optional value added with the yes needs no read-back
             raise SubmitRefusedError(
                 Refusal.CHANGED_SINCE_READ_BACK,

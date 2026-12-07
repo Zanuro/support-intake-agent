@@ -4,6 +4,7 @@ A clear yes gates `submit_ticket`; a plain goodbye closes the conversation witho
 Word lists include a few Spanish/Portuguese words (accents are stripped first). Pure code.
 """
 
+import re
 from collections.abc import Callable
 
 from intake_agent.domain.fields import (
@@ -129,7 +130,9 @@ def stated_urgency(utterance: str) -> str | None:
     if "?" in utterance:
         return None
     words = phrase_key(utterance).split()
-    if not set(words) & _URGENCY_FIELD_WORDS:
+    if not set(words) & _URGENCY_FIELD_WORDS and not re.search(
+        r"\b(?:keep|make) it (?:low|medium|high|critical)\b", phrase_key(utterance)
+    ):
         return None
     levels = {
         _URGENCY_LEVELS[word]
@@ -166,11 +169,11 @@ def stated_category(utterance: str) -> str | None:
     if "?" in utterance:
         return None
     key = phrase_key(utterance)
-    if not any(f" {phrase} " in f" {key} " for phrase in _CATEGORY_FIELD_PHRASES):
-        return None
     words = key.split()
     hits = category_mentions(key)
     negated = [(start, end) for start, end, _ in hits if _negated(words, start)]
+    if not negated and not any(f" {p} " in f" {key} " for p in _CATEGORY_FIELD_PHRASES):
+        return None
     categories = {
         category.value
         for start, end, category in hits
@@ -188,8 +191,37 @@ def stated_email(utterance: str) -> str | None:
     return found.pop() if len(found) == 1 else None
 
 
+_ORDER = re.compile(r"\bNG-\d{6}\b", re.I)
+_NAME_INTRO = re.compile(r"\b(?:my name is|me llamo|meu nome [eé]|mi nombre es|me chamo)\s+", re.I)
+_NAME = re.compile(r"[^\W\d_]+(?:[\u2019'-][^\W\d_]+)*(?: [^\W\d_]+(?:[\u2019'-][^\W\d_]+)*){0,3}")
+
+
+def repair_spoken_order(text: str, language: str | None) -> str:
+    """Repair known es/pt recogniser prefix slips only when all six digits are present."""
+    if language not in {"es", "pt"}:
+        return text
+    return re.sub(r"\b(?:mg|g)[ -]?(\d{6})\b", r"NG-\1", text, flags=re.I)
+
+
+def stated_order(utterance: str) -> str | None:
+    orders = set(_ORDER.findall(utterance.upper()))
+    return orders.pop() if len(orders) == 1 and "?" not in utterance else None
+
+
+def stated_name(utterance: str) -> str | None:
+    parts = _NAME_INTRO.split(utterance)
+    if len(parts) != 2 or "?" in utterance:
+        return None
+    candidate = re.split(
+        r"[,.;:!?]|\s+(?:and|y|e|my order|for order)\s+", parts[1], maxsplit=1, flags=re.I
+    )[0].strip()
+    return candidate if _NAME.fullmatch(candidate) else None
+
+
 # Values a customer can state explicitly enough for code to save them when the model doesn't.
 _STATED_READERS: tuple[tuple[FieldName, Callable[[str], str | None]], ...] = (
+    (FieldName.ORDER_NUMBER, stated_order),
+    (FieldName.CUSTOMER_NAME, stated_name),
     (FieldName.CATEGORY, stated_category),
     (FieldName.URGENCY, stated_urgency),
     (FieldName.CONTACT_EMAIL, stated_email),

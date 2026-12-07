@@ -75,7 +75,7 @@ def silent_browser(playwright: Playwright, tmp_path_factory) -> Iterator[Browser
 def hands_free_chat(browser: Browser, server: Server, *, allowed: bool = True) -> Chat:
     context = browser.new_context(permissions=["microphone"] if allowed else [])
     chat = new_chat(context, server).open()
-    chat.page.locator("#hands-free").check()  # the click the browser needs before listening
+    chat.page.locator("#hands-free").click()  # permission denial immediately unchecks it
     return chat
 
 

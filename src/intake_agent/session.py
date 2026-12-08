@@ -350,20 +350,42 @@ class SessionRunner:
     async def _handle(
         self, channel: _ReplySink, record: ConversationRecord, state: IntakeState, said: Utterance
     ) -> IntakeState:
-        text = said.text
+        """One customer turn, in three stages (docs/architecture.md §3a): the turn is recorded;
+        code answers it when no model call is needed; otherwise the model takes the turn, and
+        code's backstops and reply follow."""
+        customer_turn, state = await self._begin_turn(record, state, said)
+        state, answered = await self._answer_without_model(channel, record, state, customer_turn)
+        if answered:
+            return state
+        return await self._model_turn(channel, record, state, customer_turn)
+
+    async def _begin_turn(
+        self, record: ConversationRecord, state: IntakeState, said: Utterance
+    ) -> tuple[Turn, IntakeState]:
+        """The customer's words go into the transcript (with the conversation language, which an
+        unclear turn keeps), and the intake state starts a turn on them, a spoken order number
+        repaired ("N G 4 8 2…")."""
         heard_as = said.stt.language if said.stt is not None else None
-        shown = turn_language(text, heard_as=heard_as)  # None when the turn isn't clear
+        shown = turn_language(said.text, heard_as=heard_as)  # None when the turn isn't clear
         record.language = shown or record.language  # sticky: an unclear turn keeps it
         customer_turn = await self._append(
-            record, Speaker.CUSTOMER, text, stt=said.stt, language=shown
+            record, Speaker.CUSTOMER, said.text, stt=said.stt, language=shown
         )
-        text = repair_spoken_order(text, heard_as)
-        state = state.begin_turn(text)
+        return customer_turn, state.begin_turn(repair_spoken_order(said.text, heard_as))
+
+    async def _answer_without_model(
+        self, channel: _ReplySink, record: ConversationRecord, state: IntakeState, customer: Turn
+    ) -> tuple[IntakeState, bool]:
+        """Turns code answers itself, checked in this order: a request for a person, or a yes to
+        the offer of one (review requested); a no to that offer (back to the ticket); frustration
+        with the chat (the offer); a goodbye; a plain yes to the read-back (submitted). True when
+        code answered; else the state goes on to the model (an unanswered offer is withdrawn)."""
+        text = state.utterance
         intent = review_intent(text, state.heard[:-1])
         answer = review_answer(text) if state.review_offered else None
         if intent is ReviewIntent.REQUEST or answer is True:
-            state = self._stated_correction(record, state, turn=customer_turn.index)
-            return await self._request_review(channel, record, state, customer_turn)
+            state = self._stated_correction(record, state, turn=customer.index)
+            return await self._request_review(channel, record, state, customer), True
         if state.review_offered:
             state = state.model_copy(update={"review_offered": False})
             if answer is False:
@@ -373,52 +395,34 @@ class SessionRunner:
                 else:
                     reply = read_back(state.draft, record.language)
                     state = state.read_back_given()
-                await self._agent_says(channel, record, reply, reply_to=customer_turn)
-                return state
+                await self._agent_says(channel, record, reply, reply_to=customer)
+                return state, True
         if (
             intent is ReviewIntent.FRUSTRATION
             and state.customer_turns < state.caps.max_customer_turns
         ):
-            state = self._stated_correction(record, state, turn=customer_turn.index)
+            state = self._stated_correction(record, state, turn=customer.index)
             state = state.model_copy(update={"review_offered": True, "answers_read_back": False})
-            await self._agent_says(
-                channel, record, line(Line.REVIEW_OFFER, record.language), reply_to=customer_turn
-            )
-            return state
+            offer = line(Line.REVIEW_OFFER, record.language)
+            await self._agent_says(channel, record, offer, reply_to=customer)
+            return state, True
         if is_farewell(text):  # no model call needed to hear a plain goodbye
-            return await self._close(channel, record, state.end(EndReason.CUSTOMER_LEFT))
+            return await self._close(channel, record, state.end(EndReason.CUSTOMER_LEFT)), True
         if state.confirmed_by_reply:  # a plain yes to the read-back: no model call needed
-            return await self._close(channel, record, state.submit(), reply_to=customer_turn)
-        answered_recall = _read_recall_answer(record, text)
+            return await self._close(channel, record, state.submit(), reply_to=customer), True
+        return state, False
+
+    async def _model_turn(
+        self, channel: _ReplySink, record: ConversationRecord, state: IntakeState, customer: Turn
+    ) -> IntakeState:
+        """A turn the model takes. An answer to "same issue or new?" is read first: the same
+        unfinished case gets its category and urgency back, and a bare consent is answered by
+        code. Then the model's tool loop, code's backstops, and the reply."""
         before = state.draft
-        recall = record.recall
-        if (
-            answered_recall
-            and recall
-            and recall.same_issue
-            and recall.contacts[0].ticket_id is None
-        ):
-            contact = recall.contacts[0]
-            state, restored = state.update(
-                ProposedValues(
-                    category=contact.category if state.draft.category is None else None,
-                    urgency=contact.urgency if state.draft.urgency is None else None,
-                )
-            )
-            record.field_events.extend(
-                FieldEvent(
-                    turn=customer_turn.index,
-                    field=r.field,
-                    proposed=r.proposed,
-                    accepted=r.accepted,
-                    reason_code=r.reason_code,
-                )
-                for r in restored
-            )
-            if resume_consent_only(text):
-                reply, state = _continue_draft(state, record.language)
-                _sync(record, state)
-                await self._agent_says(channel, record, reply, reply_to=customer_turn)
+        answered_recall = _read_recall_answer(record, state.utterance)
+        if answered_recall:
+            state, answered = await self._resume_recalled(channel, record, state, customer)
+            if answered:
                 return state
         confirming = state.phase is Phase.CONFIRMING  # a read-back stands for this answer
         outcome = await self._agent.respond(
@@ -431,27 +435,87 @@ class SessionRunner:
             if isinstance(channel, _VoicePreview)
             else None,
         )
-        _apply_outcome(record, outcome, turn_index=customer_turn.index)
+        state = self._backstops(record, outcome, customer, confirming, answered_recall)
+        return await self._respond(channel, record, state, outcome, customer, before)
+
+    async def _resume_recalled(
+        self, channel: _ReplySink, record: ConversationRecord, state: IntakeState, customer: Turn
+    ) -> tuple[IntakeState, bool]:
+        """The same issue as an unfinished earlier case (no ticket yet): its category and urgency
+        come back through the validated update. A message that only consents ("sí, continuemos")
+        gets code's next question or the read-back; True when code answered."""
+        recall = record.recall
+        if not (recall and recall.same_issue and recall.contacts[0].ticket_id is None):
+            return state, False
+        contact = recall.contacts[0]
+        state, restored = state.update(
+            ProposedValues(
+                category=contact.category if state.draft.category is None else None,
+                urgency=contact.urgency if state.draft.urgency is None else None,
+            )
+        )
+        record.field_events.extend(
+            FieldEvent(
+                turn=customer.index,
+                field=r.field,
+                proposed=r.proposed,
+                accepted=r.accepted,
+                reason_code=r.reason_code,
+            )
+            for r in restored
+        )
+        if not resume_consent_only(state.utterance):
+            return state, False
+        reply, state = _continue_draft(state, record.language)
+        _sync(record, state)
+        await self._agent_says(channel, record, reply, reply_to=customer)
+        return state, True
+
+    def _backstops(
+        self,
+        record: ConversationRecord,
+        outcome: TurnOutcome,
+        customer: Turn,
+        confirming: bool,
+        answered_recall: bool,
+    ) -> IntakeState:
+        """The model's turn into the record, then code's backstops: a value the customer stated
+        that the model left unsaved is saved (TASK-025); a clear yes to the read-back the model
+        left unsubmitted submits (TASK-031); the turn's caps are counted."""
+        _apply_outcome(record, outcome, turn_index=customer.index)
         for problem in outcome.problems:
             self._turn_problem(record, problem)
         call_cap_hit = any(p.kind is ProblemKind.LLM_CALL_CAP_EXCEEDED for p in outcome.problems)
         state = outcome.state
         if not (outcome.model_busy or outcome.model_failed):
-            state = self._stated_correction(record, state, turn=customer_turn.index)
-            # A clear yes the model's turn left unsubmitted (TASK-031): a question it answered
-            # from the knowledge base is said first, and the ticket read back again.
+            state = self._stated_correction(record, state, turn=customer.index)
+            # A question it answered from the knowledge base is said first, and the ticket read
+            # back again.
             if confirming and not state.closed and state.confirmed_by_yes and not outcome.lookups:
                 state = state.submit()
-        state = state.end_turn(
+        return state.end_turn(
             call_cap_hit=call_cap_hit,
             model_failed=outcome.model_failed,
             model_busy=outcome.model_busy,
             answered_question=bool(outcome.lookups),
             answered_recall=answered_recall,
         )
+
+    async def _respond(
+        self,
+        channel: _ReplySink,
+        record: ConversationRecord,
+        state: IntakeState,
+        outcome: TurnOutcome,
+        customer: Turn,
+        before: TicketDraft,
+    ) -> IntakeState:
+        """What the customer hears after the model's turn: the closing line when it closed; code's
+        offer of a person when the model heard a request or frustration (TASK-054); else the
+        read-back, a recall line or the model's reply (`_reply`)."""
         if state.closed:
-            return await self._close(channel, record, state, reply_to=customer_turn)
-        if outcome.review_offer is not None:  # the model heard a request or frustration (054)
+            return await self._close(channel, record, state, reply_to=customer)
+        if outcome.review_offer is not None:
             state = state.model_copy(update={"review_offered": True, "answers_read_back": False})
             _sync(record, state)
             offer = (
@@ -459,14 +523,12 @@ class SessionRunner:
                 if outcome.review_offer == "asked_for_a_person"
                 else Line.REVIEW_OFFER
             )
-            await self._agent_says(
-                channel, record, line(offer, record.language), reply_to=customer_turn
-            )
+            await self._agent_says(channel, record, line(offer, record.language), reply_to=customer)
             return state
         recalled = await self._recall(record, before=before, after=state.draft)
         reply, state = self._reply(record, state, outcome, recalled)
         _sync(record, state)
-        await self._agent_says(channel, record, reply, reply_to=customer_turn)
+        await self._agent_says(channel, record, reply, reply_to=customer)
         return state
 
     async def _request_review(

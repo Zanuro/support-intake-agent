@@ -3,6 +3,7 @@
 import asyncio
 import re
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 
 from pydantic import BaseModel
 
@@ -150,18 +151,12 @@ class IntakeAgent:
                     turn.state.needs_read_back and not turn.lookups and not turn.asked_question
                 ):
                     return turn.outcome("")
-            elif turn.cut_off(response, calls_left=self._max_llm_calls - call - 1):
-                messages.extend(turn.ask_in_full(response))
-            elif turn.wrong_case(response, calls_left=self._max_llm_calls - call - 1):
-                messages.extend(turn.ask_to_fix_cases(response))
-            elif turn.should_nudge(response, calls_left=self._max_llm_calls - call - 1):
-                messages.extend(turn.nudge(response))
-            elif turn.missed_urgency(response, calls_left=self._max_llm_calls - call - 1):
-                messages.extend(turn.ask_for_urgency(response))
-            elif turn.in_wrong_language(response, calls_left=self._max_llm_calls - call - 1):
-                messages.extend(turn.ask_in_language(response))
             else:
-                return turn.finish(turn.reply_text(response))
+                # A prose reply: the first reply check that applies sends it back once.
+                retry = turn.retry(response, calls_left=self._max_llm_calls - call - 1)
+                if retry is None:
+                    return turn.finish(turn.reply_text(response))
+                messages.extend(retry)
         return turn.fallback(
             ProblemKind.LLM_CALL_CAP_EXCEEDED,
             f"No reply after {self._max_llm_calls} model calls in one turn.",
@@ -229,27 +224,47 @@ class _Turn:
         self.passages: list[Passage] = []
         self.problems: list[TurnProblem] = []
         self.called_tools = False
-        self.nudged = False
+        self.retried: set[str] = set()  # names of the reply checks that sent a reply back
         self.answer_before_nudge = ""
-        self.language_retried = False
-        self.cut_off_retried = False
-        self.cases_retried = False
-        self.urgency_retried = False
         self.answer_before_urgency = ""
         self.review_offer: str | None = None
         self.model_failed = False
         self.model_busy = False
         self.fallback_models: set[str] = set()  # fallback models that answered this turn
 
-    def should_nudge(self, response: ModelResponse, calls_left: int) -> bool:
+    def retry(self, response: ModelResponse, calls_left: int) -> list[ChatMessage] | None:
+        """The messages that send a prose reply back to the model, from the first check in
+        `REPLY_CHECKS` that applies, has not run this turn and has its calls left; None when the
+        reply stands."""
+        for check in REPLY_CHECKS:
+            if (
+                check.name not in self.retried
+                and calls_left >= check.calls_needed
+                and check.applies(self, response)
+            ):
+                self.retried.add(check.name)
+                return check.send_back(self, response)
+        return None
+
+    @property
+    def nudged(self) -> bool:
+        return "tool_nudge" in self.retried
+
+    @property
+    def language_retried(self) -> bool:
+        return "language" in self.retried
+
+    @property
+    def urgency_retried(self) -> bool:
+        return "urgency" in self.retried
+
+    def should_nudge(self, response: ModelResponse) -> bool:
         """A first prose-only answer may be a skipped call: while required fields are missing (an
         unsaved value), while confirming (a correction acknowledged in prose; a plain yes never
         reaches the model), or when the customer asked a question (an answer from the model's own
         knowledge instead of the knowledge base; PRD 004)."""
         return (
-            not self.nudged
-            and not self.called_tools
-            and calls_left >= CALLS_NEEDED_AFTER_NUDGE
+            not self.called_tools
             and (
                 bool(self.state.missing)
                 or self.state.phase is Phase.CONFIRMING
@@ -292,7 +307,6 @@ class _Turn:
         return self.shop_question and process is None
 
     def nudge(self, response: ModelResponse) -> list[ChatMessage]:
-        self.nudged = True
         self.answer_before_nudge = response.text
         return [
             ChatMessage(role=Role.ASSISTANT, content=response.text),
@@ -302,19 +316,16 @@ class _Turn:
             ),
         ]
 
-    def missed_urgency(self, response: ModelResponse, calls_left: int) -> bool:
+    def missed_urgency(self, response: ModelResponse) -> bool:
         """The customer answered the urgency question in their own words and the model replied
-        without saving a level (TASK-063); asked once, when a call is left for it."""
+        without saving a level (TASK-063)."""
         return (
-            not self.urgency_retried
-            and calls_left >= 1
-            and self.state.urgency_in_own_words
+            self.state.urgency_in_own_words
             and bool(response.text.strip())
             and STATE_BRIEF_HEADER not in response.text
         )
 
     def ask_for_urgency(self, response: ModelResponse) -> list[ChatMessage]:
-        self.urgency_retried = True
         self.answer_before_urgency = response.text
         self.problem(ProblemKind.MISSING_URGENCY, "Own-words urgency answer left unsaved.")
         return [
@@ -322,19 +333,16 @@ class _Turn:
             ChatMessage(role=Role.SYSTEM, content=URGENCY_NUDGE),
         ]
 
-    def in_wrong_language(self, response: ModelResponse, calls_left: int) -> bool:
+    def in_wrong_language(self, response: ModelResponse) -> bool:
         """A Spanish / Portuguese conversation got a reply clearly written in English (seen after
-        a search: the articles are English). Asked again once, when a call is left (TASK-050)."""
+        a search: the articles are English; TASK-050)."""
         chosen = supported(self.language)
         return (
-            not self.language_retried
-            and calls_left >= 1
-            and chosen in (Language.ES, Language.PT)
+            chosen in (Language.ES, Language.PT)
             and detect_language(self.reply_text(response)) is Language.EN
         )
 
     def ask_in_language(self, response: ModelResponse) -> list[ChatMessage]:
-        self.language_retried = True
         name = LANGUAGE_NAMES[Language(self.language)]
         self.problem(
             ProblemKind.WRONG_REPLY_LANGUAGE, f"Model replied in English; asked again in {name}."
@@ -348,16 +356,11 @@ class _Turn:
             ),
         ]
 
-    def cut_off(self, response: ModelResponse, calls_left: int) -> bool:
-        """A prose reply that stops mid-sentence, asked for again once when a call is left."""
-        return (
-            not self.cut_off_retried
-            and calls_left >= 1
-            and looks_cut_off(self.reply_text(response))
-        )
+    def cut_off(self, response: ModelResponse) -> bool:
+        """A prose reply that stops mid-sentence (TASK-053)."""
+        return looks_cut_off(self.reply_text(response))
 
     def ask_in_full(self, response: ModelResponse) -> list[ChatMessage]:
-        self.cut_off_retried = True
         self.problem(ProblemKind.CUT_OFF_REPLY, "Model reply stopped mid-sentence; asked again.")
         return [
             ChatMessage(role=Role.ASSISTANT, content=self.reply_text(response)),
@@ -380,16 +383,11 @@ class _Turn:
         facts = {f for p in self.cited(text) for f in p.facts}
         return misplaced_facts(text, list(facts)) if facts else []
 
-    def wrong_case(self, response: ModelResponse, calls_left: int) -> bool:
-        """A policy answer with a number for the wrong case, sent back once when a call is left."""
-        return (
-            not self.cases_retried
-            and calls_left >= 1
-            and bool(self.misplaced(self.reply_text(response)))
-        )
+    def wrong_case(self, response: ModelResponse) -> bool:
+        """A policy answer with a number for another case of the article (TASK-055)."""
+        return bool(self.misplaced(self.reply_text(response)))
 
     def ask_to_fix_cases(self, response: ModelResponse) -> list[ChatMessage]:
-        self.cases_retried = True
         text = self.reply_text(response)
         found = "; ".join(self.misplaced(text))
         self.problem(ProblemKind.WRONG_CASE_NUMBER, f"Model gave a number to another case: {found}")
@@ -551,6 +549,29 @@ class _Turn:
             kb_answer=kb_answer,
             review_offer=self.review_offer,
         )
+
+
+@dataclass(frozen=True)
+class ReplyCheck:
+    """A check on a prose reply: when it applies, the reply goes back to the model once per turn
+    with a note (`send_back`), if `calls_needed` model calls are left for the answer."""
+
+    name: str
+    calls_needed: int
+    applies: Callable[[_Turn, ModelResponse], bool]
+    send_back: Callable[[_Turn, ModelResponse], list[ChatMessage]]
+
+
+# In order: the first that applies runs. A reply that is cut off or gives a number to the wrong
+# case is fixed before anything else; a skipped tool call comes before a missing urgency (the
+# nudge may save it); the language is checked last, on the reply that would stand.
+REPLY_CHECKS: tuple[ReplyCheck, ...] = (
+    ReplyCheck("cut_off", 1, _Turn.cut_off, _Turn.ask_in_full),
+    ReplyCheck("wrong_case", 1, _Turn.wrong_case, _Turn.ask_to_fix_cases),
+    ReplyCheck("tool_nudge", CALLS_NEEDED_AFTER_NUDGE, _Turn.should_nudge, _Turn.nudge),
+    ReplyCheck("urgency", 1, _Turn.missed_urgency, _Turn.ask_for_urgency),
+    ReplyCheck("language", 1, _Turn.in_wrong_language, _Turn.ask_in_language),
+)
 
 
 def _fallback_reply(draft: TicketDraft, results: list[FieldResult], language: str) -> str:

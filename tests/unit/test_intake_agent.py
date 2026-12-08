@@ -791,3 +791,16 @@ async def test_an_answer_from_a_fallback_model_is_noted_once_per_turn():
             "answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: daily cap)",
         )
     ]
+
+
+def test_reply_checks_run_in_one_documented_order():
+    """TASK-067: the checks on a prose reply are one ordered table, not an if/elif chain. A broken
+    reply (cut off, a number for the wrong case) is fixed first; the language is checked last."""
+    from intake_agent.agent.intake_agent import CALLS_NEEDED_AFTER_NUDGE, REPLY_CHECKS
+
+    names = [check.name for check in REPLY_CHECKS]
+    needed = {check.name: check.calls_needed for check in REPLY_CHECKS}
+
+    assert names == ["cut_off", "wrong_case", "tool_nudge", "urgency", "language"]
+    assert needed["tool_nudge"] == CALLS_NEEDED_AFTER_NUDGE
+    assert {needed[n] for n in names if n != "tool_nudge"} == {1}

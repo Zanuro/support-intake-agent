@@ -111,7 +111,7 @@ Four short conversations on the live demo, typed in the browser. They check the 
 
 ### Cut-off replies (TASK-053)
 
-The adapter now reads `finish_reason` and the agent checks the reply text, so a reply that stops mid-sentence is asked for again and never shown. The text check flagged none of 4,122 agent replies in stored test records (TASK-050 to TASK-052 runs and the eval reports). On qwen3:8b, the off-script and urgency-answer scenario sets were rerun after the change: RESULTS_053.
+The adapter now reads `finish_reason` and the agent checks the reply text, so a reply that stops mid-sentence is asked for again and never shown. The text check flagged none of 4,122 agent replies in stored test records (TASK-050 to TASK-052 runs and the eval reports). On qwen3:8b, the off-script and urgency-answer scenario sets were rerun after the change: 23/23 and 25/25, as before, with no `cut_off_reply` entry in any record (the check never fired on a complete reply).
 
 ## Remaining improvements
 

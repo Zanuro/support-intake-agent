@@ -13,6 +13,7 @@ title: Refund policy       # the agent names the article by this title
 category: return_refund    # the ticket category it relates to (or other)
 tags: [refund, money back] # extra search words, boosted like the title
 titles: [Política de reembolso, Política de reembolsos]  # optional: the title as a Spanish / Portuguese reply names it
+facts: [3 business days = inspection, inspección; 5 to 10 business days = bank, banco]  # optional: numbers that depend on a case, with the case's words
 ---
 # Refund policy
 
@@ -22,3 +23,8 @@ Intro paragraph.
 
 Plain facts. Each `##` section is searched as its own passage.
 ```
+
+`facts` (optional): when an article gives different numbers for different cases, list each
+number with the words a reply may name its case by, in English, Spanish and Portuguese. A policy
+answer that gives one case's number to another case is sent back to the model, then replaced by
+"I don't have that information" (TASK-055).

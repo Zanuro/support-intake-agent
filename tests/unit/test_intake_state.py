@@ -511,3 +511,37 @@ def test_multilingual_yes_with_a_new_value_requires_fresh_readback(said, field, 
     corrected, _ = state.save_stated_values()
     assert getattr(corrected.draft, field) == expected
     assert corrected.needs_read_back and not corrected.confirmed_by_yes
+
+
+@pytest.mark.parametrize(
+    ("said", "quoted"),
+    [
+        (  # live demo, 2026-12-08: the hosted model left the order number out of the quote
+            "Hola, mi pedido NG-604219 llegó con la tienda de campaña rota, una varilla partida.",
+            "mi pedido llegó con la tienda de campaña rota, una varilla partida",
+        ),
+        (
+            "my order NG 482913 arrived with a broken zipper",
+            "my order arrived with a broken zipper",
+        ),
+        ("o pedido NG-123456 chegou com o zíper quebrado", "o pedido chegou com o zíper quebrado"),
+    ],
+)
+def test_a_description_quoted_without_the_order_number_is_still_the_customers_words(said, quoted):
+    state, [result] = IntakeState().begin_turn(said).update(propose(description=quoted))
+
+    assert result.accepted and state.draft.description == quoted
+
+
+@pytest.mark.parametrize(
+    "quoted",
+    [
+        "La tienda de campaña llegó rota, con una varilla partida",  # reworded: still refused
+        "mi pedido llegó con la tienda de campaña rota",  # fine: a verbatim part
+    ],
+)
+def test_only_order_number_words_may_be_left_out_of_a_description(quoted):
+    said = "Hola, mi pedido NG-604219 llegó con la tienda de campaña rota, una varilla partida."
+    _, [result] = IntakeState().begin_turn(said).update(propose(description=quoted))
+
+    assert result.accepted == quoted.startswith("mi pedido")

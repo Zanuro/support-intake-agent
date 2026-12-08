@@ -25,6 +25,9 @@ class ProblemKind(StrEnum):
     # Not a failure: an English reply in a Spanish / Portuguese conversation, asked for again in
     # the conversation's language (TASK-050).
     WRONG_REPLY_LANGUAGE = "wrong_reply_language"
+    # A prose reply that stops mid-sentence ("¿En qué puedo ayud"): asked for again in full once,
+    # then replaced by a reply built from state (TASK-053).
+    CUT_OFF_REPLY = "cut_off_reply"
 
 
 class TurnProblem(BaseModel):

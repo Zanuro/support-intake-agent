@@ -94,6 +94,33 @@ async def test_model_that_never_stops_calling_tools_is_cut_off_with_a_fallback_r
     assert [p.kind for p in outcome.problems] == ["llm_call_cap_exceeded"]
 
 
+async def test_a_reply_cut_off_mid_sentence_is_asked_for_again_in_full():
+    """TASK-053: seen live on the fallback model ("Muy bien, gracias. ¿En qué puedo ayud")."""
+    full = "Muy bien, gracias. ¿En qué puedo ayudarle? ¿Me dice su número de pedido?"
+    model = FakeChatModel(
+        [ModelResponse(text="Muy bien, gracias. ¿En qué puedo ayud"), ModelResponse(text=full)]
+    )
+
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "¿qué tal?"), language="es")
+
+    assert outcome.reply == full
+    assert [p.kind for p in outcome.problems] == ["cut_off_reply"]
+    asked_again = model.requests[1]
+    assert asked_again[-2].role == Role.ASSISTANT
+    assert asked_again[-1].role == Role.SYSTEM and "cut off" in asked_again[-1].content
+
+
+async def test_a_reply_cut_off_twice_is_replaced_by_a_fallback_reply_built_from_state():
+    model = FakeChatModel([ModelResponse(text="Thanks! Before we go on, tell me the")] * 3)
+
+    outcome = await IntakeAgent(model).respond(said(TicketDraft(), "hi, are you a bot?"))
+
+    assert "order number" in outcome.reply
+    assert "Before we go on" not in outcome.reply
+    assert len(model.requests) == 2
+    assert [p.kind for p in outcome.problems] == ["cut_off_reply", "cut_off_reply"]
+
+
 async def test_empty_model_reply_is_replaced_by_a_fallback_reply_built_from_state():
     model = FakeChatModel([ModelResponse(text="   ")])
 

@@ -109,6 +109,10 @@ Four short conversations on the live demo, typed in the browser. They check the 
 - While the main model was rate-limited, the fallback `openai/gpt-oss-20b` answered. Two of its replies were cut off mid-word, and it once sent `"urgency": "?"`, which the provider rejected against the new `enum` and the app handled as a malformed call. The same small talk later got complete replies from the main model. The adapter does not read the provider's `finish_reason`, so a reply stopped early is not yet detected.
 - The fourth conversation hit the demo's shared AI quota and got the rate-limit message, so testing stopped there.
 
+### Cut-off replies (TASK-053)
+
+The adapter now reads `finish_reason` and the agent checks the reply text, so a reply that stops mid-sentence is asked for again and never shown. The text check flagged none of 4,122 agent replies in stored test records (TASK-050 to TASK-052 runs and the eval reports). On qwen3:8b, the off-script and urgency-answer scenario sets were rerun after the change: 23/23 and 25/25, as before, with no `cut_off_reply` entry in any record (the check never fired on a complete reply).
+
 ## Remaining improvements
 
 | Area | Still open |
@@ -118,7 +122,7 @@ Four short conversations on the live demo, typed in the browser. They check the 
 | Knowledge answers | Retrieval still misses some Spanish and Portuguese questions: the expected article came back for 1/4 Spanish and 2/4 Portuguese benchmark questions, and 51/59 answerable questions overall ([report](evals/2026-12-07-intake-quality/README.md)); after TASK-050's floor change, 3/4, 3/4 and 54/59 on the same index (retrieval only). Test hybrid or multilingual retrieval on independent questions and evaluate whether answers associate each fact with the right condition in a cited article. The runtime now checks quantities and units against the cited passages. |
 | Evidence | Most suites ran once per case on the local model. Repeat them with at least three runs per case, and replace fixture phrase matching in the summary check where it misses correct paraphrases. |
 | Customer continuity | Measure missed offers and unwanted interruptions on independently written complaints and routine corrections. The current handoff scenarios cover acceptance, refusal and neutral repetition in three languages. |
-| Hosted fallback replies | Read the provider's `finish_reason` and treat a reply stopped early as a failed call (retry, then the apology line), after confirming that this is why the fallback's replies were cut off. |
+| Hosted fallback replies | TASK-053 now keeps cut-off replies from the customer (the provider's `finish_reason`, and a check of the reply text). Why gpt-oss-20b stopped early is still unconfirmed: the provider key had expired before its raw answers could be inspected. |
 | Operations and measurement | Measure hosted quality with enough provider capacity to finish the scripts without throttling, and measure browser voice latency end to end. Add per-stage traces, alerts on degraded service, and shared database connections within each request. Evaluate external record storage and dedicated speech workers if traffic warrants them. |
 
 ## Historical evaluation results

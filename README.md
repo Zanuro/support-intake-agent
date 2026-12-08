@@ -57,7 +57,7 @@ The core requirements and all four bonus features (frustration handling with hum
 - Voice still struggles with email addresses said naturally, and the browser does not spell an email when it reads the ticket back. Spelled ticket IDs use English letter names in Spanish and Portuguese. Whisper sometimes drops a digit of an order number, so the customer has to repeat it.
 - Hands-free mode and interrupting by voice were tested on synthetic audio and with headphones, not on a physical microphone in a noisy room. The voice detector is energy-based, so background speech can keep a turn open.
 - The offer of human review is triggered by phrases. Its missed offers and unwanted interruptions have not been measured on complaints written independently of the test scripts.
-- In a live test on 2026-12-08, the hosted fallback model (`openai/gpt-oss-20b`, used while the main model is rate-limited) returned two replies cut off mid-word ("¿En qué puedo ayud"). The cause is not confirmed, and the app doesn't yet check whether the provider stopped a reply early. The same messages got complete replies from the main model.
+- In a live test on 2026-12-08, the hosted fallback model (`openai/gpt-oss-20b`, used while the main model is rate-limited) returned two replies cut off mid-word ("¿En qué puedo ayud"). Such a reply is now asked for again and never shown (TASK-053), but why the model stopped early is not confirmed.
 - The deterministic summary check misses paraphrases. One correct summary scored 46 of 47 expected facts for this reason.
 
 **Potential improvements, in priority order.**

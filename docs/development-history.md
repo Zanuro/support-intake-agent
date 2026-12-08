@@ -94,6 +94,8 @@ TASK-055 ties each number in a policy answer to its case. Articles list their ca
 
 TASK-059 comes from a live test on 2026-12-08. A Spanish customer wrote "mi pedido NG-604219 llegó con la tienda de campaña rota, una varilla partida", the hosted model saved the sentence without the order number, and code refused it as not the customer's words. The agent then asked three times for a description it already had. The description check now ignores order-number words on both sides.
 
+TASK-054 lets the model ask for the human-review offer. On messages written independently of the test scripts, phrase matching had caught 8 of 45 and, on a later held-out set, 1 of 30. With the `offer_human_review` tool the counts are 27 of 45 and 18 of 30, with 3 of 75 unwanted offers. Code still writes the offer and stops offering after a decline.
+
 TASK-057 puts the hosted demo behind a password before the repository goes public, since every visitor spends the free model quota. Vercel's own Password Protection is a paid feature, so `proxy.py` is Vercel Routing Middleware: it runs before the cache on every request and asks for HTTP Basic credentials (any user name, the password from `INTAKE_PAGE_PASSWORD`, set only in the Vercel project). `/api/health` and the cron path stay open, and an unset password closes the demo with a 503 instead of opening it. A full scan of the repository history found no API keys or secrets, only test placeholders.
 
 The production health smoke test blocks the browser’s automatic conversation start to preserve the daily allowance. The reset notice displays UTC midnight in the visitor’s time zone even when the response headers differ by a second.

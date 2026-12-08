@@ -137,6 +137,7 @@ class IntakeState(BaseModel):
     # the customer answers). Only the turn that answers it may confirm: a yes after any other
     # agent reply (say, the model claiming a change it never saved) confirms nothing.
     review_offered: bool = False
+    review_declined: bool = False  # the customer said no to an offer: the model can't re-offer
     awaiting_confirmation: bool = False
     answers_read_back: bool = False  # the current customer turn is the answer to the read-back
     close_reason: CloseReason | None = None

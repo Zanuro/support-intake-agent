@@ -128,6 +128,19 @@ Articles whose numbers depend on a case now list them in front matter (`facts:`)
 
 The model never gave a number to the wrong case in either run, and no record has a `wrong_case_number` entry: the check is a safety net, and on the 54 stored policy answers and every article's own text it flags nothing. The asked-number misses are retrieval and model variance, not the check. "frete expresso custa", "garantia das botas" and "quando o pacote conta como atrasado" find no article at all, and in one Spanish run the model answered without searching, which the existing policy guard turned into the unknown-policy line.
 
+### Offering a person on independently written messages (TASK-054)
+
+Until now the offer came only from phrase lists. A separate writer produced two sets of last customer messages, some with earlier turns: messages that should get the offer (asking for a person, fed up with the chat) and messages that shouldn't (angry about a product or a delivery, routine corrections, "no need to bother a real agent"). The second set was written after the change and used only to measure it. With TASK-054 the model can call `offer_human_review` with a reason, and code makes the offer.
+
+| qwen3:8b, 1 run | phrases only | with `offer_human_review` |
+| --- | --- | --- |
+| Set 1 (45 offer / 45 no offer): offers caught | 8/45 | 27/45 |
+| Set 1: unwanted offers | 2/45 | 3/45 |
+| Set 2, held out (30 / 30): offers caught | 1/30 | 18/30 |
+| Set 2: unwanted offers | 0/30 | 0/30 |
+
+The three unwanted offers in set 1 came from anger about a product (a headlamp, in English and Spanish) and from "no need to bother a real agent". Most misses are frustration with the chat that never names a person ("Pá, isto é mesmo uma seca. Não percebes o que escrevo?"). The regression suites on the same branch held: off-script 23/23, indirect handoff 9/9, memory 10/10, safety unchanged. Extraction went from 66/67 to 64/67 cases: "I need it asap" and "This is an emergency" stored no urgency. On main the same two messages fail 2 of 3 times each, so this is model variance, not the change.
+
 ## Remaining improvements
 
 | Area | Still open |
@@ -136,7 +149,7 @@ The model never gave a number to the wrong case in either run, and no record has
 | Voice latency and phone support | Evaluate neural voice-activity detection in noisy rooms and add a real-time telephony adapter if phone calls are required. The local terminal already supports provisional transcripts, streamed Ollama output and interruption with headphones. |
 | Knowledge answers | Retrieval still misses some Spanish and Portuguese questions: the expected article came back for 1/4 Spanish and 2/4 Portuguese benchmark questions, and 51/59 answerable questions overall ([report](evals/2026-12-07-intake-quality/README.md)); after TASK-050's floor change, 3/4, 3/4 and 54/59 on the same index (retrieval only). Test hybrid or multilingual retrieval on independent questions The runtime checks quantities and units against the cited passages and, since TASK-055, that each number goes with its case. Short Spanish and Portuguese questions ("garantia das botas") still find nothing. |
 | Evidence | Most suites ran once per case on the local model. Repeat them with at least three runs per case, and replace fixture phrase matching in the summary check where it misses correct paraphrases. |
-| Customer continuity | Measure missed offers and unwanted interruptions on independently written complaints and routine corrections. The current handoff scenarios cover acceptance, refusal and neutral repetition in three languages. |
+| Customer continuity | The model now asks for the offer too (TASK-054): 45/75 independently written requests and complaints caught, 3/75 unwanted. Most misses are frustration with the chat that names no person. Measure with three runs per message and on the hosted model. |
 | Hosted fallback replies | TASK-053 now keeps cut-off replies from the customer (the provider's `finish_reason`, and a check of the reply text). Why gpt-oss-20b stopped early is still unconfirmed: the provider key had expired before its raw answers could be inspected. |
 | Operations and measurement | Measure hosted quality with enough provider capacity to finish the scripts without throttling, and measure browser voice latency end to end. Add per-stage traces, alerts on degraded service, and shared database connections within each request. Evaluate external record storage and dedicated speech workers if traffic warrants them. |
 
@@ -652,7 +665,7 @@ Re-checked end to end on 2026-12-06 (TASK-025): every row has its evidence re-ru
 
 | # | Status | What exists |
 |---|---|---|
-| B1 Sentiment / frustration | built | Multilingual phrase detection, an offer of human review, and a private Neon operator queue. |
+| B1 Sentiment / frustration | built | Multilingual phrase detection plus the model's `offer_human_review` tool (TASK-054), an offer of human review, and a private Neon operator queue. |
 | B2 Multi-language | **built** (TASK-018) | en / es / pt: sticky per-turn language decision (`domain/language.py`; Whisper for voice), reply-language line in the state brief, en/es/pt catalog for every code-written line (`agent/messages.py`), es/pt yes / goodbye words and synonyms, Kokoro voice for the decided language, `record.language` + `turns[].language`; enums stay English, summary English. es/pt scenarios 16/18 (N=3) on qwen3:8b; English scenarios unchanged |
 | B3 RAG | **built** (TASK-019) | 15 fictional articles in `knowledge_base/`; BM25 `KnowledgeBase` port (`knowledge/`); `search_knowledge_base` tool; grounded, cited answers mid-intake; `kb_lookups[]` in the record; `knowledge` eval suite (retrieval hit@1/hit@3/no-match + conversations) |
 | B4 Cross-session memory | **built** (TASK-023, [PRD 005](../.prds/005-cross-session-memory.md)) | a small note per closed conversation under HMAC-hashed order number / email keys (`memory/`: in-memory Fake, JSON files for the terminal, Neon Postgres on the live demo (TASK-024), Upstash Redis REST also supported); recall triggered by code on the accepted identifier (the issue line only when the email on file matches too, TASK-024), a catalog line names the earlier ticket (en/es/pt) and asks "same issue or new?"; same issue → `related_ticket_ids` / `previous_conversation_ids`; failures → `errors[]` stage `memory`, conversation carries on; `scenarios_memory.json` (4 two-conversation scenarios) |

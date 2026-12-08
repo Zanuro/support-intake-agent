@@ -96,6 +96,7 @@ async def test_the_search_tool_is_offered_to_the_model_with_the_ticket_tools():
         "update_ticket",
         "submit_ticket",
         "end_conversation",
+        "offer_human_review",
         "search_knowledge_base",
     ]
 

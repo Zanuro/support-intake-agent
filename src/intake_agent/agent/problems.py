@@ -31,6 +31,9 @@ class ProblemKind(StrEnum):
     # A policy answer gave a number to another case of the article ("botas: 2 years" when boots
     # get 1): sent back once with the finding, then replaced by the unknown-policy line (TASK-055).
     WRONG_CASE_NUMBER = "wrong_case_number"
+    # Not a failure: the model heard a request for a person or frustration with the chat and
+    # called offer_human_review; code made the offer (TASK-054).
+    REVIEW_OFFER_BY_MODEL = "review_offer_by_model"
 
 
 class TurnProblem(BaseModel):

@@ -53,7 +53,7 @@ def test_update_ticket_fields_reach_ollama_as_described_strings():
 def test_system_prompt_explains_the_state_brief_and_forbids_claiming_unsaved_values():
     assert "<ticket_state>" in SYSTEM_PROMPT and "never repeat or quote it" in SYSTEM_PROMPT
     assert "only the tool result" in SYSTEM_PROMPT
-    assert PROMPT_VERSION == "intake-v7"  # bumped: category and urgency as allowed values (052)
+    assert PROMPT_VERSION == "intake-v8"  # bumped: offer_human_review (054)
 
 
 def test_system_prompt_lets_the_model_infer_category_and_urgency_but_not_announce_the_ticket():
@@ -127,7 +127,7 @@ def test_the_reply_language_rule_lives_in_the_brief_so_the_english_prompt_stays_
     assert "Reply language" not in SYSTEM_PROMPT
     assert "Spanish" not in SYSTEM_PROMPT
     # v7 (TASK-052) changed one English rule (allowed values); measured A/B on qwen3:8b.
-    assert PROMPT_VERSION == "intake-v7"
+    assert PROMPT_VERSION == "intake-v8"
 
 
 def test_summary_stays_in_english_for_the_support_team():
@@ -138,7 +138,7 @@ def test_summary_stays_in_english_for_the_support_team():
 def test_system_prompt_answers_policy_questions_only_from_the_knowledge_base_and_cites_it():
     """PRD 004: search for policy / how-to questions, answer only from the passages, name the
     article, invent nothing, promise nothing, then go back to the ticket."""
-    assert [tool.name for tool in TOOLS][3] == "search_knowledge_base"
+    assert [tool.name for tool in TOOLS][-1] == "search_knowledge_base"
     assert "call search_knowledge_base" in SYSTEM_PROMPT
     assert "only from the returned passages" in SYSTEM_PROMPT
     assert "name the article by its title" in SYSTEM_PROMPT

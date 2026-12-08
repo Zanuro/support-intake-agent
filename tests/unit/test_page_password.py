@@ -140,3 +140,42 @@ def test_vercel_runs_the_middleware_with_only_its_own_dependency_group():
     assert any(spec.startswith("vercel-proxy") for spec in groups["vercel.proxy"])
     vercel = __import__("json").loads((ROOT / "vercel.json").read_text())
     assert vercel["proxy"]["entrypoint"] == "proxy:proxy"
+
+
+# TASK-068: the recorded demos are the brief's "URL to demo video". They are static files that
+# spend no model quota, so the gallery opens without the password; the chat itself stays behind it.
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/demo",
+        "/demo/",
+        "/demo/index.html",
+        "/demo/nimbus-demo.mp4",
+        "/demo/records/x.json",
+        "/styles.css",
+    ],
+)
+def test_the_demo_gallery_and_its_stylesheet_open_without_the_password(
+    client: TestClient, path: str
+):
+    response = client.get(path)
+
+    assert response.status_code == 200
+    assert response.headers[CONTINUES] == "1"
+
+
+@pytest.mark.parametrize(
+    "path", ["/demos", "/demo.html", "/demo%2F..%2Fapi/start", "/demo/%2e%2e/api/start", "/app.js"]
+)
+def test_nothing_else_opens_through_the_demo_paths(client: TestClient, path: str):
+    assert client.get(path).status_code == 401
+
+
+def test_a_dot_dot_path_under_demo_is_not_open():
+    module = _proxy_module()
+
+    assert not module.is_open("/demo/../api/start")
+    assert not module.is_open("/demo/./../index.html")
+    assert module.is_open("/demo/web-walkthrough.mp4")

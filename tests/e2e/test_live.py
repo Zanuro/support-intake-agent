@@ -38,6 +38,16 @@ def test_the_live_demo_asks_for_a_password_but_health_stays_open(anonymous: APIR
     assert (body["ok"], body["mode"], body["problems"]) == (True, "hosted", [])
 
 
+def test_the_recorded_demos_open_without_the_password(anonymous: APIRequestContext):
+    """TASK-068: the README's demo video link works for anyone; the chat stays behind it."""
+    gallery = anonymous.get("/demo/")
+    assert gallery.status == 200
+    assert "nimbus-demo.mp4" in gallery.text()
+    video = anonymous.head("/demo/web-walkthrough.mp4")
+    assert video.status == 200
+    assert anonymous.get("/demo/../app.js", max_redirects=0).status in (401, 404)
+
+
 @pytest.fixture
 def signed_in(browser: Browser) -> Iterator[Page]:
     if not LIVE_PASSWORD:

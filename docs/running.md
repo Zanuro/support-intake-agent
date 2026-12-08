@@ -145,7 +145,9 @@ curl -s https://nimbus-intake-demo.vercel.app/api/health                        
 HEAD commit's author (a GitHub merge commit) isn't a member of the Vercel scope.
 
 Run the same thing locally: `make web` (offline Fakes, no key; the microphone then always gets
-"didn't catch that"), or with the Groq variables from the Progress row above.
+"didn't catch that"), with `INTAKE_USE_FAKES=false` for Ollama (the microphone is then heard by
+the local Whisper from `make setup`, TASK-065), or with the Groq variables from the Progress row
+above.
 
 ### What the live demo stores
 

@@ -24,6 +24,7 @@ from intake_agent.config import Settings
 from intake_agent.factory import (
     StartupError,
     load_knowledge_base,
+    local_speech_to_text,
     make_memory,
     make_session_runner,
     open_models,
@@ -58,7 +59,7 @@ log = logging.getLogger("intake_agent.web")
 PUBLIC_DIR = Path("public")  # the page, relative to the repo root (`make web` runs there)
 NO_SECRET = "INTAKE_SESSION_SECRET is not set. Fix: set it to `openssl rand -hex 32`."
 NO_KEY = "INTAKE_LLM_API_KEY is not set. Fix: set it to the hosted endpoint's API key."
-NO_STT = "none (no INTAKE_LLM_API_KEY for transcription)"
+NO_STT = "none (no INTAKE_LLM_API_KEY, and no local Whisper: `uv sync --extra local`)"
 NO_LIMIT_DATABASE = (
     "INTAKE_RATE_LIMIT_STORE=postgres needs a database. Fix: set DATABASE_URL (the Neon "
     "integration sets it), POSTGRES_URL or INTAKE_MEMORY_DATABASE_URL."
@@ -310,12 +311,21 @@ def _session_secret(settings: Settings) -> SecretStr:
 
 def _recogniser(
     settings: Settings, transport: httpx.AsyncBaseTransport | None
-) -> "HostedRecogniser | FakeSpeechToText | None":
+) -> RecordingToText | None:
     if settings.use_fakes:
         return FakeSpeechToText()
     if settings.llm_api_key is None:
-        return None
+        return _local_recogniser(settings)
     return HostedRecogniser(settings, transport)
+
+
+def _local_recogniser(settings: Settings) -> RecordingToText | None:
+    """`make web` on Ollama: the page's microphone heard by the local Whisper `make voice` uses
+    (TASK-065); it loads on the first spoken turn. None where the `local` extra isn't installed."""
+    try:
+        return local_speech_to_text(settings)
+    except ImportError:
+        return None
 
 
 class HostedRecogniser:

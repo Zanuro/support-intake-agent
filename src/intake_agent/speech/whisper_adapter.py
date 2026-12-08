@@ -9,6 +9,7 @@ the next transcript says so (`device_fallback`), so the conversation record keep
 """
 
 import asyncio
+import io
 import logging
 import threading
 from collections.abc import Callable, Iterable
@@ -21,6 +22,8 @@ from numpy.typing import NDArray
 from intake_agent.speech.audio import is_silent
 from intake_agent.speech.port import (
     Audio,
+    InvalidAudioError,
+    RecordedAudio,
     SpeechModelUnavailableError,
     Transcript,
     TranscriptionFailedError,
@@ -89,6 +92,12 @@ class FasterWhisperSpeechToText:
 
     async def transcribe(self, audio: Audio) -> Transcript:
         return await asyncio.to_thread(self._transcribe, audio)
+
+    async def transcribe_file(self, recording: RecordedAudio) -> Transcript:
+        """A browser's microphone clip (webm/opus, mp4/aac...) for the local page (TASK-065):
+        decoded here, then heard like the terminal's audio."""
+        audio = await asyncio.to_thread(decode_recording, recording)
+        return await self.transcribe(audio)
 
     def _transcribe(self, audio: Audio) -> Transcript:
         if is_silent(audio):  # Whisper tends to hallucinate "Thank you." on silence
@@ -208,6 +217,28 @@ def _samples(audio: Audio) -> NDArray[np.float32]:
     count = round(len(samples) * WHISPER_SAMPLE_RATE / audio.sample_rate)
     positions = np.linspace(0, len(samples) - 1, num=count)
     return np.interp(positions, np.arange(len(samples)), samples).astype(np.float32)
+
+
+def decode_recording(recording: RecordedAudio) -> Audio:
+    """A recording in a container format → 16-bit mono PCM at 16 kHz, with PyAV (FFmpeg; it
+    comes with faster-whisper). faster-whisper's own `decode_audio` passes an option PyAV 19 no
+    longer takes, so the decoding is done here."""
+    import av
+
+    pcm = bytearray()
+    try:
+        with av.open(io.BytesIO(recording.data), mode="r") as container:
+            resampler = av.AudioResampler(format="s16", layout="mono", rate=WHISPER_SAMPLE_RATE)
+            frames = [*container.decode(audio=0), None]  # None flushes the resampler
+            for frame in frames:
+                for out in resampler.resample(frame):
+                    pcm += bytes(out.planes[0])[: out.samples * 2]
+    except (av.FFmpegError, ValueError, IndexError) as exc:
+        raise InvalidAudioError(
+            f"The recording ({recording.content_type}, {len(recording.data)} bytes) could not "
+            f"be decoded: {exc}"
+        ) from exc
+    return Audio(pcm=bytes(pcm), sample_rate=WHISPER_SAMPLE_RATE)
 
 
 def load_whisper_model(

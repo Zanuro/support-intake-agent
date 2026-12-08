@@ -4,6 +4,7 @@ The adapter gets a loader returning an object shaped like `faster_whisper.Whispe
 model runs in the integration lane (`tests/integration/test_speech.py`).
 """
 
+import io
 import math
 import struct
 from collections.abc import Iterator
@@ -16,6 +17,8 @@ from numpy.typing import NDArray
 
 from intake_agent.speech import (
     Audio,
+    InvalidAudioError,
+    RecordedAudio,
     SpeechErrorKind,
     SpeechModelUnavailableError,
     TranscriptionFailedError,
@@ -231,3 +234,50 @@ async def test_on_cpu_from_the_start_nothing_is_noted():
     transcript = await adapter(StandInWhisper(HEARD)).transcribe(SPEECH)
 
     assert transcript.device_fallback is None
+
+
+# The web page's recordings (TASK-065): `make web` without a hosted key transcribes the browser's
+# microphone clips with this same local Whisper, so voice works in the local page too.
+
+
+def browser_clip(container: str, codec: str, seconds: float = 1.0) -> RecordedAudio:
+    """A tone encoded the way browsers send it: webm/opus (Chrome, Firefox), mp4/aac (Safari)."""
+    av = pytest.importorskip("av")
+    buffer = io.BytesIO()
+    with av.open(buffer, "w", format=container) as out:
+        stream = out.add_stream(codec, rate=48_000)
+        stream.layout = "mono"
+        t = np.arange(int(48_000 * seconds)) / 48_000
+        wave = (0.3 * np.sin(2 * np.pi * 440 * t)).astype(np.float32).reshape(1, -1)
+        frame = av.AudioFrame.from_ndarray(wave, format="flt", layout="mono")
+        frame.sample_rate = 48_000
+        for packet in [*stream.encode(frame), *stream.encode(None)]:
+            out.mux(packet)
+    suffix = "webm" if container == "webm" else "mp4"
+    return RecordedAudio(
+        data=buffer.getvalue(), content_type=f"audio/{suffix}", filename=f"turn.{suffix}"
+    )
+
+
+@pytest.mark.parametrize(("container", "codec"), [("webm", "libopus"), ("mp4", "aac")])
+async def test_a_browser_recording_reaches_the_model_as_16_khz_samples(container, codec):
+    model = StandInWhisper([StandInSegment(" Hola.", 0.0, 1.0, -0.1, 0.0)], language="es")
+
+    transcript = await adapter(model).transcribe_file(browser_clip(container, codec))
+
+    assert (transcript.text, transcript.language) == ("Hola.", "es")
+    samples, _ = model.calls[0]
+    assert samples.dtype == np.float32
+    assert abs(len(samples) - 16_000) < 800  # one second, give or take the codec's padding
+    assert 0.2 < float(np.abs(samples).max()) <= 1.0
+    assert abs(transcript.duration_s - 1.0) < 0.05
+
+
+async def test_a_recording_that_cannot_be_decoded_is_invalid_audio_and_never_reaches_the_model():
+    model = StandInWhisper([StandInSegment(" Thank you.", 0.0, 1.0, -0.1, 0.0)])
+    junk = RecordedAudio(data=b"not audio at all", content_type="audio/webm", filename="t.webm")
+
+    with pytest.raises(InvalidAudioError):
+        await adapter(model).transcribe_file(junk)
+
+    assert model.calls == []

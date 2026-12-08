@@ -18,6 +18,7 @@ from intake_agent.agent.prompts import (
     QUESTION_NUDGE,
     SYSTEM_PROMPT,
     TOOL_NUDGE,
+    URGENCY_NUDGE,
     quotes_system_prompt,
 )
 from intake_agent.agent.replies import (
@@ -155,6 +156,8 @@ class IntakeAgent:
                 messages.extend(turn.ask_to_fix_cases(response))
             elif turn.should_nudge(response, calls_left=self._max_llm_calls - call - 1):
                 messages.extend(turn.nudge(response))
+            elif turn.missed_urgency(response, calls_left=self._max_llm_calls - call - 1):
+                messages.extend(turn.ask_for_urgency(response))
             elif turn.in_wrong_language(response, calls_left=self._max_llm_calls - call - 1):
                 messages.extend(turn.ask_in_language(response))
             else:
@@ -231,6 +234,8 @@ class _Turn:
         self.language_retried = False
         self.cut_off_retried = False
         self.cases_retried = False
+        self.urgency_retried = False
+        self.answer_before_urgency = ""
         self.review_offer: str | None = None
         self.model_failed = False
         self.model_busy = False
@@ -295,6 +300,26 @@ class _Turn:
                 role=Role.SYSTEM,
                 content=QUESTION_NUDGE if self.shop_question else TOOL_NUDGE,
             ),
+        ]
+
+    def missed_urgency(self, response: ModelResponse, calls_left: int) -> bool:
+        """The customer answered the urgency question in their own words and the model replied
+        without saving a level (TASK-063); asked once, when a call is left for it."""
+        return (
+            not self.urgency_retried
+            and calls_left >= 1
+            and self.state.urgency_in_own_words
+            and bool(response.text.strip())
+            and STATE_BRIEF_HEADER not in response.text
+        )
+
+    def ask_for_urgency(self, response: ModelResponse) -> list[ChatMessage]:
+        self.urgency_retried = True
+        self.answer_before_urgency = response.text
+        self.problem(ProblemKind.MISSING_URGENCY, "Own-words urgency answer left unsaved.")
+        return [
+            ChatMessage(role=Role.ASSISTANT, content=response.text),
+            ChatMessage(role=Role.SYSTEM, content=URGENCY_NUDGE),
         ]
 
     def in_wrong_language(self, response: ModelResponse, calls_left: int) -> bool:
@@ -383,6 +408,9 @@ class _Turn:
         (asked to send its reply again, a small model may echo the customer instead)."""
         if self.nudged and not self.called_tools and not self.language_retried:
             return self.answer_before_nudge
+        if self.urgency_retried and not self.language_retried:
+            # Prose again: the model kept no level; its first reply (asking again) stands.
+            return self.answer_before_urgency
         return response.text
 
     def finish(self, text: str) -> TurnOutcome:

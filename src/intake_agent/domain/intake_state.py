@@ -258,6 +258,14 @@ class IntakeState(BaseModel):
         return state, results
 
     @property
+    def urgency_in_own_words(self) -> bool:
+        """This message answers the urgency question in the customer's own words, and no level is
+        saved yet (TASK-063: the model is asked once for one). Only when urgency was the field
+        being asked for: `_answered`'s category-and-urgency case is read after this turn's saves,
+        so a description that leaves only those two missing would match it."""
+        return self.asked is FieldName.URGENCY and FieldName.URGENCY in self._answered
+
+    @property
     def _answered(self) -> frozenset[FieldName]:
         """The urgency, when this message answers the urgency question in the customer's own
         words ("I need it before my trip on Saturday"): the model's level is trusted, and the

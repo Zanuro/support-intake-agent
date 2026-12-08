@@ -34,6 +34,9 @@ class ProblemKind(StrEnum):
     # Not a failure: the model heard a request for a person or frustration with the chat and
     # called offer_human_review; code made the offer (TASK-054).
     REVIEW_OFFER_BY_MODEL = "review_offer_by_model"
+    # The customer answered the urgency question in their own words and the model saved no
+    # level: asked once for one (TASK-063).
+    MISSING_URGENCY = "missing_urgency"
 
 
 class TurnProblem(BaseModel):

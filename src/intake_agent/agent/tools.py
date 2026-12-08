@@ -28,11 +28,15 @@ from intake_agent.llm import ToolCall, ToolSpec
 
 def _field_schema(spec: FieldSpec) -> JsonValue:
     need = "Required" if spec.required else "Optional"
-    return {"type": "string", "description": f"{need}. {spec.hint}"}
+    schema: dict[str, JsonValue] = {"type": "string", "description": f"{need}. {spec.hint}"}
+    if spec.allowed:  # category, urgency: the model maps the customer's words (TASK-052)
+        schema["enum"] = [str(value) for value in spec.allowed]
+    return schema
 
 
-# Plain `type` + `description` per field: Ollama's tool model drops richer JSON-schema keywords
-# (e.g. the `anyOf` pydantic emits for optional fields). `ProposedValues` still validates the call.
+# Plain `type` + `description` (+ `enum`) per field: Ollama's tool model drops richer JSON-schema
+# keywords (e.g. the `anyOf` pydantic emits for optional fields). `ProposedValues` still
+# validates the call.
 UPDATE_TICKET_PARAMETERS: dict[str, JsonValue] = {
     "type": "object",
     "properties": {spec.name.value: _field_schema(spec) for spec in FIELD_SPECS},

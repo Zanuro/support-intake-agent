@@ -637,6 +637,8 @@ class FieldSpec:
     # for an urgency nothing they said implies), so a value the model invented is never stored.
     # None: the field isn't checked this way.
     check_heard: Callable[[str, str], None] | None = None
+    # The values the model should pass (TASK-052: a tool-schema `enum`); empty for free text.
+    allowed: tuple[str, ...] = ()
 
     def say(self, value: str) -> str:
         """The value as the customer hears it: 'damaged_item' → 'a damaged item'."""
@@ -675,6 +677,7 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         label="kind of problem",
         value_labels=CATEGORY_LABELS,
         check_heard=check_category_heard,
+        allowed=tuple(Category),
     ),
     FieldSpec(
         FieldName.URGENCY,
@@ -686,6 +689,7 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         label="urgency",
         value_labels=URGENCY_LABELS,
         check_heard=check_urgency_heard,
+        allowed=tuple(Urgency),
     ),
     FieldSpec(
         FieldName.CUSTOMER_NAME,

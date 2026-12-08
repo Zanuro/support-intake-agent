@@ -7,7 +7,7 @@ editing it here.
 from intake_agent.agent.state_brief import HEADER as STATE_BRIEF_HEADER
 from intake_agent.domain.fields import FIELD_SPECS, phrase_key
 
-PROMPT_VERSION = "intake-v6"
+PROMPT_VERSION = "intake-v7"
 
 
 def _field_lines() -> str:
@@ -23,8 +23,9 @@ _RULES = (
     "several details at once, pass several fields in one update_ticket call, and leave out "
     "every field the customer has not given: an order number alone is not a description, and "
     "a field is never filled with a guess or a placeholder. Put the "
-    "description in the customer's own words, not a paraphrase. Category and urgency may be "
-    "passed in everyday words; the tool maps them to the allowed values. You may infer the "
+    "description in the customer's own words, not a paraphrase. Pass category and urgency as "
+    "one of the allowed values, mapping the customer's words yourself (crítico → critical); "
+    "the customer's words are accepted too. You may infer the "
     "category and urgency from what the customer said (they confirm them when the ticket is read "
     "back); if nothing hints at urgency, ask. The tool result says "
     "what was accepted, what was rejected and why, and what is still missing. Base your reply "

@@ -2,20 +2,53 @@
 
 Checks the deployed page and health endpoint. Conversation requests, including the automatic
 start on page load, are blocked in Chromium so repeated checks preserve visitors' daily starts.
+
+The page asks for a password (TASK-057). Without one the test checks only that it is asked for;
+with the password in INTAKE_LIVE_PASSWORD it also loads the page. The password is never printed.
 """
 
 import os
+from collections.abc import Iterator
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import APIRequestContext, Browser, Page, Playwright, expect
 
 pytestmark = pytest.mark.live
 
 LIVE_URL = os.environ.get("INTAKE_LIVE_URL", "https://nimbus-intake-demo.vercel.app")
+LIVE_PASSWORD = os.environ.get("INTAKE_LIVE_PASSWORD", "")
 SPENDS_QUOTA = ("**/api/start", "**/api/turn", "**/api/transcribe", "**/api/end")
 
 
-def test_the_live_demo_loads_and_reports_healthy(page: Page):
+@pytest.fixture
+def anonymous(playwright: Playwright) -> Iterator[APIRequestContext]:
+    request = playwright.request.new_context(base_url=LIVE_URL)
+    yield request
+    request.dispose()
+
+
+def test_the_live_demo_asks_for_a_password_but_health_stays_open(anonymous: APIRequestContext):
+    for path in ("/", "/app.js", "/stats.html", "/api/stats"):
+        refused = anonymous.get(path, max_redirects=0)
+        assert refused.status == 401, path
+        assert refused.headers["www-authenticate"].startswith("Basic "), path
+    health = anonymous.get("/api/health")
+    assert health.status == 200
+    body = health.json()
+    assert (body["ok"], body["mode"], body["problems"]) == (True, "hosted", [])
+
+
+@pytest.fixture
+def signed_in(browser: Browser) -> Iterator[Page]:
+    if not LIVE_PASSWORD:
+        pytest.skip("set INTAKE_LIVE_PASSWORD to the page password to load the live page")
+    context = browser.new_context(http_credentials={"username": "demo", "password": LIVE_PASSWORD})
+    yield context.new_page()
+    context.close()
+
+
+def test_the_live_demo_loads_with_the_password_and_reports_healthy(signed_in: Page):
+    page = signed_in
     for pattern in SPENDS_QUOTA:
         page.route(pattern, lambda route: route.abort())
     uncaught: list[str] = []
@@ -27,7 +60,6 @@ def test_the_live_demo_loads_and_reports_healthy(page: Page):
     expect(page.get_by_role("button", name="Resume from JSON")).to_be_visible()
     health = page.request.get(f"{LIVE_URL}/api/health")
     assert health.status == 200
-    body = health.json()
-    assert (body["ok"], body["mode"], body["problems"]) == (True, "hosted", [])
-    expect(page.locator("#model-name")).to_contain_text(body["chat_model"])
+    expect(page.locator("#model-name")).to_contain_text(health.json()["chat_model"])
+    assert page.request.get(f"{LIVE_URL}/app.js").status == 200
     assert uncaught == []

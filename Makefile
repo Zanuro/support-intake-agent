@@ -41,19 +41,19 @@ eval: ## Eval suites on the real local models -> docs/evals/ (SUITE="language mu
 	INTAKE_USE_FAKES=false uv run python -m intake_agent.evals --runs $(RUNS) $(if $(SUITE),--suite $(SUITE)) $(if $(MODELS),--models $(MODELS)) $(if $(STT_MODELS),--stt-models $(STT_MODELS))
 
 check: ## Green gate: format check + lint + typecheck
-	uv run ruff format --check src tests api
-	uv run ruff check src tests api
-	uv run ty check src tests api
+	uv run ruff format --check src tests api proxy.py
+	uv run ruff check src tests api proxy.py
+	uv run ty check src tests api proxy.py
 
 format: ## Auto-format + autofix lint
-	uv run ruff format src tests api
-	uv run ruff check --fix src tests api
+	uv run ruff format src tests api proxy.py
+	uv run ruff check --fix src tests api proxy.py
 
 lint: ## Lint only
-	uv run ruff check src tests api
+	uv run ruff check src tests api proxy.py
 
 typecheck: ## Type-check only
-	uv run ty check src tests api
+	uv run ty check src tests api proxy.py
 
 test: test-unit ## Default test lane (hermetic unit tests)
 
@@ -67,7 +67,7 @@ test-e2e: ## Browser end-to-end tests of the web page on a local offline server 
 	uv run playwright install chromium
 	uv run pytest tests/e2e -q -m e2e
 
-test-live: ## Smoke test of the deployed demo: loads the page and /api/health only (no conversation turns)
+test-live: ## Smoke test of the deployed demo: password asked, /api/health; the page too with INTAKE_LIVE_PASSWORD set (no conversation turns)
 	uv run pytest tests/e2e -q -m live
 
 PG_CONTAINER ?= intake-memory-pg

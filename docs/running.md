@@ -77,7 +77,7 @@ Ollama streams reply tokens during a voice conversation. Kokoro can prepare the 
 
 ## Hosting
 
-**Live: <https://nimbus-intake-demo.vercel.app>** (Vercel Hobby, personal scope; production domain public).
+**Live: <https://nimbus-intake-demo.vercel.app>** (Vercel Hobby, personal scope; the page asks for a password, TASK-057).
 
 ```
 browser (public/index.html + app.js)                 Vercel Python function api/index.py (FastAPI)
@@ -114,6 +114,16 @@ browser (public/index.html + app.js)                 Vercel Python function api/
 - **Bundle:** `pyproject.toml` + `uv.lock` without the `local` extra (Vercel installs with uv);
   `.vercelignore` keeps tests, docs, evals and data out (the `knowledge_base/` articles go in, ~11 KB);
   the function is 8.5 MB.
+- **Page password (TASK-057):** every path except `/api/health` and the cron `/api/ops/expire-events`
+  asks for a password (the browser's sign-in box; any user name). `proxy.py` at the repo root is
+  Vercel Routing Middleware: it runs before the cache, so the static page is covered as well as the
+  API. The password is the `INTAKE_PAGE_PASSWORD` environment variable, set only in the Vercel
+  project; it is never in the repository. Unset or blank, the demo answers 503 instead of opening.
+  Set or change it without showing it on screen:
+  `read -rs PW && printf '%s' "$PW" | vercel env add INTAKE_PAGE_PASSWORD production --sensitive --scope vlad-luzias-projects; unset PW`
+  (to change it, `vercel env rm INTAKE_PAGE_PASSWORD production` first), then `make deploy`.
+  `make test-live` checks the 401 without a password, and loads the page when
+  `INTAKE_LIVE_PASSWORD` holds it. `make web` and Docker don't use the middleware.
 - **Secrets:** `INTAKE_LLM_API_KEY` and `INTAKE_SESSION_SECRET` are sensitive (encrypted) Vercel
   environment variables for Production and Preview; the key goes only into the Authorization header
   and is scrubbed from every message; `/api/health` and every response are tested not to carry

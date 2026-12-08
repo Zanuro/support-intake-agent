@@ -8,12 +8,13 @@ the model sees. Nothing here does I/O (the knowledge base searches an in-memory 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
+from itertools import zip_longest
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 
 from intake_agent.agent.problems import ProblemKind, TurnProblem
-from intake_agent.domain.fields import FIELD_SPECS, FieldName, FieldSpec, ReasonCode
+from intake_agent.domain.fields import FIELD_SPECS, FieldName, FieldSpec, ReasonCode, phrase_key
 from intake_agent.domain.intake_state import (
     EndReason,
     EndRefusedError,
@@ -396,7 +397,7 @@ def _search_knowledge_base(
         f"(at most {MAX_QUERY_CHARS} characters).",
     )
     try:
-        passages = knowledge.search(arguments.query, KB_TOP_K)
+        passages = _search_both(knowledge, arguments.query, state.utterance)
     except KnowledgeSearchError as exc:
         problem = TurnProblem(kind=ProblemKind.KNOWLEDGE_SEARCH_FAILED, message=str(exc))
         content = ToolError(error=SEARCH_FAILED).model_dump_json()
@@ -415,6 +416,25 @@ def _search_knowledge_base(
         lookup=_lookup(arguments.query, passages),
         passages=passages,
     )
+
+
+def _search_both(knowledge: KnowledgeBase, query: str, utterance: str) -> list[Passage]:
+    """The model's query and the customer's own words, merged (TASK-064): the model rewrites
+    the question before it searches, and a rewording can lose the point ("¿cuántos días tengo
+    para devolver un producto?" searched as "how long do returns take" finds the refund article,
+    not the return window). The model's best passage stays first; then the two lists alternate,
+    without repeats, up to KB_TOP_K."""
+    found = knowledge.search(query, KB_TOP_K)
+    if not utterance.strip() or phrase_key(utterance) == phrase_key(query):
+        return found
+    theirs = knowledge.search(utterance, KB_TOP_K)
+    merged: list[Passage] = []
+    for passage in (p for pair in zip_longest(found, theirs) for p in pair if p is not None):
+        if len(merged) == KB_TOP_K:
+            break
+        if all((p.article_id, p.section) != (passage.article_id, passage.section) for p in merged):
+            merged.append(passage)
+    return merged
 
 
 def _lookup(query: str, passages: list[Passage]) -> KnowledgeLookup:

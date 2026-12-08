@@ -171,7 +171,8 @@ async def test_a_question_answered_in_prose_gets_one_nudge_even_with_nothing_mis
         confirming("Where do I find my tracking number?")
     )
 
-    assert knowledge.queries == [("tracking number", 3)]
+    # The model's query, then the customer's own words (TASK-064).
+    assert knowledge.queries == [("tracking number", 3), ("Where do I find my tracking number?", 3)]
     assert outcome.kb_answer == ANSWER
     assert [p.kind for p in outcome.problems] == [ProblemKind.MISSING_TOOL_CALL]
 

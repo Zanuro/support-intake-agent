@@ -199,6 +199,10 @@ After TASK-056 most misses on set 2 were turns where the model saved no level fo
 
 The note fired 7 and 5 times; in all but one, the next call saved a level. `urgency_answers` stayed at 25/25.
 
+### Acceptance run (TASK-066)
+
+`make acceptance` runs every requirement and bonus feature through the web API, typed and spoken, and checks the stored records ([results](acceptance/README.md)). On `main` after TASK-068, 2026-12-08: 17 of 17 cases passed locally (qwen3:8b, faster-whisper small, file memory) and 5 of 5 on the live app (Groq). A first live attempt without pauses between cases lost two of five to the free tier's per-minute limit, with both models throttled mid-turn; with a minute between cases all five passed, four turns answered by the fallback model.
+
 ## Remaining improvements
 
 | Area | Still open |
@@ -703,7 +707,7 @@ This is the original ranked backlog from the earlier evaluations. The changes ab
 Checklist from [docs/SCOPE.md](../docs/SCOPE.md) § 3.
 
 The brief's three core requirements ([assignment](../docs/assignment/README.md)) map to C1–C10 below.
-Re-checked end to end on 2026-12-06 (TASK-025): every row has its evidence re-run, not just cited. Numbers refreshed on 2026-12-08 (TASK-052) from that day's local runs.
+Re-checked end to end on 2026-12-06 (TASK-025): every row has its evidence re-run, not just cited. Numbers refreshed on 2026-12-08 (TASK-052) from that day's local runs. Re-run again on 2026-12-08 through the web API by the [acceptance run](acceptance/README.md) (TASK-066): 17 of 17 cases locally, 5 of 5 on the live app.
 
 | Brief | # | Requirement | Where it is satisfied | Evidence |
 |---|---|---|---|---|
@@ -715,7 +719,7 @@ Re-checked end to end on 2026-12-06 (TASK-025): every row has its evidence re-ru
 | 2 Data Extraction & Storage: JSON | C6 | JSON record: transcript with timestamps, ticket, status, summary, metadata | `domain/record.py` (schema v1), `storage/json_files.py`, `storage/keeper.py`; the web returns the same record (download button) | [docs/samples/](../docs/samples/README.md); `test_json_repository.py` pins the field set |
 | 2: data validation | C7 | Stored ticket passes the schema; incomplete stored with missing fields | pydantic `Ticket` built only by `to_ticket` from a valid draft; `status: incomplete` / `abandoned` + `missing_fields` | [incomplete_no_order_number.json](../docs/samples/incomplete_no_order_number.json); `test_samples.py`; both re-check records validate against `ConversationRecord` |
 | 2: summary with key points | C8 | Summary with key points | `agent/summariser.py` (schema-constrained call, grounding, fallback) | summary eval coverage 98%, 0 invented ids; every close stores `{summary, key_points[], customer_goal, next_action}` |
-| 3 Technical: Python, error handling | C9 | Python, proper error handling | Python 3.12, fully typed (`ty`), `ruff`; typed errors per port | `make check && make test && make docker-test`: 2002 unit tests |
+| 3 Technical: Python, error handling | C9 | Python, proper error handling | Python 3.12, fully typed (`ty`), `ruff`; typed errors per port | `make check && make test && make docker-test`: 2,212 unit tests |
 | 3: LLM of choice | C9 | An LLM chosen for the use case | open-weight models with native tool calling: qwen3:8b on Ollama locally, `qwen/qwen3.8-27b` on Groq for the web (fallback `openai/gpt-oss-20b`) | [model choice](design-notes.md#key-design-decisions); scenario rates in Evaluation results |
 | 3: STT and TTS of choice | C10 | Voice: STT + TTS | local: faster-whisper + Kokoro (`speech/`, `channels/voice.py`, `audio/`); web: Groq `whisper-large-v3-turbo` + the browser's speech synthesis | `make voice`; voice scenarios in the integration lane; [voice_correction_after_read_back.json](../docs/samples/voice_correction_after_read_back.json); [recorded demo](https://nimbus-intake-demo.vercel.app/demo/) |
 

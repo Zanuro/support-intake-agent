@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup chat voice web deploy demo scenarios eval check format lint typecheck test test-unit test-integration test-postgres test-e2e test-live docker-test docker-test-integration next-task run-tasks
+.PHONY: help setup chat voice web deploy demo scenarios eval acceptance check format lint typecheck test test-unit test-integration test-postgres test-e2e test-live docker-test docker-test-integration next-task run-tasks
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
@@ -40,20 +40,23 @@ RUNS ?= 1
 eval: ## Eval suites on the real local models -> docs/evals/ (SUITE="language multiturn memory" MODELS="qwen3:8b qwen3:4b" STT_MODELS="small base" RUNS=3)
 	INTAKE_USE_FAKES=false uv run python -m intake_agent.evals --runs $(RUNS) $(if $(SUITE),--suite $(SUITE)) $(if $(MODELS),--models $(MODELS)) $(if $(STT_MODELS),--stt-models $(STT_MODELS))
 
+acceptance: ## Every requirement and use case through the web API -> docs/acceptance/ (URL=http://localhost:8000 OUT=docs/acceptance/local CASES=all|live|names; PASSWORD_FILE and PAUSE=60 for the live demo)
+	uv run python scripts/acceptance.py --base-url $(or $(URL),http://localhost:8000) --cases $(or $(CASES),all) --out $(or $(OUT),docs/acceptance/local) $(if $(PASSWORD_FILE),--password-file $(PASSWORD_FILE)) $(if $(PAUSE),--pause $(PAUSE))
+
 check: ## Green gate: format check + lint + typecheck
-	uv run ruff format --check src tests api proxy.py
-	uv run ruff check src tests api proxy.py
-	uv run ty check src tests api proxy.py
+	uv run ruff format --check src tests api proxy.py scripts/acceptance.py
+	uv run ruff check src tests api proxy.py scripts/acceptance.py
+	uv run ty check src tests api proxy.py scripts/acceptance.py
 
 format: ## Auto-format + autofix lint
-	uv run ruff format src tests api proxy.py
-	uv run ruff check --fix src tests api proxy.py
+	uv run ruff format src tests api proxy.py scripts/acceptance.py
+	uv run ruff check --fix src tests api proxy.py scripts/acceptance.py
 
 lint: ## Lint only
-	uv run ruff check src tests api proxy.py
+	uv run ruff check src tests api proxy.py scripts/acceptance.py
 
 typecheck: ## Type-check only
-	uv run ty check src tests api proxy.py
+	uv run ty check src tests api proxy.py scripts/acceptance.py
 
 test: test-unit ## Default test lane (hermetic unit tests)
 

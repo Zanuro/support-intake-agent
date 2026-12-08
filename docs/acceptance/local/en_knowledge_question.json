@@ -1,0 +1,197 @@
+{
+  "schema_version": "1",
+  "conversation_id": "9751fbf513b642df9048a5b1a2c8313d",
+  "channel": "text",
+  "status": "complete",
+  "close_reason": "confirmed",
+  "started_at": "2026-12-08T21:47:46.674020Z",
+  "ended_at": "2026-12-08T21:47:58.277458Z",
+  "language": "en",
+  "ticket": {
+    "ticket_id": "TKT-FT7X3K",
+    "order_number": "NG-988950",
+    "description": "My order NG-988950 arrived with a dented cooking pot.",
+    "category": "damaged_item",
+    "urgency": "low",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "draft": {
+    "order_number": "NG-988950",
+    "description": "My order NG-988950 arrived with a dented cooking pot.",
+    "category": "damaged_item",
+    "urgency": "low",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "missing_fields": [],
+  "field_events": [
+    {
+      "turn": 3,
+      "field": "order_number",
+      "proposed": "NG-988950",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "description",
+      "proposed": "My order NG-988950 arrived with a dented cooking pot.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "urgency",
+      "proposed": "medium",
+      "accepted": false,
+      "reason_code": "not_stated"
+    },
+    {
+      "turn": 5,
+      "field": "urgency",
+      "proposed": "low",
+      "accepted": true,
+      "reason_code": null
+    }
+  ],
+  "kb_lookups": [
+    {
+      "turn": 1,
+      "query": "how long do refunds take",
+      "article_ids": [
+        "refund-policy",
+        "shipping-and-tracking"
+      ],
+      "top_score": 9.342,
+      "titles": [
+        "Refund policy",
+        "Shipping and tracking"
+      ]
+    }
+  ],
+  "recall": null,
+  "related_ticket_ids": [],
+  "previous_conversation_ids": [],
+  "turns": [
+    {
+      "index": 0,
+      "role": "agent",
+      "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
+      "at": "2026-12-08T21:47:46.674098Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 1,
+      "role": "customer",
+      "text": "Hi, how long do refunds take once you get a return?",
+      "at": "2026-12-08T21:47:46.690975Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 2,
+      "role": "agent",
+      "text": "Our Refund policy article says that the warehouse inspects a returned item within 3 business days of receiving it, and the refund is sent on the day the inspection passes. Banks usually take 5 to 10 business days to show it on a statement. Could you tell me your order number?",
+      "at": "2026-12-08T21:47:51.583626Z",
+      "latency_ms": 4893,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 3,
+      "role": "customer",
+      "text": "OK, thanks. My order NG-988950 arrived with a dented cooking pot.",
+      "at": "2026-12-08T21:47:51.606666Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 4,
+      "role": "agent",
+      "text": "The system has noted your damaged item and order number. Could you let me know how urgent this is?",
+      "at": "2026-12-08T21:47:56.567665Z",
+      "latency_ms": 4961,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 5,
+      "role": "customer",
+      "text": "damaged item, low urgency",
+      "at": "2026-12-08T21:47:56.587042Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 6,
+      "role": "agent",
+      "text": "Let me read your ticket back. Order NG-988950. What happened: \"My order NG-988950 arrived with a dented cooking pot.\" I've put it down as a damaged item, with low urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-08T21:47:58.260870Z",
+      "latency_ms": 1674,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 7,
+      "role": "customer",
+      "text": "yes",
+      "at": "2026-12-08T21:47:58.276989Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": null
+    },
+    {
+      "index": 8,
+      "role": "agent",
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-FT7X3K, that's T K T, F T 7 X 3 K. Our support team will follow up. Goodbye!",
+      "at": "2026-12-08T21:47:58.277329Z",
+      "latency_ms": 0,
+      "stt": null,
+      "language": "en"
+    }
+  ],
+  "summary": {
+    "summary": "The customer reported that their order NG-988950 arrived with a dented cooking pot. The support agent confirmed the ticket submission with ticket number TKT-FT7X3K.",
+    "key_points": [
+      "Order number: NG-988950",
+      "What happened: arrived with a dented cooking pot",
+      "Kind of problem: damaged item",
+      "Urgency: low",
+      "Ticket number: TKT-FT7X3K"
+    ],
+    "customer_goal": "The customer wants to report a damaged item in their order.",
+    "next_action": "The support team should follow up on the submitted ticket TKT-FT7X3K to resolve the damaged item issue.",
+    "generated_by": "llm"
+  },
+  "summary_error": null,
+  "errors": [],
+  "metadata": {
+    "app_version": "0.1.0",
+    "prompt_version": "intake-v8",
+    "models": {
+      "chat": "qwen3:8b",
+      "summary": "qwen3:8b",
+      "stt": "faster-whisper:small"
+    },
+    "caps": {
+      "max_llm_calls_per_turn": 3,
+      "max_reasks_per_field": 3,
+      "max_customer_turns": 20,
+      "max_call_cap_turns": 2,
+      "max_model_failures": 3
+    }
+  }
+}

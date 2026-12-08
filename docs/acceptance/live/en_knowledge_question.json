@@ -1,0 +1,229 @@
+{
+  "schema_version": "1",
+  "conversation_id": "4aaffdc3618e429d9f75656eebba48ce",
+  "channel": "text",
+  "status": "complete",
+  "close_reason": "confirmed",
+  "started_at": "2026-12-08T21:47:05.761094Z",
+  "ended_at": "2026-12-08T21:47:09.690539Z",
+  "language": "en",
+  "ticket": {
+    "ticket_id": "TKT-V579V9",
+    "order_number": "NG-227161",
+    "description": "Arrived with a dented cooking pot.",
+    "category": "damaged_item",
+    "urgency": "low",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "draft": {
+    "order_number": "NG-227161",
+    "description": "Arrived with a dented cooking pot.",
+    "category": "damaged_item",
+    "urgency": "low",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "missing_fields": [],
+  "field_events": [
+    {
+      "turn": 3,
+      "field": "order_number",
+      "proposed": "NG-227161",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "description",
+      "proposed": "Arrived with a dented cooking pot.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 5,
+      "field": "order_number",
+      "proposed": "NG-227161",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 5,
+      "field": "description",
+      "proposed": "Arrived with a dented cooking pot.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 5,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 5,
+      "field": "urgency",
+      "proposed": "low",
+      "accepted": true,
+      "reason_code": null
+    }
+  ],
+  "kb_lookups": [
+    {
+      "turn": 1,
+      "query": "how long do refunds take after a return",
+      "article_ids": [
+        "refund-policy",
+        "return-policy"
+      ],
+      "top_score": 11.215,
+      "titles": [
+        "Refund policy",
+        "Return policy"
+      ]
+    }
+  ],
+  "recall": null,
+  "related_ticket_ids": [],
+  "previous_conversation_ids": [],
+  "turns": [
+    {
+      "index": 0,
+      "role": "agent",
+      "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
+      "at": "2026-12-08T21:47:05.761194Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 1,
+      "role": "customer",
+      "text": "Hi, how long do refunds take once you get a return?",
+      "at": "2026-12-08T21:47:06.045798Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 2,
+      "role": "agent",
+      "text": "According to our Refund policy article, the warehouse inspects a returned item within 3 business days, and banks usually take 5 to 10 business days to show the refund once it's sent.\n\nGetting back to your ticket — could you tell me your order number? It should look like NG-123456.",
+      "at": "2026-12-08T21:47:07.199756Z",
+      "latency_ms": 1154,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 3,
+      "role": "customer",
+      "text": "OK, thanks. My order NG-227161 arrived with a dented cooking pot.",
+      "at": "2026-12-08T21:47:07.478521Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 4,
+      "role": "agent",
+      "text": "Got it. Could you let me know the urgency of this issue? For example, low, medium, high, or critical.",
+      "at": "2026-12-08T21:47:08.509755Z",
+      "latency_ms": 1031,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 5,
+      "role": "customer",
+      "text": "damaged item, low urgency",
+      "at": "2026-12-08T21:47:08.802596Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 6,
+      "role": "agent",
+      "text": "Let me read your ticket back. Order NG-227161. What happened: \"Arrived with a dented cooking pot.\" I've put it down as a damaged item, with low urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-08T21:47:09.361617Z",
+      "latency_ms": 559,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 7,
+      "role": "customer",
+      "text": "yes",
+      "at": "2026-12-08T21:47:09.628981Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": null
+    },
+    {
+      "index": 8,
+      "role": "agent",
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-V579V9, that's T K T, V 5 7 9 V 9. Our support team will follow up. Goodbye!",
+      "at": "2026-12-08T21:47:09.659506Z",
+      "latency_ms": 31,
+      "stt": null,
+      "language": "en"
+    }
+  ],
+  "summary": {
+    "summary": "The customer reported a dented cooking pot from order NG-227161 and confirmed that the ticket was submitted as TKT-V579V9. The issue was classified as a damaged item with low urgency.",
+    "key_points": [
+      "Order number NG-227161",
+      "Damaged cooking pot reported",
+      "Low urgency",
+      "Ticket submitted TKT-V579V9"
+    ],
+    "customer_goal": "Customer wants a resolution for the damaged pot.",
+    "next_action": "No further action required; ticket is closed.",
+    "generated_by": "llm"
+  },
+  "summary_error": null,
+  "errors": [
+    {
+      "at": "2026-12-08T21:47:08.476488Z",
+      "stage": "llm",
+      "kind": "model_fallback",
+      "message": "answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: per minute)"
+    },
+    {
+      "at": "2026-12-08T21:47:09.361114Z",
+      "stage": "llm",
+      "kind": "model_fallback",
+      "message": "answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: per minute)"
+    },
+    {
+      "at": "2026-12-08T21:47:10.180945Z",
+      "stage": "llm",
+      "kind": "model_fallback",
+      "message": "summary answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: per minute)"
+    }
+  ],
+  "metadata": {
+    "app_version": "0.1.0",
+    "prompt_version": "intake-v8",
+    "models": {
+      "chat": "groq:qwen/qwen3.8-27b",
+      "summary": "groq:qwen/qwen3.8-27b",
+      "stt": "groq:whisper-large-v3-turbo"
+    },
+    "caps": {
+      "max_llm_calls_per_turn": 3,
+      "max_reasks_per_field": 3,
+      "max_customer_turns": 20,
+      "max_call_cap_turns": 2,
+      "max_model_failures": 3
+    }
+  }
+}

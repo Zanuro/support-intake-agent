@@ -1,0 +1,178 @@
+{
+  "schema_version": "1",
+  "conversation_id": "d0acc003fb93450cb02f54ae673a1908",
+  "channel": "text",
+  "status": "complete",
+  "close_reason": "confirmed",
+  "started_at": "2026-12-08T21:48:13.498089Z",
+  "ended_at": "2026-12-08T21:48:24.493878Z",
+  "language": "es",
+  "ticket": {
+    "ticket_id": "TKT-VY9JVG",
+    "order_number": "NG-347756",
+    "description": "mi pedido NG-347756 llegó con la linterna rota",
+    "category": "damaged_item",
+    "urgency": "high",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "draft": {
+    "order_number": "NG-347756",
+    "description": "mi pedido NG-347756 llegó con la linterna rota",
+    "category": "damaged_item",
+    "urgency": "high",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "missing_fields": [],
+  "field_events": [
+    {
+      "turn": 1,
+      "field": "description",
+      "proposed": "mi pedido NG-347756 llegó con la linterna rota",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 1,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 1,
+      "field": "urgency",
+      "proposed": "high",
+      "accepted": false,
+      "reason_code": "not_stated"
+    },
+    {
+      "turn": 1,
+      "field": "order_number",
+      "proposed": "NG-347756",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "urgency",
+      "proposed": "alta",
+      "accepted": true,
+      "reason_code": null
+    }
+  ],
+  "kb_lookups": [],
+  "recall": null,
+  "related_ticket_ids": [],
+  "previous_conversation_ids": [],
+  "turns": [
+    {
+      "index": 0,
+      "role": "agent",
+      "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
+      "at": "2026-12-08T21:48:13.498132Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 1,
+      "role": "customer",
+      "text": "Hola, mi pedido NG-347756 llegó con la linterna rota.",
+      "at": "2026-12-08T21:48:13.520390Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 2,
+      "role": "agent",
+      "text": "Lo siento, aún no me ha dicho cómo de urgente es su problema. ¿Podría indicarme la urgencia de su situación?",
+      "at": "2026-12-08T21:48:20.428123Z",
+      "latency_ms": 6908,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 3,
+      "role": "customer",
+      "text": "la necesito para el sábado que me voy de acampada",
+      "at": "2026-12-08T21:48:20.447808Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 4,
+      "role": "agent",
+      "text": "Le leo su ticket. Pedido NG-347756. Lo que pasó: \"mi pedido NG-347756 llegó con la linterna rota\". Lo he registrado como un artículo dañado, con urgencia alta. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.",
+      "at": "2026-12-08T21:48:24.470632Z",
+      "latency_ms": 4023,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 5,
+      "role": "customer",
+      "text": "sí, correcto",
+      "at": "2026-12-08T21:48:24.493136Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "es"
+    },
+    {
+      "index": 6,
+      "role": "agent",
+      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-VY9JVG, es decir, T K T, V Y 9 J V G. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
+      "at": "2026-12-08T21:48:24.493753Z",
+      "latency_ms": 1,
+      "stt": null,
+      "language": "es"
+    }
+  ],
+  "summary": {
+    "summary": "The customer reported that their order NG-347756 arrived with a broken flashlight and requested urgent assistance. The support team confirmed the ticket submission and provided the ticket number TKT-VY9JVG.",
+    "key_points": [
+      "Order number: NG-347756",
+      "What happened: The flashlight in the order arrived broken",
+      "Kind of problem: Damaged item",
+      "Urgency: High",
+      "Ticket number: TKT-VY9JVG"
+    ],
+    "customer_goal": "The customer wanted to have the damaged flashlight replaced or repaired as soon as possible for a weekend camping trip.",
+    "next_action": "The support team should follow up with the customer to provide an update on the replacement or repair of the damaged flashlight.",
+    "generated_by": "llm"
+  },
+  "summary_error": null,
+  "errors": [
+    {
+      "at": "2026-12-08T21:48:20.427549Z",
+      "stage": "llm",
+      "kind": "correction_saved_by_code",
+      "message": "order_number stated by the customer and not saved by the model"
+    },
+    {
+      "at": "2026-12-08T21:48:24.469962Z",
+      "stage": "llm",
+      "kind": "missing_tool_call",
+      "message": "Model answered in prose before the nudge."
+    }
+  ],
+  "metadata": {
+    "app_version": "0.1.0",
+    "prompt_version": "intake-v8",
+    "models": {
+      "chat": "qwen3:8b",
+      "summary": "qwen3:8b",
+      "stt": "faster-whisper:small"
+    },
+    "caps": {
+      "max_llm_calls_per_turn": 3,
+      "max_reasks_per_field": 3,
+      "max_customer_turns": 20,
+      "max_call_cap_turns": 2,
+      "max_model_failures": 3
+    }
+  }
+}

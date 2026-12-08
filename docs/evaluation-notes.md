@@ -159,6 +159,18 @@ TASK-062 fixed a regression the totals hid. Tags such as "falta un artículo" an
 
 Counting tag words out of the chunk length was also tried; it lost two unanswerable benchmark questions, so it was dropped. The remaining misses are mostly short questions in which one common word ("pedido", "paquete") outweighs the topic, slang ("la plata"), and questions phrased around a detail the tags don't name. More tags would fit these 60 questions, not the next 60, so the next step is multilingual retrieval (embeddings or translating the question), measured on new written questions.
 
+### The customer's own words searched too (TASK-064)
+
+The model rewrites a question before it searches, and the rewording can miss: "¿Cuántos días tengo para devolver un producto?" became "how long do returns take", which ranks the refund article first and never reaches the return policy. The customer's last message is now searched as well, and the two result lists are merged, the model's best passage first. Retrieval itself is unchanged, so the benchmark rows stay the same; the knowledge suite on qwen3:8b (1 run each, same day):
+
+| Knowledge suite (qwen3:8b) | main | TASK-064 |
+| --- | --- | --- |
+| Search returned the expected article on the question's turn | 16/16 | 16/16 |
+| Reply names the article's title | 14/16 | 15/16 |
+| Reply gives the number asked for (boots: 1 year) | 3/9 | 4/9 |
+| Reply states no number the sources don't | 18/18 | 18/18 |
+| Unanswerable question: says it doesn't know | 2/2 | 2/2 |
+
 ### Urgency in the customer's own words (TASK-056)
 
 Code refused any urgency the customer didn't name with a known word, so "I need it before my trip on Saturday" or "é pra ontem" was asked again until the re-ask limit. Now, when the message answers the urgency question in the customer's own words (not a deferral like "you decide", a bare yes, a question, or another detail), the model's level is accepted and code reads it back for confirmation. A short answer that code's synonym table reads as exactly one level ("puede esperar", "muy alta") keeps code's level.

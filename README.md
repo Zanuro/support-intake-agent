@@ -28,6 +28,12 @@ ollama pull qwen3:8b
 INTAKE_USE_FAKES=false make chat
 ```
 
+To use the web page with the same local model, give it a session secret, and memory to remember returning customers:
+
+```bash
+INTAKE_USE_FAKES=false INTAKE_MEMORY=files INTAKE_SESSION_SECRET=$(openssl rand -hex 32) make web
+```
+
 For voice on an Apple Silicon Mac, run `make setup` then `make voice` for push-to-talk or `make voice HANDS_FREE=1` for hands-free. With headphones, add `INTAKE_VOICE_HEADSET=true` to interrupt by speaking. Speech weights download on first use. Local conversation records are written to `data/conversations/<date>/`. The [setup and hosting guide](docs/running.md) covers configuration, hosted models, and voice controls.
 
 ## How it works

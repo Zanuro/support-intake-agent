@@ -110,15 +110,37 @@ def resume_consent_only(utterance: str) -> bool:
     return bool(words) and words <= (_YES_WORDS | _SAME_WORDS | _RESUME_VERBS | _RESUME_FILLER)
 
 
+# Words that may stand between a negation and "same": "not the same", "no es el mismo",
+# "não é o mesmo", "isn't really the same".
+_BETWEEN_NOT_AND_SAME = _words("the,is,its,it,really,exactly,es,el,la,lo,e,o,a,um,uma,un,una")
+
+
+def _negates_same(tokens: list[str]) -> bool:
+    for i, token in enumerate(tokens):
+        if token not in _SAME_WORDS:
+            continue
+        j = i - 1
+        while j >= 0 and tokens[j] in _BETWEEN_NOT_AND_SAME:
+            j -= 1
+        if j >= 0 and tokens[j] in _NEGATIONS:
+            return True
+    return False
+
+
 def same_issue_answer(utterance: str) -> bool | None:
     """True for 'yes, same issue' / 'it's still broken'; False for 'no, something new' / 'not the
     same'; None when the message doesn't answer the question (a question back, or a new
     description alone)."""
     if "?" in utterance:
         return None
-    words = set(phrase_key(utterance).split())
+    tokens = phrase_key(utterance).split()
+    words = set(tokens)
     negated = bool(words & _NEGATIONS)
-    if words & (_SAME_WORDS | _RESUME_VERBS):
+    if words & _SAME_WORDS:
+        # Only a negation of "same" itself ("not the same", "no es el mismo") makes it new: in
+        # "same issue, still not fixed" the "not" is about the repair (TASK-061).
+        return not _negates_same(tokens)
+    if words & _RESUME_VERBS:
         return not negated
     if words & _NEW_WORDS:
         return False

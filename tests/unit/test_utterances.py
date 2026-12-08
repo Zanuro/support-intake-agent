@@ -164,6 +164,16 @@ def test_a_question_is_never_a_clear_yes(said):
         ("Não, é um problema novo", False),
         ("The stove leaks gas at the valve", None),
         ("What do you mean?", None),
+        # TASK-061: a negation elsewhere in the message ("still not fixed") isn't a "not the same"
+        ("Yes, the same issue, the zipper still is not fixed", True),
+        ("same one, still not fixed", True),
+        ("sí, el mismo problema, todavía no está arreglado", True),
+        ("é o mesmo, ainda não resolveram", True),
+        ("it's not the same problem", False),
+        ("no es el mismo, ahora es otra cosa", False),
+        ("não é o mesmo", False),
+        ("isnt the same thing", False),
+        ("no, don't continue that one", False),
     ],
 )
 def test_the_answer_to_same_issue_or_new_is_read_by_code(answer, same):

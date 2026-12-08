@@ -262,8 +262,13 @@ class IntakeState(BaseModel):
         """The urgency, when this message answers the urgency question in the customer's own
         words ("I need it before my trip on Saturday"): the model's level is trusted, and the
         read-back asks the customer to confirm it (TASK-056). The urgency question is the next
-        one once order number and description are in, unless the message is about the category."""
+        one once order number and description are in, unless the message is about the category.
+        A short answer the synonym table reads as exactly one level keeps the table's level."""
         if FieldName.URGENCY not in self.missing or not gives_an_answer(self.utterance):
+            return frozenset()
+        if answered_urgency(self.utterance) is not None:
+            # A short answer code reads as one level ("puede esperar", "muy alta"): code's
+            # reading stands, a different level from the model is refused as before.
             return frozenset()
         about_category = bool(category_mentions(phrase_key(self.utterance)))
         asked = self.asked is FieldName.URGENCY or (

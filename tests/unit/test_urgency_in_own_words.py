@@ -90,6 +90,24 @@ def test_the_models_level_for_an_answer_to_the_urgency_question_is_accepted(said
     assert state.draft.urgency == level
 
 
+@pytest.mark.parametrize(
+    ("said", "model_level", "read_by_code"),
+    [  # urgency_answers regression on qwen3:8b: the model's level overrode a plain answer
+        ("puede esperar", "medium", "low"),
+        ("muy alta", "critical", "high"),
+        ("not so urgent", "medium", "low"),
+    ],
+)
+def test_a_short_answer_code_reads_as_one_level_keeps_that_level(said, model_level, read_by_code):
+    state = asked_urgency(ONLY_URGENCY_MISSING, said)
+
+    _, [wrong] = state.update(ProposedValues(urgency=model_level))
+    right_state, [right] = state.update(ProposedValues(urgency=read_by_code))
+
+    assert not wrong.accepted and wrong.reason_code == "not_stated"
+    assert right.accepted and right_state.draft.urgency == read_by_code
+
+
 def test_it_also_counts_when_category_and_urgency_were_both_still_missing():
     state = asked_urgency(
         CATEGORY_AND_URGENCY_MISSING, "como un 8 de 10, los necesito para una excursión"

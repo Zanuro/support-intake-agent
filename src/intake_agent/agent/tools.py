@@ -8,6 +8,7 @@ the model sees. Nothing here does I/O (the knowledge base searches an in-memory 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 
@@ -88,6 +89,32 @@ END_CONVERSATION = ToolSpec(
 )
 
 
+REVIEW_REASONS = ("asked_for_a_person", "frustrated_with_this_chat")
+OFFER_HUMAN_REVIEW = ToolSpec(
+    name="offer_human_review",
+    description=(
+        "Offer to pass the case to a person on the support team (the system asks the customer "
+        "and waits for a yes). reason: asked_for_a_person (the customer asks for a human, agent, "
+        "manager, supervisor or someone real, in any words), frustrated_with_this_chat (the "
+        "customer is fed up with this conversation: repeating themselves, says you don't "
+        "understand or that this chat is useless). Not for anger about a product or a delivery: "
+        "keep collecting the ticket then."
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "reason": {
+                "type": "string",
+                "enum": list(REVIEW_REASONS),
+                "description": "Why a person should take over.",
+            }
+        },
+        "required": ["reason"],
+        "additionalProperties": False,
+    },
+)
+
+
 SEARCH_KNOWLEDGE_BASE = ToolSpec(
     name="search_knowledge_base",
     description=(
@@ -155,6 +182,7 @@ class ToolOutcome(BaseModel):
     problem: TurnProblem | None = None  # recorded in `errors[]`
     lookup: KnowledgeLookup | None = None  # a knowledge-base search that ran
     passages: list[Passage] = []  # evidence for this turn only
+    review: str | None = None  # offer_human_review accepted: its reason (TASK-054)
 
 
 class MalformedToolCallError(ValueError):
@@ -288,6 +316,36 @@ def _end_conversation(call: ToolCall, state: IntakeState) -> ToolOutcome:
     return ToolOutcome(state=closed, content=EndConversationResult(ended=True).model_dump_json())
 
 
+class OfferReviewArguments(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    reason: Literal["asked_for_a_person", "frustrated_with_this_chat"]
+
+
+class OfferReviewResult(BaseModel):
+    offered: bool
+    message: str
+
+
+def _offer_human_review(call: ToolCall, state: IntakeState) -> ToolOutcome:
+    arguments = _arguments(
+        OfferReviewArguments,
+        call,
+        fix=f"Nothing changed; reason must be one of: {', '.join(REVIEW_REASONS)}.",
+    )
+    if state.review_declined:
+        result = OfferReviewResult(
+            offered=False,
+            message="The customer already declined a person this conversation. Don't offer "
+            "again; answer them and continue the ticket.",
+        )
+        return ToolOutcome(state=state, content=result.model_dump_json())
+    result = OfferReviewResult(
+        offered=True, message="The system offers a person now; don't write a reply."
+    )
+    return ToolOutcome(state=state, content=result.model_dump_json(), review=arguments.reason)
+
+
 class SearchArguments(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True)
 
@@ -406,6 +464,7 @@ REGISTRY: tuple[Tool, ...] = (
     Tool(UPDATE_TICKET, _update_ticket),
     Tool(SUBMIT_TICKET, _submit_ticket),
     Tool(END_CONVERSATION, _end_conversation),
+    Tool(OFFER_HUMAN_REVIEW, _offer_human_review),
 )
 # What the model is offered every turn (the agent pairs the search with its knowledge base).
 TOOLS: tuple[ToolSpec, ...] = (*(tool.spec for tool in REGISTRY), SEARCH_KNOWLEDGE_BASE)

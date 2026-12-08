@@ -80,6 +80,8 @@ class TurnOutcome(BaseModel):
     # The model's answer to a knowledge question, when a search ran and the reply passed the
     # guards: said before code's read-back when the turn ends in one.
     kb_answer: str = ""
+    # offer_human_review was called (TASK-054): its reason; code makes the offer.
+    review_offer: str | None = None
 
     @property
     def draft(self) -> TicketDraft:
@@ -139,6 +141,8 @@ class IntakeAgent:
             turn.note_fallback(response)
             if response.tool_calls:
                 messages.extend(turn.run_tools(response))
+                if turn.review_offer is not None:  # code offers a person; no model reply
+                    return turn.outcome("")
                 # Code writes the closing line / the read-back; after a search the model still
                 # answers first (its answer is said before the read-back).
                 if turn.state.closed or (
@@ -227,6 +231,7 @@ class _Turn:
         self.language_retried = False
         self.cut_off_retried = False
         self.cases_retried = False
+        self.review_offer: str | None = None
         self.model_failed = False
         self.model_busy = False
         self.fallback_models: set[str] = set()  # fallback models that answered this turn
@@ -452,6 +457,11 @@ class _Turn:
             self.field_results.extend(tool.field_results)
             if tool.problem is not None:
                 self.problems.append(tool.problem)
+            if tool.review is not None:
+                self.review_offer = tool.review
+                self.problem(
+                    ProblemKind.REVIEW_OFFER_BY_MODEL, f"offer_human_review: {tool.review}"
+                )
             if tool.lookup is not None:
                 self.lookups.append(tool.lookup)
                 self.passages.extend(tool.passages)
@@ -494,6 +504,7 @@ class _Turn:
         # search. The confirmation path reads kb_answer even when the reply is code-written.
         if (
             self.policy_question
+            and self.review_offer is None
             and not (self.model_failed or self.model_busy)
             and not kb_answer
             and not self.state.closed
@@ -510,6 +521,7 @@ class _Turn:
             model_busy=self.model_busy,
             lookups=self.lookups,
             kb_answer=kb_answer,
+            review_offer=self.review_offer,
         )
 
 

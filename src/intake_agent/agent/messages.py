@@ -69,6 +69,7 @@ class Line(StrEnum):
     RECALL_UNFINISHED = "recall_unfinished"
     RECALL_UNFINISHED_BLANK = "recall_unfinished_blank"
     REVIEW_OFFER = "review_offer"
+    REVIEW_OFFER_REQUESTED = "review_offer_requested"  # TASK-054: the model heard a request
     REVIEW_SAVED = "review_saved"
     REVIEW_LOCAL = "review_local"
     REVIEW_FAILED = "review_failed"
@@ -311,6 +312,11 @@ CATALOG: Mapping[Line, Mapping[Language, str]] = {
         EN: "I hear how frustrating this is. Would you like a human to review your case?",
         ES: "Entiendo su frustración. ¿Quiere que una persona revise su caso?",
         PT: "Entendo sua frustração. Quer que uma pessoa revise seu caso?",
+    },
+    Line.REVIEW_OFFER_REQUESTED: {
+        EN: "I can pass your case to a person on our team. Would you like that?",
+        ES: "Puedo pasar su caso a una persona de nuestro equipo. ¿Quiere que lo haga?",
+        PT: "Posso passar seu caso para uma pessoa da nossa equipe. Quer que eu faça isso?",
     },
     Line.REVIEW_SAVED: {
         EN: "Your request is in the human review queue. Your reference is {reference}.",

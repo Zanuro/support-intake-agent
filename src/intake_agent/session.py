@@ -360,6 +360,7 @@ class SessionRunner:
         if state.review_offered:
             state = state.model_copy(update={"review_offered": False})
             if answer is False:
+                state = state.model_copy(update={"review_declined": True})
                 if state.missing:
                     reply = field_words(state.missing[0], record.language).question
                 else:
@@ -443,6 +444,18 @@ class SessionRunner:
         )
         if state.closed:
             return await self._close(channel, record, state, reply_to=customer_turn)
+        if outcome.review_offer is not None:  # the model heard a request or frustration (054)
+            state = state.model_copy(update={"review_offered": True, "answers_read_back": False})
+            _sync(record, state)
+            offer = (
+                Line.REVIEW_OFFER_REQUESTED
+                if outcome.review_offer == "asked_for_a_person"
+                else Line.REVIEW_OFFER
+            )
+            await self._agent_says(
+                channel, record, line(offer, record.language), reply_to=customer_turn
+            )
+            return state
         recalled = await self._recall(record, before=before, after=state.draft)
         reply, state = self._reply(record, state, outcome, recalled)
         _sync(record, state)

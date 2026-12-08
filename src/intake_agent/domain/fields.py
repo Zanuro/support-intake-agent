@@ -461,6 +461,10 @@ def without_unrelated_questions(turn: str) -> str:
     return _without_unrelated_questions(turn)
 
 
+# The customer repeating the question ("how urgent... depends") names no level (TASK-056).
+_QUESTION_ECHO = re.compile(r"\b(?:how|que tan|como de|cuan|quao|o quanto) urgente?\b")
+
+
 def check_urgency_heard(value: str, heard: str) -> None:
     """The model may infer an urgency only from something the customer said about urgency or
     time pressure (TASK-031): a guess from the problem alone ("money back" → high) is refused."""
@@ -474,7 +478,7 @@ def check_urgency_heard(value: str, heard: str) -> None:
             key,
             maxsplit=1,
         )
-        key = clauses[0]
+        key = _QUESTION_ECHO.sub(" ", clauses[0])
         if len(clauses) > 1 and not mentions_urgency(key):
             break
         declaration = declared_urgency(turn) if len(clauses) == 1 else None

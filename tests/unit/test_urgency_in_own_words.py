@@ -165,3 +165,26 @@ def test_the_backstop_table_reads_softened_urgency_words_as_a_person_would(said,
     from intake_agent.domain.fields import _URGENCY_SYNONYMS, phrase_key, stated_members
 
     assert stated_members(phrase_key(said), _URGENCY_SYNONYMS) == {level}
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "how urgent... depends on a few things, I'd have to look at my calendar",
+        "¿qué tan urgente? no sé todavía",
+        "quão urgente? deixa eu pensar",
+    ],
+)
+def test_echoing_the_question_how_urgent_states_no_level(said):
+    """Held-out set 2 (TASK-056): the table read "how urgent" as high."""
+    _, [result] = asked_urgency(ONLY_URGENCY_MISSING, said).update(ProposedValues(urgency="high"))
+
+    assert not result.accepted and result.reason_code == "not_stated"
+
+
+def test_a_level_said_after_echoing_the_question_still_counts():
+    state = asked_urgency(ONLY_URGENCY_MISSING, "how urgent? it's urgent, it's for Saturday")
+
+    _, [result] = state.update(ProposedValues(urgency="high"))
+
+    assert result.accepted

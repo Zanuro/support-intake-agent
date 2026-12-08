@@ -2,7 +2,7 @@
 
 Nimbus Gear is a fictional outdoor shop. Its support agent interviews customers in English, Spanish, or Portuguese, reads their ticket back for confirmation, and produces a downloadable JSON record with the transcript, validated fields, and a support summary. The live demo archives structured turn events in Neon for 90 days. The archive excludes free text and contact details.
 
-**[Try the live app](https://nimbus-intake-demo.vercel.app) · [Watch the demos](https://nimbus-intake-demo.vercel.app/demo/) · [Open a sample ticket](docs/samples/complete_all_fields.json)**
+**[Try the live app](https://nimbus-intake-demo.vercel.app) (password protected, ask the owner) · [Watch the demos](https://nimbus-intake-demo.vercel.app/demo/) · [Open a sample ticket](docs/samples/complete_all_fields.json)**
 
 ## Try a conversation
 

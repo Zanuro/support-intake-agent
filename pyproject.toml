@@ -33,7 +33,10 @@ dev = [
     "ruff>=0.8",
     "ty>=0.0.1a30",
     "uvicorn>=0.32",
+    "vercel-proxy>=0.2.0",
 ]
+# Vercel runs proxy.py (the page password, TASK-057) with only this group installed.
+"vercel.proxy" = ["vercel-proxy>=0.2.0"]
 
 [build-system]
 requires = ["hatchling"]

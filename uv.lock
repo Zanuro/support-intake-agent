@@ -823,6 +823,10 @@ dev = [
     { name = "ruff" },
     { name = "ty" },
     { name = "uvicorn" },
+    { name = "vercel-proxy" },
+]
+vercel-proxy = [
+    { name = "vercel-proxy" },
 ]
 
 [package.metadata]
@@ -850,7 +854,9 @@ dev = [
     { name = "ruff", specifier = ">=0.8" },
     { name = "ty", specifier = ">=0.0.1a30" },
     { name = "uvicorn", specifier = ">=0.32" },
+    { name = "vercel-proxy", specifier = ">=0.2.0" },
 ]
+vercel-proxy = [{ name = "vercel-proxy", specifier = ">=0.2.0" }]
 
 [[package]]
 name = "text-unidecode"
@@ -984,4 +990,16 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/60/32/ed1b49f4eca183639f1048bc48494c8e24386c865dce1357cd108d5871ea/uvicorn-0.55.0.tar.gz", hash = "sha256:b65ae5f0f30cdcbc26a104b93d7d19723aa5f46fec3915a6c247d5795449331c", size = 114540, upload-time = "2026-11-28T13:03:51.048Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d2/05/3f8e143f2180eb21ed5e28b3c319143960c797c68852744c4d9116480928/uvicorn-0.55.0-py3-none-any.whl", hash = "sha256:bee604c5af6e15fb0584913c632b222c09db1048c26fc05053203207c4b9e37d", size = 87457, upload-time = "2026-11-28T13:03:49.635Z" },
+]
+
+[[package]]
+name = "vercel-proxy"
+version = "0.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "starlette" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/b9/8f/3eafc5dc319e00b360f08c128f789110dbf8ff2acc3c90bd23263b276fc5/vercel_proxy-0.2.0.tar.gz", hash = "sha256:e81e5347d1f2329e2cd36e40d4d07f242303be3c9c1d8071854fb9a8f912d505", size = 12107, upload-time = "2026-11-13T19:10:06.438Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ff/70/93978e9cb73dda8ca1ef86820bd996a5a8bb70f1572c7b6f0212362b82b3/vercel_proxy-0.2.0-py3-none-any.whl", hash = "sha256:ac31e2414ceb03e85c55fe7a84ea8f2d9901ff85308eb56f6cb31ec3ccd465d4", size = 11133, upload-time = "2026-11-13T19:10:05.378Z" },
 ]

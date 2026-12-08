@@ -90,4 +90,6 @@ TASK-052 asked whether code needs its phrase lists to translate the model's cate
 
 TASK-053 keeps half sentences away from the customer. In the live check, the hosted fallback model returned "Muy bien, gracias. ¿En qué puedo ayud". The hosted adapter now treats a reply stopped at the output limit as a bad response, and the agent asks once more for any reply that ends without closing punctuation or leaves a "¿" open, then falls back to a reply built from the ticket state.
 
+TASK-057 puts the hosted demo behind a password before the repository goes public, since every visitor spends the free model quota. Vercel's own Password Protection is a paid feature, so `proxy.py` is Vercel Routing Middleware: it runs before the cache on every request and asks for HTTP Basic credentials (any user name, the password from `INTAKE_PAGE_PASSWORD`, set only in the Vercel project). `/api/health` and the cron path stay open, and an unset password closes the demo with a 503 instead of opening it. A full scan of the repository history found no API keys or secrets, only test placeholders.
+
 The production health smoke test blocks the browser’s automatic conversation start to preserve the daily allowance. The reset notice displays UTC midnight in the visitor’s time zone even when the response headers differ by a second.

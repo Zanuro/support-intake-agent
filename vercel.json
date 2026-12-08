@@ -1,6 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [{"path": "/api/ops/expire-events", "schedule": "15 3 * * *"}],
+  "proxy": {
+    "entrypoint": "proxy:proxy"
+  },
+  "crons": [
+    {
+      "path": "/api/ops/expire-events",
+      "schedule": "15 3 * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",

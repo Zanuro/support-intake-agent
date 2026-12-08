@@ -3,6 +3,7 @@ id: delivery-delays
 title: Delivery delays
 category: shipping_delay
 tags: [late, delayed, not arrived, missing package, stuck, lost, where is my order, carrier, retraso, atraso]
+titles: [Retrasos en la entrega, Retrasos de entrega, Atrasos na entrega, Atrasos de entrega]
 ---
 # Delivery delays
 

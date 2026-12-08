@@ -161,6 +161,7 @@ class BM25KnowledgeBase:
         return Passage(
             article_id=chunk.article.id,
             title=chunk.article.title,
+            titles=chunk.article.titles,
             section=chunk.section,
             text=chunk.text,
             score=round(score, 3),

@@ -3,6 +3,7 @@ id: shipping-and-tracking
 title: Shipping and tracking
 category: shipping_delay
 tags: [shipping, delivery time, tracking number, tracking link, dispatch, express, how long, arrive, rastreamento, seguimiento, rastrear, envío, frete]
+titles: [Envío y seguimiento, Envíos y seguimiento, Envio e rastreamento]
 ---
 # Shipping and tracking
 

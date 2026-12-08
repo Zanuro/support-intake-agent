@@ -12,6 +12,7 @@ id: refund-policy          # must equal the file name without .md
 title: Refund policy       # the agent names the article by this title
 category: return_refund    # the ticket category it relates to (or other)
 tags: [refund, money back] # extra search words, boosted like the title
+titles: [Política de reembolso, Política de reembolsos]  # optional: the title as a Spanish / Portuguese reply names it
 ---
 # Refund policy
 

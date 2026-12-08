@@ -146,3 +146,33 @@ async def test_the_agent_turn_tells_the_model_why_and_leaves_urgency_to_ask_for(
     assert outcome.reply == "How urgent is it: low, medium, high or critical?"
     tool_result = next(m for m in model.requests[1] if m.role is Role.TOOL)
     assert "not_stated" in tool_result.content
+
+
+@pytest.mark.parametrize(
+    "heard",
+    [
+        # TASK-051, measured on qwen3:8b: "today" in the weather question became high urgency.
+        "What's the weather like today?\nthe backpack arrived broken, the zipper is torn",
+        "Do you have tents in stock for this weekend?\nMy tent pole snapped.",
+        "¿Qué tiempo hace hoy?\nLa mochila llegó rota.",
+        "Vocês abrem amanhã?\nA mochila chegou rasgada.",
+    ],
+)
+def test_a_time_word_in_a_question_about_something_else_is_not_an_urgency_cue(heard):
+    with pytest.raises(InvalidFieldValueError):
+        check_urgency_heard("high", heard)
+
+
+@pytest.mark.parametrize(
+    "heard",
+    [
+        "Can you send a replacement by tomorrow? The tent arrived broken.",
+        "¿Me lo pueden mandar para mañana? La mochila llegó rota.",
+        "Is it possible to get it to me today?",
+        "Pode entregar amanhã? A mochila chegou rasgada.",
+        "Is this urgent enough? It's urgent for me.",
+        "What's the weather like today? Anyway I need the tent today.",
+    ],
+)
+def test_a_time_word_in_a_question_about_the_order_still_counts(heard):
+    check_urgency_heard("high", heard)  # no error

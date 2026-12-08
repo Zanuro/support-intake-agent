@@ -65,7 +65,21 @@ Measured on local qwen3:8b, one run per scenario, text channel. These are new sc
 | [`scenarios_off_script.json`](../evals/datasets/scenarios_off_script.json): another detail than the one asked for, small talk, order tracking, stock and policy questions, explicit searches, "why do you need…" | 13/19 | 19/19 |
 | Retrieval on `knowledge.json` (no model): hit@1 / hit@3 / unanswerable left unmatched | 48/59, 51/59, 11/12 | 51/59, 54/59, 11/12 |
 
+Correction (TASK-051): the 19/19 off-script result checked that the warranty search returned the article, not the reply. In that run the customer still heard the unknown-policy line, because the model named the article in Spanish. TASK-051 adds the reply checks to the off-script file and fixes the citation check.
+
 Every agent turn in the urgency scenarios is checked for the unknown-policy line in all three languages and for Markdown asterisks. In the final run, code saved a value the model had left unsaved five times (`correction_saved_by_code`). The English-answer retry fired once, on "¿Cuánto tarda un reembolso?", and the answer came back in Spanish.
+
+### Small talk, unrelated questions and context (TASK-051)
+
+Measured on local qwen3:8b, one run per scenario, text channel, with the same scenario file on both sides. The off-script file now checks every agent turn for the unknown-policy line (except where a shop question may have no answer) and the read-back for an urgency the customer never gave. It adds four conversations that mix small talk with the details.
+
+| Check | `main` before | After |
+| --- | --- | --- |
+| [`scenarios_off_script.json`](../evals/datasets/scenarios_off_script.json) (23 scenarios) | 17/23 | 23/23 |
+| [`scenarios_urgency_answers.json`](../evals/datasets/scenarios_urgency_answers.json) | 25/25 | 25/25 |
+| Longest web prompt read by the model (Ollama integration test) | 4,085 of 9,974 tokens | 9,974 of 9,974 |
+
+The six failures before were small talk answered with the unknown-policy line (four), two Spanish policy answers replaced because the model named the article in Spanish, one urgency of "high" guessed from "today" in a weather question, and one urgency of "medium" for a customer who answered "baja". The retrieval numbers are unchanged, because the translated titles are not indexed.
 
 ## Remaining improvements
 

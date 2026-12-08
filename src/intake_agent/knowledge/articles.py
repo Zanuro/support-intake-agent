@@ -5,6 +5,7 @@
     title: Refund policy
     category: return_refund
     tags: [refund, money back]
+    titles: [Política de reembolso, Política de reembolsos]
     ---
     # Refund policy
     Opening paragraph.
@@ -38,6 +39,9 @@ class Article(BaseModel):
     title: str
     category: Category
     tags: tuple[str, ...]
+    # The title as a Spanish or Portuguese reply names it ("Política de garantía"); optional
+    # `titles: [...]` front matter, used to recognise a citation (TASK-051).
+    titles: tuple[str, ...] = ()
     sections: tuple[Section, ...]
 
 
@@ -75,6 +79,7 @@ def parse_article(text: str, *, source: str) -> Article:
         title=meta["title"],
         category=category,
         tags=_tags(meta["tags"], source),
+        titles=_tags(meta["titles"], source, key="titles") if "titles" in meta else (),
         sections=sections,
     )
 
@@ -96,9 +101,9 @@ def _front_matter(lines: list[str], source: str) -> dict[str, str]:
     return meta
 
 
-def _tags(raw: str, source: str) -> tuple[str, ...]:
+def _tags(raw: str, source: str, *, key: str = "tags") -> tuple[str, ...]:
     if not (raw.startswith("[") and raw.endswith("]")):
-        raise _broken(source, f"tags must be a [list, of, words], got {raw!r}")
+        raise _broken(source, f"{key} must be a [list, of, words], got {raw!r}")
     return tuple(tag.strip() for tag in raw[1:-1].split(",") if tag.strip())
 
 

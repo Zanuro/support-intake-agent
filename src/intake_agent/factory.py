@@ -91,8 +91,12 @@ async def open_models(
         return
     async with AsyncClient(host=settings.ollama_host, timeout=settings.llm_timeout_s) as client:
         keep_alive = settings.llm_keep_alive
-        chat = OllamaChatModel(client, settings.llm_model, keep_alive=keep_alive)
-        summary = OllamaChatModel(client, settings.summary_model, keep_alive=keep_alive)
+        chat = OllamaChatModel(
+            client, settings.llm_model, keep_alive=keep_alive, num_ctx=settings.ollama_num_ctx
+        )
+        summary = OllamaChatModel(
+            client, settings.summary_model, keep_alive=keep_alive, num_ctx=settings.ollama_num_ctx
+        )
         if check_ready:
             await _check_ready(chat, summary)
         yield Models(chat=chat, summary=summary)

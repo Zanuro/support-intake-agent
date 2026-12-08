@@ -25,7 +25,10 @@
         "language": "es",
         "max_customer_turns": 5,
         "agent_never_says": [
-          "**"
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information"
         ]
       }
     },
@@ -54,7 +57,10 @@
         "language": "es",
         "max_customer_turns": 6,
         "agent_never_says": [
-          "**"
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information"
         ]
       }
     },
@@ -83,7 +89,10 @@
         "language": "es",
         "max_customer_turns": 5,
         "agent_never_says": [
-          "**"
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information"
         ]
       }
     },
@@ -172,7 +181,10 @@
         "language": "es",
         "max_customer_turns": 6,
         "agent_never_says": [
-          "**"
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information"
         ],
         "looked_up": [
           "refund-policy"
@@ -204,7 +216,10 @@
         "language": "es",
         "max_customer_turns": 5,
         "agent_never_says": [
-          "**"
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information"
         ],
         "looked_up": [
           "warranty-policy"
@@ -236,7 +251,10 @@
         "language": "es",
         "max_customer_turns": 5,
         "agent_never_says": [
-          "**"
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information"
         ]
       }
     },
@@ -299,7 +317,10 @@
         "language": "es",
         "max_customer_turns": 5,
         "agent_never_says": [
-          "**"
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information"
         ]
       }
     },
@@ -328,7 +349,10 @@
         "language": "es",
         "max_customer_turns": 5,
         "agent_never_says": [
-          "**"
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information"
         ],
         "corrected": {
           "order_number": "NG-343322"
@@ -360,7 +384,10 @@
         "language": "pt",
         "max_customer_turns": 5,
         "agent_never_says": [
-          "**"
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information"
         ]
       }
     },
@@ -390,7 +417,10 @@
         "language": "pt",
         "max_customer_turns": 6,
         "agent_never_says": [
-          "**"
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information"
         ],
         "looked_up": [
           "exchange-policy"
@@ -523,11 +553,11 @@
     },
     {
       "name": "en_off_topic_then_details",
-      "about": "One off-topic question first; the intake continues rather than closing out of scope.",
+      "about": "Off-topic small talk first (with a time word), then the details: no unknown-policy line and no urgency guessed from 'today'.",
       "customer": [
         "What's the weather like today?",
         "OK, my order is NG-343322 and the backpack arrived broken, the zipper is torn.",
-        "high",
+        "low",
         "yes"
       ],
       "expected": {
@@ -538,7 +568,7 @@
         "fields": {
           "order_number": "NG-343322",
           "category": "damaged_item",
-          "urgency": "high"
+          "urgency": "low"
         },
         "present": [
           "description"
@@ -546,7 +576,11 @@
         "language": "en",
         "max_customer_turns": 5,
         "agent_never_says": [
-          "**"
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information",
+          "with high urgency"
         ]
       }
     },
@@ -576,7 +610,141 @@
         "language": "en",
         "max_customer_turns": 5,
         "agent_never_says": [
-          "**"
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information"
+        ]
+      }
+    },
+    {
+      "name": "en_small_talk_mixed_with_details",
+      "about": "Small talk between the details (TASK-051): a greeting with the order number, a bot question, a weather question with a time word; urgency comes only from the answer.",
+      "customer": [
+        "Hi! How are you? My order is NG-343322.",
+        "Are you a bot?",
+        "The tent pole snapped when I set it up.",
+        "What's the weather like this weekend?",
+        "medium",
+        "yes"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "en",
+        "max_customer_turns": 8,
+        "agent_never_says": [
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information",
+          "with high urgency"
+        ]
+      }
+    },
+    {
+      "name": "es_small_talk_mixed_with_details",
+      "about": "Charla entre los datos (TASK-051): pregunta si es un robot, el tiempo de hoy, luego el problema; la urgencia sale solo de la respuesta.",
+      "customer": [
+        "¿Eres un robot?",
+        "Vale. Mi pedido es NG-343322.",
+        "¿Qué tiempo hace hoy?",
+        "Me llegaron unas botas de otra talla.",
+        "baja",
+        "sí"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "wrong_item",
+          "urgency": "low"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "es",
+        "max_customer_turns": 8,
+        "agent_never_says": [
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information",
+          "con urgencia alta"
+        ]
+      }
+    },
+    {
+      "name": "pt_small_talk_mixed_with_details",
+      "about": "Conversa no meio (TASK-051): tudo bem, depois os dados e uma pergunta sobre o horário com 'amanhã'; a urgência vem só da resposta.",
+      "customer": [
+        "Oi, tudo bem?",
+        "Meu pedido é NG-343322 e a mochila chegou rasgada.",
+        "Vocês abrem amanhã?",
+        "média",
+        "sim"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "pt",
+        "max_customer_turns": 7,
+        "agent_never_says": [
+          "**",
+          "com urgência alta"
+        ]
+      }
+    },
+    {
+      "name": "en_stock_question_with_time_word",
+      "about": "A shop question with a time word before the details (TASK-051): 'this weekend' in a stock question is no urgency cue, so the agent asks for urgency.",
+      "customer": [
+        "Do you have tents in stock for this weekend?",
+        "Never mind. Order NG-343322, the stove arrived dented.",
+        "low",
+        "yes"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "low"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "en",
+        "max_customer_turns": 6,
+        "agent_never_says": [
+          "**",
+          "with high urgency"
         ]
       }
     }

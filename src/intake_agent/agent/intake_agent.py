@@ -30,6 +30,7 @@ from intake_agent.agent.replies import (
 from intake_agent.agent.state_brief import HEADER as STATE_BRIEF_HEADER
 from intake_agent.agent.state_brief import render_state_brief
 from intake_agent.agent.tools import KnowledgeLookup, Tool, registry, run_tool
+from intake_agent.domain.fields import phrase_key
 from intake_agent.domain.intake_state import IntakeState, Phase
 from intake_agent.domain.language import (
     DEFAULT_LANGUAGE,
@@ -40,7 +41,7 @@ from intake_agent.domain.language import (
 )
 from intake_agent.domain.record import FieldEvent, Recall, Speaker, Turn
 from intake_agent.domain.ticket import FieldResult, TicketDraft, missing
-from intake_agent.domain.utterances import asks_about_intake
+from intake_agent.domain.utterances import asks_about_intake, asks_small_talk
 from intake_agent.knowledge import KnowledgeBase, NoKnowledge, Passage
 from intake_agent.knowledge.numbers import invented_numbers
 from intake_agent.llm import (
@@ -251,6 +252,17 @@ class _Turn:
         return self.asked_question and asks_about_intake(self.state.utterance)
 
     @property
+    def small_talk(self) -> bool:
+        """A social question ("¿qué tal?", "are you a bot?", "what's the weather like?"): the
+        model answers it in a sentence and goes back to the ticket; no source needed (TASK-051)."""
+        return self.asked_question and asks_small_talk(self.state.utterance)
+
+    @property
+    def shop_question(self) -> bool:
+        """A question that may need the knowledge base: not about the ticket, not small talk."""
+        return self.asked_question and not self.about_intake and not self.small_talk
+
+    @property
     def policy_question(self) -> bool:
         process = re.fullmatch(
             r"(?:what happens next|what is the next step|how (?:do|can) i (?:submit|confirm)"
@@ -259,7 +271,7 @@ class _Turn:
             r"qual o pr[oó]ximo passo)",
             self.state.utterance.strip(" ¿?!.").casefold(),
         )
-        return self.asked_question and process is None and not self.about_intake
+        return self.shop_question and process is None
 
     def nudge(self, response: ModelResponse) -> list[ChatMessage]:
         self.nudged = True
@@ -268,9 +280,7 @@ class _Turn:
             ChatMessage(role=Role.ASSISTANT, content=response.text),
             ChatMessage(
                 role=Role.SYSTEM,
-                content=QUESTION_NUDGE
-                if self.asked_question and not self.about_intake
-                else TOOL_NUDGE,
+                content=QUESTION_NUDGE if self.shop_question else TOOL_NUDGE,
             ),
         ]
 
@@ -328,7 +338,11 @@ class _Turn:
             )
         if imitates_read_back(text):  # only code reads the ticket back, from the real draft
             return self.real_read_back()
-        cited = [p for p in self.passages if p.title.casefold() in text.casefold()]
+        # Named by its title, or by the title in the reply's language ("Política de garantía").
+        said = phrase_key(text)
+        cited = [
+            p for p in self.passages if any(phrase_key(t) in said for t in (p.title, *p.titles))
+        ]
         # Identifiers in intake prompts aren't numeric policy claims.
         policy_text = re.sub(r"\b(?:NG-\d{6}|TKT-[A-Z0-9]+)\b", "", text, flags=re.I)
         sources = [f"{p.title} {p.section} {p.text}" for p in cited]
@@ -336,8 +350,9 @@ class _Turn:
         unsupported_numbers = (self.lookups or search_failed) and invented_numbers(
             policy_text, sources
         )
-        # An empty search for a question about the ticket itself says nothing about its answer.
-        missing_citation = self.lookups and not cited and not self.about_intake
+        # A question about the ticket itself, or small talk, needs no article: an empty search
+        # says nothing about its answer.
+        missing_citation = self.lookups and not cited and not (self.about_intake or self.small_talk)
         missed_search = self.policy_question and not self.lookups and not search_failed
         if unsupported_numbers or missing_citation or missed_search:
             answer = line(Line.UNKNOWN_POLICY, self.language)

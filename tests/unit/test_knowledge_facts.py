@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from intake_agent.knowledge import KnowledgeBaseError, load_articles, parse_article
-from intake_agent.knowledge.facts import Fact, misplaced_facts, parse_facts
+from intake_agent.knowledge.articles import parse_facts
+from intake_agent.knowledge.facts import Fact, misplaced_facts
 
 WARRANTY = parse_facts(
     "[2 years = tent, tents, tienda, tiendas, carpa, barraca; "

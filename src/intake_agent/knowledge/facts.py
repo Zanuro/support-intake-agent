@@ -6,9 +6,10 @@ Spanish and Portuguese:
 
     facts: [2 years = tent, tents, tienda, carpa, barraca; 1 year = boots, botas]
 
-`misplaced_facts` finds a number a policy answer gives to the wrong case ("Las botas tienen 2 años
-de garantía"). The quantity check (`numbers.invented_numbers`) can't: both numbers are in the
-article. Lenient by design: a number with no case named near it is not checked.
+`articles.parse_facts` reads that line; `misplaced_facts` finds a number a policy answer gives to
+the wrong case ("Las botas tienen 2 años de garantía"). The quantity check
+(`numbers.invented_numbers`) can't: both numbers are in the article. Lenient by design: a number
+with no case named near it is not checked.
 """
 
 import re
@@ -17,8 +18,7 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, ConfigDict
 
-from intake_agent.knowledge.numbers import numeric_text, quantities, quantity_spans
-from intake_agent.knowledge.port import KnowledgeBaseError
+from intake_agent.knowledge.numbers import numeric_text, quantity_spans
 
 Quantity = frozenset[tuple[str, str]]
 
@@ -28,22 +28,6 @@ class Fact(BaseModel):
 
     quantities: Quantity  # ("2", "years"); a range has two numbers
     terms: tuple[str, ...]  # folded case words: lowercase, no accents
-
-
-def parse_facts(raw: str, *, source: str) -> tuple[Fact, ...]:
-    """`[quantity = word, word; quantity = word]` → facts. Raises KnowledgeBaseError naming
-    `source` for anything unusable."""
-    if not (raw.startswith("[") and raw.endswith("]")):
-        raise _broken(source, f"facts must be a [quantity = words; …] list, got {raw!r}")
-    facts = []
-    for entry in filter(str.strip, raw[1:-1].split(";")):
-        amount, equals, words = entry.partition("=")
-        stated = quantities(amount)
-        terms = tuple(fold(w).strip() for w in words.split(",") if w.strip())
-        if not equals or not stated or not terms:
-            raise _broken(source, f"fact {entry.strip()!r} must be 'quantity = word, word'")
-        facts.append(Fact(quantities=stated, terms=terms))
-    return tuple(facts)
 
 
 def fold(text: str) -> str:
@@ -140,7 +124,3 @@ def _said(quantity: Quantity) -> str:
     if numbers == ["1"]:
         unit = unit.removesuffix("s")
     return f"{' to '.join(numbers)} {unit}"
-
-
-def _broken(source: str, problem: str) -> KnowledgeBaseError:
-    return KnowledgeBaseError(f"Knowledge base article {source}: {problem}")

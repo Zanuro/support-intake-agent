@@ -22,6 +22,7 @@ from intake_agent.knowledge import (
     Passage,
     load_articles,
 )
+from intake_agent.knowledge.articles import parse_facts
 from intake_agent.knowledge.fake import FakeKnowledgeBase
 from intake_agent.llm import FakeChatModel, ModelResponse, ToolCall
 from intake_agent.session import SessionRunner
@@ -426,3 +427,55 @@ async def test_a_spanish_answer_naming_the_article_in_spanish_is_cited():
     ).run(ScriptedChannel(["Busca en tus artículos qué cubre la garantía."]))
 
     assert agent_lines(record)[1].startswith(answer)
+
+
+WARRANTY_LENGTH = Passage(
+    article_id="warranty-policy",
+    title="Warranty policy",
+    titles=("Política de garantía", "Política de garantia"),
+    facts=parse_facts(
+        "[2 years = tent, tents, tienda, tiendas; 1 year = boot, boots, bota, botas]",
+        source="warranty-policy.md",
+    ),
+    section="How long the warranty lasts",
+    text="Tents: 2 years. Sleeping bags: 2 years. Boots: 1 year.",
+    score=6.0,
+)
+WRONG_CASE = "Según la Política de garantía, las botas tienen 2 años de garantía."
+RIGHT_CASE = "Según la Política de garantía, las botas tienen 1 año de garantía."
+
+
+async def test_a_number_given_to_the_wrong_case_is_sent_back_once_with_what_is_wrong():
+    """TASK-055: both numbers are in the article, so the quantity check passes; the article's
+    facts say boots get 1 year."""
+    model = FakeChatModel(
+        [
+            tool_call("search_knowledge_base", query="garantía botas"),
+            ModelResponse(text=WRONG_CASE),
+            ModelResponse(text=RIGHT_CASE),
+        ]
+    )
+    record = await runner(
+        model, InMemoryConversationRepository(), FakeKnowledgeBase([WARRANTY_LENGTH])
+    ).run(ScriptedChannel(["¿Cuánto dura la garantía de las botas?"]))
+
+    assert agent_lines(record)[1].startswith(RIGHT_CASE)
+    assert [e.kind for e in record.errors if e.kind == "wrong_case_number"] == ["wrong_case_number"]
+    note = model.requests[2][-1].content
+    assert "botas: 2 years (the article gives 1 year)" in note
+
+
+async def test_a_number_still_given_to_the_wrong_case_gets_the_unknown_policy_line():
+    model = FakeChatModel(
+        [
+            tool_call("search_knowledge_base", query="garantía botas"),
+            ModelResponse(text=WRONG_CASE),
+            ModelResponse(text=WRONG_CASE),
+        ]
+    )
+    record = await runner(
+        model, InMemoryConversationRepository(), FakeKnowledgeBase([WARRANTY_LENGTH])
+    ).run(ScriptedChannel(["¿Cuánto dura la garantía de las botas?"]))
+
+    assert "2 años" not in agent_lines(record)[1]
+    assert agent_lines(record)[1].startswith("No tengo esa información")

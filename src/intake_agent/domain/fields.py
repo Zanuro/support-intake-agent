@@ -184,24 +184,28 @@ _CATEGORY_SYNONYMS = _synonym_table(
         "hasn't arrived, never arrived, not delivered, lost package, missing package, "
         "retraso, retrasado, no ha llegado, no llego, nunca llego, paquete perdido, "
         "retraso en el envio, atraso, atrasado, nao chegou, nunca chegou, extraviado, "
-        "atraso na entrega",
+        "atraso na entrega, todavia no llega, no llega, still hasnt arrived",
         Category.DAMAGED_ITEM: "damaged, damage, broken, arrived damaged, arrived broken, "
         "defective, faulty, cracked, torn, roto, rota, llego roto, llego rota, danado, danada, "
         "defectuoso, rasgado, articulo danado, quebrado, quebrada, chegou quebrado, danificado, "
-        "danificada, defeituoso, estragado, rasgada, item danificado",
+        "danificada, defeituoso, estragado, rasgada, item danificado, "
+        "no funciona, se rompio, estropeado, estropeada, dejo de funcionar, quebrou, "
+        "nao funciona, parou de funcionar, it broke, broke, doesnt work, stopped working",
         Category.WRONG_ITEM: "wrong product, wrong size, wrong colour, wrong color, "
         "incorrect item, not what i ordered, wrong order, equivocado, producto equivocado, "
         "articulo equivocado, talla equivocada, producto incorrecto, errado, produto errado, "
-        "item errado, tamanho errado",
+        "item errado, tamanho errado, talla incorrecta, veio errado, otro producto",
         Category.RETURN_REFUND: "return, refund, money back, exchange, return or refund, "
         "reembolso, devolucion, devolver, devolucion o reembolso, devolucao, "
-        "devolucao ou reembolso",
+        "devolucao ou reembolso, dinheiro de volta",
         Category.BILLING: "charge, charged twice, double charged, overcharged, payment, invoice, "
         "cobro, cobro doble, me cobraron dos veces, factura, facturacion, pago, cobranca, "
         "cobranca duplicada, cobrado duas vezes, fatura, pagamento, billing problem, "
-        "problema de facturacion, problema de cobranca",
+        "problema de facturacion, problema de cobranca, cobro duplicado, cobraram duas vezes, "
+        "cobraron de mas",
         Category.ACCOUNT: "login, log in, can't log in, password, sign in, cuenta, contrasena, "
-        "iniciar sesion, conta, senha, account problem, problema con la cuenta, problema na conta",
+        "iniciar sesion, conta, senha, account problem, problema con la cuenta, problema na conta, "
+        "entrar a mi cuenta, entrar na conta",
         Category.OTHER: "another kind of problem, otro tipo de problema, outro tipo de problema",
     },
 )
@@ -213,14 +217,21 @@ _URGENCY_SYNONYMS = _synonym_table(
         Urgency.LOW: "not urgent, no rush, whenever, minor, not important, not very urgent, "
         "not that urgent, baja, urgencia baja, no es urgente, no es muy urgente, sin prisa, "
         "poco urgente, baixa, urgencia baixa, nao e urgente, nao e muito urgente, sem pressa, "
-        "pouco urgente",
+        "pouco urgente, "
+        # TASK-050: masculine forms and everyday answers ("bajo", "puede esperar")
+        "can wait, it can wait, bajo, nada urgente, puede esperar, baixo, "
+        "pode esperar",
         Urgency.MEDIUM: "normal, moderate, soon, this week, somewhat urgent, kind of urgent, "
-        "media, urgencia media, moderada, algo urgente, mais ou menos urgente",
+        "media, urgencia media, moderada, algo urgente, mais ou menos urgente, "
+        "medio, mas o menos, mais ou menos",
         Urgency.HIGH: "urgent, asap, as soon as possible, important, quickly, urgente, "
         "fairly urgent, quite urgent, pretty urgent, alta, urgencia alta, bastante urgente, "
-        "lo antes posible, cuanto antes, importante, o quanto antes, o mais rapido possivel",
+        "lo antes posible, cuanto antes, importante, o quanto antes, o mais rapido possivel, "
+        "alto",
         Urgency.CRITICAL: "emergency, immediately, right now, very urgent, emergencia, critica, "
-        "urgencia critica, muy urgente, inmediatamente, muito urgente, imediatamente",
+        "urgencia critica, muy urgente, inmediatamente, muito urgente, imediatamente, "
+        "critico, super urgent, super urgente, urgentisimo, urgentissimo, ahora mismo, "
+        "ya mismo, de inmediato, necesito ya, agora mesmo, preciso ja",
     },
 )
 
@@ -252,8 +263,13 @@ def _without_article(key: str) -> str:
 
 
 def _enum_value[E: StrEnum](raw: str, table: Mapping[str, E], hint: str) -> str:
+    """An exact table phrase, else a short answer that names exactly one member ("prioridad
+    alta", "es crítico", "no funciona"; TASK-050)."""
     key = phrase_key(raw)
     member = table.get(key) or table.get(_without_article(key))
+    if member is None:
+        members = stated_members(key, table)
+        member = members.pop() if len(members) == 1 else None
     if member is None:
         raise InvalidFieldValueError(ReasonCode.UNKNOWN_VALUE, hint)
     return member.value
@@ -282,6 +298,22 @@ def find_phrases[E: StrEnum](key: str, table: Mapping[str, E]) -> list[tuple[int
             if " ".join(words[i : i + size]) == phrase
         ]
     return sorted(found, key=lambda hit: hit[:2])
+
+
+_NEGATION_BEFORE = re.compile(r"\b(?:not|no|nao)(?: (?:es|e))?(?: (?:un|una|um|uma))?$")
+
+
+def stated_members[E: StrEnum](key: str, table: Mapping[str, E]) -> set[E]:
+    """The members a phrase key names: longest phrases only ("very urgent" is not also "urgent"),
+    none negated just before ("not urgent" counts, "no es crítico" names nothing)."""
+    hits = find_phrases(key, table)
+    words = key.split()
+    return {
+        member
+        for start, end, member in hits
+        if not any(a <= start and end <= b and (a, b) != (start, end) for a, b, _ in hits)
+        and not _NEGATION_BEFORE.search(" ".join(words[max(0, start - 3) : start]))
+    }
 
 
 def category_mentions(key: str) -> list[tuple[int, int, Category]]:
@@ -341,6 +373,38 @@ def declared_urgency(text: str) -> str | None:
     return levels.pop().value if len(levels) == 1 else None
 
 
+_SHORT_ANSWER_WORDS = 5
+
+
+def answered_urgency(text: str) -> str | None:
+    """A short answer that names exactly one level ("pode esperar", "ahora mismo", "critico"),
+    for code to save when the model asks again instead of proposing it (TASK-050). A question or a
+    longer message is left to the model."""
+    if "?" in text or len(phrase_key(text).split()) > _SHORT_ANSWER_WORDS:
+        return None
+    try:
+        return normalise_urgency(text)
+    except InvalidFieldValueError:
+        return None
+
+
+def answered_category(text: str) -> str | None:
+    """A message that names exactly one category, none negated ("todavía no ha llegado" → a
+    shipping delay), for code to save when the model asks again instead (TASK-050)."""
+    if "?" in text:
+        return None
+    key = phrase_key(text)
+    words = key.split()
+    # Any negated phrase makes the message unclear ("no llegó rota" also holds "no llegó").
+    if any(
+        _NEGATION_BEFORE.search(" ".join(words[max(0, start - 3) : start]))
+        for start, _, _ in find_phrases(key, _CATEGORY_SYNONYMS)
+    ):
+        return None
+    members = stated_members(key, _CATEGORY_SYNONYMS)
+    return members.pop().value if len(members) == 1 else None
+
+
 def check_category_heard(value: str, heard: str) -> None:
     # A generic order complaint alone gives no basis for any category, even "other".
     words = phrase_key(heard).split()
@@ -375,16 +439,7 @@ def check_urgency_heard(value: str, heard: str) -> None:
         if not mentions_urgency(key):
             continue
         hits = find_phrases(key, _URGENCY_SYNONYMS)
-        words = key.split()
-        levels = {
-            level
-            for start, end, level in hits
-            if not any(a <= start and end <= b and (a, b) != (start, end) for a, b, _ in hits)
-            and not re.search(
-                r"\b(?:not|no|nao)(?: (?:es|e))?(?: (?:un|una|um|uma))?$",
-                " ".join(words[max(0, start - 3) : start]),
-            )
-        }
+        levels = stated_members(key, _URGENCY_SYNONYMS)
         if not hits or value in levels:
             return
         break

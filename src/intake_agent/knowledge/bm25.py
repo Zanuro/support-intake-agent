@@ -16,6 +16,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from intake_agent.domain.language import Language, detect_language
 from intake_agent.knowledge.articles import Article
 from intake_agent.knowledge.port import Passage
 
@@ -120,14 +121,19 @@ class BM25KnowledgeBase:
 
     def search(self, query: str, k: int) -> list[Passage]:
         query_terms = set(tokens(query))
-        floor = (
-            min(SINGLE_TOPIC_FLOOR, self._min_score)
-            if len(query_terms) == 1 and self._min_score == MIN_SCORE
-            else self._min_score
-        )
         terms = query_terms & self._idf.keys()
         if not terms:
             return []
+        # The articles are English: in a Spanish or Portuguese question the words the index never
+        # saw are just untranslated, so "¿qué cubre la garantía?" counts as the one word "garantía"
+        # and gets the one-word floor. In English an unknown word is a sign of an off-topic
+        # question, so it still counts (TASK-050).
+        topic = terms if detect_language(query) in (Language.ES, Language.PT) else query_terms
+        floor = (
+            min(SINGLE_TOPIC_FLOOR, self._min_score)
+            if len(topic) == 1 and self._min_score == MIN_SCORE
+            else self._min_score
+        )
         scored = [(self._score(chunk, terms), index) for index, chunk in enumerate(self._chunks)]
         ranked = sorted((pair for pair in scored if pair[0] >= floor), key=lambda p: (-p[0], p[1]))
         passages: list[Passage] = []

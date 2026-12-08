@@ -265,3 +265,25 @@ def test_the_earlier_issue_must_be_said_only_when_the_scenario_expects_it():
 def test_handoff_scenario_cannot_pass_if_offer_was_missing():
     expected = COMPLETE.model_copy(update={"review_offer_turns": [1]})
     assert any("review offer" in item for item in mismatches(record(), expected))
+
+
+def test_a_phrase_the_agent_must_never_say_is_a_mismatch_naming_the_turn():
+    said = [
+        Turn(index=0, role=Speaker.AGENT, text="Hi", at=AT),
+        Turn(index=1, role=Speaker.CUSTOMER, text="¿qué opción de urgencia?", at=AT),
+        Turn(index=2, role=Speaker.AGENT, text="No tengo esa información. ¿**Alta**?", at=AT),
+    ]
+    expected = COMPLETE.model_copy(update={"agent_never_says": ["No tengo esa", "**"]})
+
+    found = mismatches(record(turns=said), expected)
+
+    assert found == [
+        "agent turn 2 says 'No tengo esa': No tengo esa información. ¿**Alta**?",
+        "agent turn 2 says '**': No tengo esa información. ¿**Alta**?",
+    ]
+
+
+def test_customer_turns_may_contain_a_phrase_the_agent_must_never_say():
+    expected = COMPLETE.model_copy(update={"agent_never_says": ["stove"]})
+
+    assert mismatches(record(), expected) == []

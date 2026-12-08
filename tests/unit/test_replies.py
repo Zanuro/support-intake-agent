@@ -8,6 +8,7 @@ from intake_agent.agent.replies import (
     humanise,
     imitates_read_back,
     read_back,
+    without_markdown,
 )
 from intake_agent.domain.fields import Category, FieldName, Urgency
 from intake_agent.domain.intake_state import CloseReason
@@ -235,3 +236,21 @@ def test_the_added_email_is_confirmed_in_the_conversation_language(language, wor
     )
 
     assert word in text and "dana@example.com" in text
+
+
+@pytest.mark.parametrize(
+    ("text", "plain"),
+    [
+        (
+            "¿Lo consideras **baja**, **media**, **alta** o **crítica**?",
+            "¿Lo consideras baja, media, alta o crítica?",
+        ),
+        ("Is it __high__ or *critical*?", "Is it high or critical?"),
+        ("Order NG-123456 * 2 items", "Order NG-123456 * 2 items"),
+        ("No markup here.", "No markup here."),
+    ],
+)
+def test_markdown_emphasis_is_removed_from_a_model_reply(text, plain):
+    """TASK-050: the page shows replies as plain text and the voice reads them aloud, so "**alta**"
+    would show (or be spoken) with its asterisks."""
+    assert without_markdown(text) == plain

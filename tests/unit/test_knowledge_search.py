@@ -159,3 +159,24 @@ def test_warranty_period_finds_the_article_that_defines_it():
         .article_id
         == "warranty-policy"
     )
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["¿qué cubre la garantía?", "o que cobre a garantia?", "Busca qué cubre la garantía"],
+)
+def test_a_question_with_one_known_word_gets_the_one_word_floor(question):
+    """Words the index never saw add no evidence either way: "¿qué cubre la garantía?" has one
+    indexed word, like "garantía" alone, so it gets the same floor (TASK-050)."""
+    found = BM25KnowledgeBase(load_articles(KNOWLEDGE_DIR)).search(question, k=3)
+
+    assert found and found[0].article_id == "warranty-policy"
+
+
+@pytest.mark.parametrize(
+    "question", ["What's the weather like in Denver tomorrow?", "Do you offer gift wrapping?"]
+)
+def test_an_english_question_keeps_the_full_floor_for_its_unknown_words(question):
+    """The articles are English, so an English word the index never saw is a sign the question
+    is off topic; one rare shared word ("denver", "offer") is not enough."""
+    assert BM25KnowledgeBase(load_articles(KNOWLEDGE_DIR)).search(question, k=3) == []

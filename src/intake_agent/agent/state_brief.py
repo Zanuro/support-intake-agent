@@ -55,6 +55,11 @@ def render_state_brief(
     return "\n".join(lines)
 
 
+# The fixed lines' form of address, so the model's replies don't switch between tú and usted
+# (TASK-050).
+_FORM_OF_ADDRESS = {"es": "; address the customer as usted", "pt": "; address the customer as você"}
+
+
 def _reply_language(language: str) -> list[str]:
     """The language the conversation is in (decided by code each turn, PRD 003).
 
@@ -65,8 +70,10 @@ def _reply_language(language: str) -> list[str]:
     if chosen is DEFAULT_LANGUAGE:
         return []
     name = LANGUAGE_NAMES[chosen]
+    address = _FORM_OF_ADDRESS.get(chosen.value, "")
     return [
-        f"- Reply language: {name}. The customer writes in {name}: write your reply in {name}. "
+        f"- Reply language: {name}. The customer writes in {name}: write your reply in {name}"
+        f"{address}. Plain text only, no Markdown. "
         "Infer category from a clear local-language description of the problem. "
         "Pass category and urgency in the customer's words (the tool maps them) and the "
         "description in the customer's own words, never translated. The help articles are in "

@@ -8,10 +8,19 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
-from intake_agent.domain.fields import SPECS_BY_NAME, Category, FieldName, declared_urgency
+from intake_agent.domain.fields import (
+    SPECS_BY_NAME,
+    Category,
+    FieldName,
+    answered_category,
+    answered_urgency,
+    declared_urgency,
+    prefixed_orders,
+)
 from intake_agent.domain.ticket import FieldResult, ProposedValues, TicketDraft, apply, missing
 from intake_agent.domain.utterances import (
     arrival_category,
+    corrects_order,
     declared_category,
     described_damage,
     is_clear_yes,
@@ -252,14 +261,21 @@ class IntakeState(BaseModel):
                 if field in {FieldName.ORDER_NUMBER, FieldName.CUSTOMER_NAME}
                 or (field == FieldName.CONTACT_EMAIL and self.draft.contact_email is None)
             }
+        if self.draft.order_number is None and len(orders := prefixed_orders(self.utterance)) == 1:
+            # Also inside a question ("¿dónde está mi pedido NG-343322?"; TASK-050).
+            candidates.setdefault(FieldName.ORDER_NUMBER, orders.pop())
         if self.draft.category is None and (category := arrival_category(self.utterance)):
             candidates.setdefault(FieldName.CATEGORY, category)
-        if urgency := declared_urgency(self.utterance):
+        if (urgency := declared_urgency(self.utterance)) or (
+            self.draft.urgency is None and (urgency := answered_urgency(self.utterance))
+        ):
             candidates[FieldName.URGENCY] = urgency
         if stated_category := declared_category(self.utterance):
             candidates[FieldName.CATEGORY] = stated_category
         elif self.draft.category in (None, Category.OTHER) and described_damage(self.utterance):
             candidates[FieldName.CATEGORY] = Category.DAMAGED_ITEM
+        elif self.draft.category is None and (category := answered_category(self.utterance)):
+            candidates[FieldName.CATEGORY] = category
         return candidates
 
     def save_stated_values(self) -> tuple["IntakeState", list[FieldResult]]:
@@ -267,7 +283,11 @@ class IntakeState(BaseModel):
         stated = {
             field: value
             for field, value in self._stated_fields().items()
-            if (field != FieldName.ORDER_NUMBER or self.draft.order_number is None)
+            if (
+                field != FieldName.ORDER_NUMBER
+                or self.draft.order_number is None
+                or corrects_order(self.utterance)
+            )
             and getattr(self.draft, field.value) != value
             and not any(
                 r.field == field and r.proposed == value and not r.accepted

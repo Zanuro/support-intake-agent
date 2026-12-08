@@ -51,6 +51,9 @@ class Expected(BaseModel):
     # (True: the email matched), or never said (False: order number only or another email).
     issue_said: bool | None = None
     review_offer_turns: list[int] | None = None  # one-based customer turns; [] means no offer
+    # Text no agent turn may contain (case-insensitive), e.g. the unknown-policy line in answer to a
+    # question about the ticket itself, or Markdown the page shows as raw asterisks (TASK-050).
+    agent_never_says: list[str] = []
 
 
 class EarlierConversation(BaseModel):
@@ -128,6 +131,17 @@ def mismatches(record: ConversationRecord, expected: Expected) -> list[str]:
         *_language_mismatches(record, expected.language),
         *_memory_mismatches(record, expected),
         *_review_mismatches(record, expected),
+        *_said_mismatches(record, expected.agent_never_says),
+    ]
+
+
+def _said_mismatches(record: ConversationRecord, forbidden: list[str]) -> list[str]:
+    return [
+        f"agent turn {turn.index} says {phrase!r}: {turn.text}"
+        for turn in record.turns
+        if turn.role is Speaker.AGENT
+        for phrase in forbidden
+        if phrase.casefold() in turn.text.casefold()
     ]
 
 

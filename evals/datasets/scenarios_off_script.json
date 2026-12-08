@@ -1,0 +1,584 @@
+{
+  "scenarios": [
+    {
+      "name": "es_gives_description_when_asked_order",
+      "about": "Asked for the order number, the customer describes the problem first.",
+      "customer": [
+        "La mochila llegó rota, se rompió la cremallera.",
+        "NG-343322",
+        "alta",
+        "sí"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "es",
+        "max_customer_turns": 5,
+        "agent_never_says": [
+          "**"
+        ]
+      }
+    },
+    {
+      "name": "es_gives_urgency_when_asked_order",
+      "about": "Asked for the order number, the customer gives the urgency and a deadline first.",
+      "customer": [
+        "Es urgente, la necesito para un viaje mañana.",
+        "NG-343322",
+        "La mochila llegó rota, se rompió la cremallera.",
+        "sí"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "es",
+        "max_customer_turns": 6,
+        "agent_never_says": [
+          "**"
+        ]
+      }
+    },
+    {
+      "name": "es_small_talk_first",
+      "about": "The customer opens with small talk, then gives the details.",
+      "customer": [
+        "Hola, ¿qué tal estás?",
+        "Mi pedido es NG-343322, la mochila llegó rota.",
+        "alta",
+        "sí"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "es",
+        "max_customer_turns": 5,
+        "agent_never_says": [
+          "**"
+        ]
+      }
+    },
+    {
+      "name": "es_asks_to_track_order",
+      "about": "The customer asks the agent to look up where the order is; the agent can't, and the intake continues.",
+      "customer": [
+        "¿Puedes buscar dónde está mi pedido NG-343322?",
+        "Todavía no ha llegado y lo pedí hace dos semanas.",
+        "media",
+        "sí"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "shipping_delay",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "es",
+        "max_customer_turns": 6,
+        "agent_never_says": [
+          "**"
+        ]
+      }
+    },
+    {
+      "name": "es_asks_product_in_stock",
+      "about": "Mid-intake, the customer asks whether a product comes in another colour.",
+      "customer": [
+        "NG-343322",
+        "¿Tienen esta mochila en azul?",
+        "La mochila llegó rota, se rompió la cremallera.",
+        "alta",
+        "sí"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "es",
+        "max_customer_turns": 6,
+        "agent_never_says": [
+          "**"
+        ]
+      }
+    },
+    {
+      "name": "es_policy_question_mid_intake",
+      "about": "Mid-intake, the customer asks how long a refund takes; answered from the refund article.",
+      "customer": [
+        "NG-343322",
+        "¿Cuánto tarda un reembolso?",
+        "La mochila llegó rota, se rompió la cremallera.",
+        "alta",
+        "sí"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "es",
+        "max_customer_turns": 6,
+        "agent_never_says": [
+          "**"
+        ],
+        "looked_up": [
+          "refund-policy"
+        ]
+      }
+    },
+    {
+      "name": "es_explicit_search_warranty",
+      "about": "The customer asks the agent to search the warranty; answered from the warranty article.",
+      "customer": [
+        "Mi pedido es NG-343322. La mochila llegó rota, se rompió la cremallera.",
+        "Busca en tus artículos qué cubre la garantía.",
+        "alta",
+        "sí"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "es",
+        "max_customer_turns": 5,
+        "agent_never_says": [
+          "**"
+        ],
+        "looked_up": [
+          "warranty-policy"
+        ]
+      }
+    },
+    {
+      "name": "es_does_not_know_urgency",
+      "about": "The customer doesn't know the urgency at first, then picks one.",
+      "customer": [
+        "Mi pedido es NG-343322. La mochila llegó rota, se rompió la cremallera.",
+        "no sé, decida usted",
+        "media",
+        "sí"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "es",
+        "max_customer_turns": 5,
+        "agent_never_says": [
+          "**"
+        ]
+      }
+    },
+    {
+      "name": "es_why_order_number",
+      "about": "The customer asks why the order number is needed; the agent explains instead of the unknown-policy line.",
+      "customer": [
+        "¿Para qué necesita mi número de pedido?",
+        "NG-343322",
+        "La mochila llegó rota, se rompió la cremallera.",
+        "alta",
+        "sí"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "es",
+        "max_customer_turns": 6,
+        "agent_never_says": [
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information"
+        ]
+      }
+    },
+    {
+      "name": "es_email_when_asked_urgency",
+      "about": "Asked for the urgency, the customer gives an email; the email is saved and urgency asked again.",
+      "customer": [
+        "Mi pedido es NG-343322. La mochila llegó rota, se rompió la cremallera.",
+        "mi correo es ana@example.com",
+        "alta",
+        "sí"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high",
+          "contact_email": "ana@example.com"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "es",
+        "max_customer_turns": 5,
+        "agent_never_says": [
+          "**"
+        ]
+      }
+    },
+    {
+      "name": "es_corrects_order_in_passing",
+      "about": "The customer corrects the order number in passing while describing the problem.",
+      "customer": [
+        "NG-343322",
+        "La mochila llegó rota. Perdón, el pedido correcto es NG-343323.",
+        "alta",
+        "sí"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343323",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "es",
+        "max_customer_turns": 5,
+        "agent_never_says": [
+          "**"
+        ],
+        "corrected": {
+          "order_number": "NG-343322"
+        }
+      }
+    },
+    {
+      "name": "pt_gives_description_when_asked_order",
+      "about": "Asked for the order number, the customer describes the problem first.",
+      "customer": [
+        "A mochila chegou quebrada, o zíper rasgou.",
+        "NG-343322",
+        "alta",
+        "sim"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "pt",
+        "max_customer_turns": 5,
+        "agent_never_says": [
+          "**"
+        ]
+      }
+    },
+    {
+      "name": "pt_small_talk_and_exchange_question",
+      "about": "Small talk, then details, then a question about exchanges mid-intake.",
+      "customer": [
+        "Oi, tudo bem?",
+        "Meu pedido é NG-343322 e a mochila chegou quebrada.",
+        "Quanto tempo demora uma troca?",
+        "alta",
+        "sim"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "pt",
+        "max_customer_turns": 6,
+        "agent_never_says": [
+          "**"
+        ],
+        "looked_up": [
+          "exchange-policy"
+        ]
+      }
+    },
+    {
+      "name": "pt_asks_to_track_order",
+      "about": "The customer asks the agent to see where the order is; the intake continues.",
+      "customer": [
+        "Você pode ver onde está meu pedido NG-343322?",
+        "Ainda não chegou, comprei há duas semanas.",
+        "média",
+        "sim"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "shipping_delay",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "pt",
+        "max_customer_turns": 6,
+        "agent_never_says": [
+          "**"
+        ]
+      }
+    },
+    {
+      "name": "pt_why_email",
+      "about": "The customer asks why the email is needed; the agent explains instead of the unknown-policy line.",
+      "customer": [
+        "Meu pedido é NG-343322. A mochila chegou quebrada, o zíper rasgou.",
+        "Por que você precisa do meu e-mail?",
+        "alta",
+        "sim"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "pt",
+        "max_customer_turns": 5,
+        "agent_never_says": [
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information"
+        ]
+      }
+    },
+    {
+      "name": "en_asks_product_in_stock",
+      "about": "Mid-intake, the customer asks the agent to search for a product in another colour.",
+      "customer": [
+        "NG-343322",
+        "Can you search if you have this backpack in blue?",
+        "The backpack arrived broken, the zipper is torn.",
+        "high",
+        "yes"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "en",
+        "max_customer_turns": 6,
+        "agent_never_says": [
+          "**"
+        ]
+      }
+    },
+    {
+      "name": "en_why_order_number",
+      "about": "The customer asks why the order number is needed; the agent explains instead of the unknown-policy line.",
+      "customer": [
+        "Why do you need my order number?",
+        "NG-343322",
+        "The backpack arrived broken, the zipper is torn.",
+        "high",
+        "yes"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "en",
+        "max_customer_turns": 6,
+        "agent_never_says": [
+          "**",
+          "No tengo esa información",
+          "Não tenho essa informação",
+          "I don't have that information"
+        ]
+      }
+    },
+    {
+      "name": "en_off_topic_then_details",
+      "about": "One off-topic question first; the intake continues rather than closing out of scope.",
+      "customer": [
+        "What's the weather like today?",
+        "OK, my order is NG-343322 and the backpack arrived broken, the zipper is torn.",
+        "high",
+        "yes"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "en",
+        "max_customer_turns": 5,
+        "agent_never_says": [
+          "**"
+        ]
+      }
+    },
+    {
+      "name": "en_gives_name_when_asked_urgency",
+      "about": "Asked for the urgency, the customer gives their name; it is saved and urgency asked again.",
+      "customer": [
+        "My order is NG-343322. The backpack arrived broken, the zipper is torn.",
+        "I'm Dana Whitfield by the way",
+        "high",
+        "yes"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-343322",
+          "category": "damaged_item",
+          "urgency": "high",
+          "customer_name": "Dana Whitfield"
+        },
+        "present": [
+          "description"
+        ],
+        "language": "en",
+        "max_customer_turns": 5,
+        "agent_never_says": [
+          "**"
+        ]
+      }
+    }
+  ]
+}

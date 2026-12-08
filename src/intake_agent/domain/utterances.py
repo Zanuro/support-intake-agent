@@ -32,8 +32,12 @@ _YES_WORDS = _words(
     "envialo,enviar,envia,confirmo,"
     # Portuguese
     "sim,certo,certa,correto,correta,isso,perfeito,exato,exatamente,pode,enviar,envie,manda,"
-    "confirmo,beleza"
+    "confirmo,beleza,"
+    # TASK-050
+    "dale"
 )
+# Yes phrases whose words alone are not a yes ("así que…" is not "así es").
+_YES_PHRASES = ("asi es", "eso es", "e isso")
 _DOUBT_WORDS = _words(
     "no,not,nope,wrong,wait,but,change,actually,except,incorrect,hold,dont,isnt,"
     # Spanish
@@ -48,8 +52,12 @@ def is_clear_yes(utterance: str) -> bool:
     A question is never a yes ("¿me puede enviar una copia?" asks for something else)."""
     if "?" in utterance:
         return False
-    words = set(phrase_key(utterance).split())
-    return bool(words & _YES_WORDS) and not words & _DOUBT_WORDS
+    key = phrase_key(utterance)
+    words = set(key.split())
+    said_yes = bool(words & _YES_WORDS) or any(
+        f" {phrase} " in f" {key} " for phrase in _YES_PHRASES
+    )
+    return said_yes and not words & _DOUBT_WORDS
 
 
 # Longer answers may carry a value ("yes, and my email is…"): they go to the model.
@@ -301,3 +309,38 @@ def stated_values(utterance: str) -> dict[FieldName, str]:
     """Every value the message states explicitly (field named, one value), by field."""
     stated = {field: read(utterance) for field, read in _STATED_READERS}
     return {field: value for field, value in stated.items() if value is not None}
+
+
+# A question about the intake itself: the urgency or category options, what was recorded, or why
+# a detail is needed ("¿qué opción de urgencia?", "qual categoria você registrou?"). The model
+# answers it from the ticket state; it is not a shop-policy question needing the knowledge base
+# (TASK-050).
+_INTAKE_QUESTION = re.compile(
+    r"\b(?:urgency|urgencia|urgencias|priority|prioridad|prioridade|category|categoria|"
+    r"categorias|categories|opcion|opciones|option|options|opcao|opcoes|kind of problem|"
+    r"tipo de problema|type of problem)\b"
+    r"|\b(?:registr\w*|record(?:ed)?|anot\w*|pus\w*|put|wrote|escrib\w*|escrev\w*)\b"
+    # "why do you need my order number?", "¿para qué necesita…?", "por que você precisa…?"
+    r"|\b(?:why do you need|para que necesit\w*|por que necesit\w*|"
+    r"(?:para|por) que (?:voce )?precis\w*)\b"
+)
+
+
+def asks_about_intake(utterance: str) -> bool:
+    """True for a question about the ticket's own fields or what was recorded."""
+    if "?" not in utterance and "¿" not in utterance:
+        return False
+    return _INTAKE_QUESTION.search(phrase_key(utterance)) is not None
+
+
+# An explicit correction of the order number given in passing ("perdón, el pedido correcto es…",
+# "sorry, wrong number, it's…", "na verdade o pedido certo é…"; TASK-050).
+_ORDER_CORRECTION = re.compile(
+    r"\b(?:actually|sorry|i meant|wrong (?:order|number)|correct (?:order|number|one) is|"
+    r"perdon|me equivoque|en realidad|(?:pedido|numero) correcto|"
+    r"desculp\w*|na verdade|errei|(?:pedido|numero) certo)\b"
+)
+
+
+def corrects_order(utterance: str) -> bool:
+    return _ORDER_CORRECTION.search(phrase_key(utterance)) is not None

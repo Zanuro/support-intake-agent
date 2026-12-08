@@ -241,3 +241,99 @@ async def test_a_day_count_in_a_passage_cannot_be_quoted_as_weeks():
         model, InMemoryConversationRepository(), FakeKnowledgeBase([REFUNDS])
     ).run(ScriptedChannel([QUESTION]))
     assert "don't have that information" in agent_lines(record)[1]
+
+
+ES_FULL_MESSAGE = (
+    "Mi pedido es NG-123456, la varilla de la tienda se partió al montarla, artículo dañado, alta"
+)
+ES_FULL = FULL | {"description": "la varilla de la tienda se partió al montarla"}
+
+
+async def test_a_question_about_the_ticket_while_confirming_keeps_the_models_answer():
+    """TASK-050: "¿qué opción de urgencia?" after the read-back is about the intake, not a shop
+    policy, so the model's answer stands instead of the unknown-policy line."""
+    answer = "Las opciones son baja, media, alta o crítica; la registré como alta."
+    model = FakeChatModel(
+        [
+            tool_call("update_ticket", **ES_FULL),
+            ModelResponse(text=answer),
+        ]
+    )
+    record = await runner(model, InMemoryConversationRepository(), FakeKnowledgeBase()).run(
+        ScriptedChannel([ES_FULL_MESSAGE, "¿qué opción de urgencia?", "sí"])
+    )
+
+    reply = agent_lines(record)[2]
+    assert "opciones son baja" in reply
+    assert "No tengo esa información" not in reply
+    assert record.ticket is not None
+
+
+async def test_a_shop_policy_question_the_model_answers_without_searching_is_still_withheld():
+    model = FakeChatModel(
+        [
+            tool_call("update_ticket", **FULL),
+            ModelResponse(text="Yes, we have a loyalty program with 10% off."),
+        ]
+    )
+    record = await runner(model, InMemoryConversationRepository(), FakeKnowledgeBase()).run(
+        ScriptedChannel([FULL_MESSAGE, "Is there a loyalty program?", "yes"])
+    )
+
+    reply = agent_lines(record)[2]
+    assert "10%" not in reply and "don't have that information" in reply
+
+
+async def test_an_empty_search_for_a_question_about_the_ticket_keeps_the_models_answer():
+    """TASK-050, measured: asked "¿qué opciones de urgencia hay?" after the read-back, qwen3:8b
+    searched the knowledge base ("urgency levels"), found nothing, and the customer heard the
+    unknown-policy line instead of the options."""
+    answer = "Las opciones son baja, media, alta o crítica."
+    model = FakeChatModel(
+        [
+            tool_call("update_ticket", **ES_FULL),
+            ModelResponse(text=answer),
+            tool_call("search_knowledge_base", query="urgency levels"),
+            ModelResponse(text=answer),
+        ]
+    )
+    record = await runner(model, InMemoryConversationRepository(), FakeKnowledgeBase()).run(
+        ScriptedChannel([ES_FULL_MESSAGE, "¿qué opciones de urgencia hay?", "sí"])
+    )
+
+    reply = agent_lines(record)[2]
+    assert "opciones son baja" in reply
+    assert "No tengo esa información" not in reply
+
+
+ES_REFUND_ANSWER = "Según nuestro artículo Refund policy, los bancos tardan de 5 a 10 días hábiles."
+
+
+async def test_an_english_answer_in_a_spanish_conversation_is_asked_for_again_in_spanish():
+    """TASK-050, measured twice on qwen3:8b: "¿Cuánto tarda un reembolso?" got the Refund policy
+    answer in English (the article is English). The model is asked once to write it in Spanish."""
+    model = FakeChatModel(
+        [
+            tool_call("search_knowledge_base", query="refund time"),
+            ModelResponse(text=ANSWER),  # English
+            ModelResponse(text=ES_REFUND_ANSWER),
+        ]
+    )
+    record = await runner(
+        model, InMemoryConversationRepository(), FakeKnowledgeBase([REFUNDS])
+    ).run(ScriptedChannel(["¿Cuánto tarda un reembolso? La mochila llegó rota."]))
+
+    assert agent_lines(record)[1].startswith(ES_REFUND_ANSWER)
+    assert any(e.kind == "wrong_reply_language" for e in record.errors)
+
+
+async def test_an_english_answer_in_an_english_conversation_is_not_asked_for_again():
+    model = FakeChatModel(
+        [tool_call("search_knowledge_base", query="refund time"), ModelResponse(text=ANSWER)]
+    )
+    record = await runner(
+        model, InMemoryConversationRepository(), FakeKnowledgeBase([REFUNDS])
+    ).run(ScriptedChannel([QUESTION]))
+
+    assert agent_lines(record)[1].startswith(ANSWER)
+    assert not any(e.kind == "wrong_reply_language" for e in record.errors)

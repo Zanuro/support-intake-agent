@@ -53,13 +53,27 @@ In the four [recorded local voice conversations](recording-demos.md), the first 
 
 The expanded detector identified 60 of 69 held-out utterances correctly, including identifier-only turns and unsupported languages. These cases are tagged `held_out` in the language dataset. The retrieval calibration used four supported questions (warranty, a double charge, forgotten password, wet tent care) and four unsupported ones (annual clearance, affiliate commissions, birthday coupons, redeeming miles). A floor of 4.0 removed the clearance false positive. A single-term floor of 3.3 preserved the warranty result. Subsequent full-suite measurements include the held-out detector cases.
 
+### Urgency answers and off-script turns (TASK-050)
+
+Measured on local qwen3:8b, one run per scenario, text channel. These are new scenario files, so they are single runs and not a repeat benchmark.
+
+| Check | Before | After |
+| --- | --- | --- |
+| Everyday urgency answers refused as the customer's word (unit matrix, `test_urgency_answers.py`) | 37/69 | 0 |
+| The same answers refused even as the right English level | 23/69 | 0 |
+| [`scenarios_urgency_answers.json`](../evals/datasets/scenarios_urgency_answers.json): es / pt / en answers, the reported conversation, questions about the ticket during the read-back | 1/25 | 25/25 |
+| [`scenarios_off_script.json`](../evals/datasets/scenarios_off_script.json): another detail than the one asked for, small talk, order tracking, stock and policy questions, explicit searches, "why do you need…" | 13/19 | 19/19 |
+| Retrieval on `knowledge.json` (no model): hit@1 / hit@3 / unanswerable left unmatched | 48/59, 51/59, 11/12 | 51/59, 54/59, 11/12 |
+
+Every agent turn in the urgency scenarios is checked for the unknown-policy line in all three languages and for Markdown asterisks. In the final run, code saved a value the model had left unsaved five times (`correction_saved_by_code`). The English-answer retry fired once, on "¿Cuánto tarda un reembolso?", and the answer came back in Spanish.
+
 ## Remaining improvements
 
 | Area | Still open |
 | --- | --- |
 | Speech recognition and read-back | Improve natural spoken email recognition and browser email spelling. Localize Spanish and Portuguese letter names when spelling ticket IDs. Improve digit recognition so fewer customers need to repeat an incomplete number. Exercise hands-free interruption on a physical microphone in a noisy room. |
 | Voice latency and phone support | Evaluate neural voice-activity detection in noisy rooms and add a real-time telephony adapter if phone calls are required. The local terminal already supports provisional transcripts, streamed Ollama output and interruption with headphones. |
-| Knowledge answers | Retrieval still misses Spanish and Portuguese questions: the expected article came back for 1/4 Spanish and 2/4 Portuguese benchmark questions, and 51/59 answerable questions overall ([report](evals/2026-12-07-intake-quality/README.md)). Test hybrid or multilingual retrieval on independent questions and evaluate whether answers associate each fact with the right condition in a cited article. The runtime now checks quantities and units against the cited passages. |
+| Knowledge answers | Retrieval still misses some Spanish and Portuguese questions: the expected article came back for 1/4 Spanish and 2/4 Portuguese benchmark questions, and 51/59 answerable questions overall ([report](evals/2026-12-07-intake-quality/README.md)); after TASK-050's floor change, 3/4, 3/4 and 54/59 on the same index (retrieval only). Test hybrid or multilingual retrieval on independent questions and evaluate whether answers associate each fact with the right condition in a cited article. The runtime now checks quantities and units against the cited passages. |
 | Evidence | Most suites ran once per case on the local model. Repeat them with at least three runs per case, and replace fixture phrase matching in the summary check where it misses correct paraphrases. |
 | Customer continuity | Measure missed offers and unwanted interruptions on independently written complaints and routine corrections. The current handoff scenarios cover acceptance, refusal and neutral repetition in three languages. |
 | Operations and measurement | Measure hosted quality with enough provider capacity to finish the scripts without throttling, and measure browser voice latency end to end. Add per-stage traces, alerts on degraded service, and shared database connections within each request. Evaluate external record storage and dedicated speech workers if traffic warrants them. |

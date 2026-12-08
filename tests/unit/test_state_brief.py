@@ -1,5 +1,7 @@
 """The per-turn state brief: what the model is told about the ticket before each customer turn."""
 
+import pytest
+
 from intake_agent.agent.state_brief import render_state_brief
 from intake_agent.domain.fields import FieldName
 from intake_agent.domain.intake_state import IntakeState, Phase
@@ -146,6 +148,14 @@ def test_brief_names_the_reply_language_just_before_the_next_step():
     # ("un artículo dañado"); the tool maps the customer's words, so the line says so.
     assert "category and urgency in the customer's words" in lines[-3]
     assert "enum" not in lines[-3]
+
+
+@pytest.mark.parametrize(("language", "address"), [("es", "usted"), ("pt", "você")])
+def test_the_reply_language_line_names_the_form_of_address_the_fixed_lines_use(language, address):
+    """TASK-050: the model wrote "¿Lo consideras…?" (tú) between code lines that say "Diga sí"."""
+    brief = render_state_brief(IntakeState(), field_events=[], language=language)
+
+    assert f"address the customer as {address}" in brief
 
 
 def test_an_english_brief_has_no_reply_language_line():

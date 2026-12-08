@@ -3,6 +3,7 @@
 import pytest
 
 from intake_agent.domain.utterances import (
+    asks_about_intake,
     is_clear_yes,
     is_farewell,
     is_plain_yes,
@@ -382,3 +383,43 @@ def test_explicit_category_corrects_an_earlier_classification_before_readback(sa
     state = IntakeState(draft=TicketDraft(category="return_refund"))
     state, _ = state.begin_turn(said).save_stated_values()
     assert state.draft.category == category
+
+
+@pytest.mark.parametrize("said", ["dale", "Dale, envíalo", "así es", "Así es, todo bien", "eso es"])
+def test_everyday_spanish_confirmations_are_a_clear_yes(said):
+    """TASK-050: "dale" and "así es" are common ways to say yes in Spanish."""
+    assert is_clear_yes(said)
+
+
+@pytest.mark.parametrize(
+    "said", ["así que el pedido es otro", "eso es incorrecto", "dale, pero cambia la urgencia"]
+)
+def test_the_new_yes_words_do_not_confirm_a_change_or_a_doubt(said):
+    assert not is_clear_yes(said)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "¿qué opción de urgencia?",
+        "¿Qué opciones de urgencia hay?",
+        "what urgency options are there?",
+        "qual categoria você registrou?",
+        "¿qué categoría pusiste?",
+        "what priority did you put?",
+        "Why do you need my order number?",
+        "¿Para qué necesita mi número de pedido?",
+        "¿Por qué necesitas mi correo?",
+        "Por que você precisa do meu e-mail?",
+    ],
+)
+def test_a_question_about_the_tickets_own_fields_is_about_the_intake(said):
+    assert asks_about_intake(said)
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["Is there a loyalty program?", "¿Cuánto tarda un reembolso?", "Vocês fazem troca de tamanho?"],
+)
+def test_a_shop_policy_question_is_not_about_the_intake(said):
+    assert not asks_about_intake(said)

@@ -25,14 +25,22 @@ from intake_agent.agent.replies import (
     humanise,
     imitates_read_back,
     read_back,
+    without_markdown,
 )
 from intake_agent.agent.state_brief import HEADER as STATE_BRIEF_HEADER
 from intake_agent.agent.state_brief import render_state_brief
 from intake_agent.agent.tools import KnowledgeLookup, Tool, registry, run_tool
 from intake_agent.domain.intake_state import IntakeState, Phase
-from intake_agent.domain.language import DEFAULT_LANGUAGE
+from intake_agent.domain.language import (
+    DEFAULT_LANGUAGE,
+    LANGUAGE_NAMES,
+    Language,
+    detect_language,
+    supported,
+)
 from intake_agent.domain.record import FieldEvent, Recall, Speaker, Turn
 from intake_agent.domain.ticket import FieldResult, TicketDraft, missing
+from intake_agent.domain.utterances import asks_about_intake
 from intake_agent.knowledge import KnowledgeBase, NoKnowledge, Passage
 from intake_agent.knowledge.numbers import invented_numbers
 from intake_agent.llm import (
@@ -136,6 +144,8 @@ class IntakeAgent:
                     return turn.outcome("")
             elif turn.should_nudge(response, calls_left=self._max_llm_calls - call - 1):
                 messages.extend(turn.nudge(response))
+            elif turn.in_wrong_language(response, calls_left=self._max_llm_calls - call - 1):
+                messages.extend(turn.ask_in_language(response))
             else:
                 return turn.finish(turn.reply_text(response))
         return turn.fallback(
@@ -207,6 +217,7 @@ class _Turn:
         self.called_tools = False
         self.nudged = False
         self.answer_before_nudge = ""
+        self.language_retried = False
         self.model_failed = False
         self.model_busy = False
         self.fallback_models: set[str] = set()  # fallback models that answered this turn
@@ -234,6 +245,12 @@ class _Turn:
         return self.state.utterance.rstrip().endswith("?")
 
     @property
+    def about_intake(self) -> bool:
+        """A question about the ticket itself ("¿qué opciones de urgencia hay?"): answered from the
+        ticket state, never sent to the knowledge base (TASK-050)."""
+        return self.asked_question and asks_about_intake(self.state.utterance)
+
+    @property
     def policy_question(self) -> bool:
         process = re.fullmatch(
             r"(?:what happens next|what is the next step|how (?:do|can) i (?:submit|confirm)"
@@ -242,7 +259,7 @@ class _Turn:
             r"qual o pr[oó]ximo passo)",
             self.state.utterance.strip(" ¿?!.").casefold(),
         )
-        return self.asked_question and process is None
+        return self.asked_question and process is None and not self.about_intake
 
     def nudge(self, response: ModelResponse) -> list[ChatMessage]:
         self.nudged = True
@@ -250,14 +267,43 @@ class _Turn:
         return [
             ChatMessage(role=Role.ASSISTANT, content=response.text),
             ChatMessage(
-                role=Role.SYSTEM, content=QUESTION_NUDGE if self.asked_question else TOOL_NUDGE
+                role=Role.SYSTEM,
+                content=QUESTION_NUDGE
+                if self.asked_question and not self.about_intake
+                else TOOL_NUDGE,
+            ),
+        ]
+
+    def in_wrong_language(self, response: ModelResponse, calls_left: int) -> bool:
+        """A Spanish / Portuguese conversation got a reply clearly written in English (seen after
+        a search: the articles are English). Asked again once, when a call is left (TASK-050)."""
+        chosen = supported(self.language)
+        return (
+            not self.language_retried
+            and calls_left >= 1
+            and chosen in (Language.ES, Language.PT)
+            and detect_language(self.reply_text(response)) is Language.EN
+        )
+
+    def ask_in_language(self, response: ModelResponse) -> list[ChatMessage]:
+        self.language_retried = True
+        name = LANGUAGE_NAMES[Language(self.language)]
+        self.problem(
+            ProblemKind.WRONG_REPLY_LANGUAGE, f"Model replied in English; asked again in {name}."
+        )
+        return [
+            ChatMessage(role=Role.ASSISTANT, content=self.reply_text(response)),
+            ChatMessage(
+                role=Role.SYSTEM,
+                content=f"Write that same reply in {name}, the customer's language. Keep the "
+                "article title as it is. No tool calls.",
             ),
         ]
 
     def reply_text(self, response: ModelResponse) -> str:
         """Prose again after the nudge means no call was missing: the first answer stands
         (asked to send its reply again, a small model may echo the customer instead)."""
-        if self.nudged and not self.called_tools:
+        if self.nudged and not self.called_tools and not self.language_retried:
             return self.answer_before_nudge
         return response.text
 
@@ -290,7 +336,8 @@ class _Turn:
         unsupported_numbers = (self.lookups or search_failed) and invented_numbers(
             policy_text, sources
         )
-        missing_citation = self.lookups and not cited
+        # An empty search for a question about the ticket itself says nothing about its answer.
+        missing_citation = self.lookups and not cited and not self.about_intake
         missed_search = self.policy_question and not self.lookups and not search_failed
         if unsupported_numbers or missing_citation or missed_search:
             answer = line(Line.UNKNOWN_POLICY, self.language)
@@ -300,7 +347,7 @@ class _Turn:
                 else ""
             )
             return self.outcome(f"{answer} {question}".strip(), kb_answer=answer)
-        reply = humanise(text.strip(), self.language)
+        reply = humanise(without_markdown(text.strip()), self.language)
         return self.outcome(reply, kb_answer=reply if self.lookups or self.asked_question else "")
 
     def real_read_back(self) -> TurnOutcome:

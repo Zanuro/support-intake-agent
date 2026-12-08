@@ -22,6 +22,9 @@ class ProblemKind(StrEnum):
     KNOWLEDGE_SEARCH_FAILED = "knowledge_search_failed"  # the knowledge base couldn't be searched
     # Not a failure: a fallback model answered because the primary was rate limited (TASK-022).
     MODEL_FALLBACK = "model_fallback"
+    # Not a failure: an English reply in a Spanish / Portuguese conversation, asked for again in
+    # the conversation's language (TASK-050).
+    WRONG_REPLY_LANGUAGE = "wrong_reply_language"
 
 
 class TurnProblem(BaseModel):

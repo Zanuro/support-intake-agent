@@ -158,6 +158,15 @@ def _customer_words(identifier: str, language: str) -> str:
     return say_value(field, identifier, language)
 
 
+_EMPHASIS = re.compile(r"(\*\*|__)(\S(?:.*?\S)?)\1|(?<![\w*])\*(\S(?:[^*]*?\S)?)\*(?![\w*])")
+
+
+def without_markdown(text: str) -> str:
+    """'**alta**' → 'alta', '*high*' → 'high': the page shows replies as plain text and the voice
+    reads them aloud (TASK-050). A lone asterisk ("NG-123456 * 2") stays."""
+    return _EMPHASIS.sub(lambda m: m.group(2) or m.group(3), text)
+
+
 def humanise(text: str, language: str = DEFAULT_LANGUAGE) -> str:
     """'damaged_item' → 'a damaged item', 'order_number' → 'order number' in a model reply, in
     the conversation language."""

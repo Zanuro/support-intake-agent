@@ -66,6 +66,14 @@ def test_an_answer_in_the_customers_own_words_counts(said):
         "¿y ustedes hacen envíos a Ushuaia? para una próxima compra",
         "depende, tengo que ver cuándo viajo",
         "é urgente? hmm deixa eu ver",
+        # TASK-063: "I couldn't tell you" read as an answer, and the retry then made the model
+        # pick a level the customer never gave
+        "No sabría decirle",
+        "no lo sé la verdad",
+        "não saberia dizer",
+        "I couldn't tell you",
+        "can't really say",
+        "I wouldn't know",
     ],
 )
 def test_no_answer_deferral_yes_or_another_detail_does_not_count(said):

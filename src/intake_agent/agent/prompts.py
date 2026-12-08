@@ -109,6 +109,15 @@ QUESTION_NUDGE = (
     "ticket values, call update_ticket with them too."
 )
 
+# Sent once when the customer answered the urgency question in their own words ("I need it before
+# my trip on Saturday") and the model saved no urgency (TASK-063): measured on qwen3:8b, the model
+# often re-saved the other fields and asked the urgency question again.
+URGENCY_NUDGE = (
+    "Check before replying: the customer's last message answers the urgency question in their "
+    "own words, but you saved no urgency. Call update_ticket with only the urgency (low, medium, "
+    "high or critical) that best fits what they said; they will be asked to confirm it."
+)
+
 SUMMARY_PROMPT_VERSION = "summary-v2"
 SUMMARY_PROMPT = (
     "You write the end-of-conversation summary for the Nimbus Gear support team. The user "

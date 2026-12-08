@@ -187,6 +187,18 @@ Run A had the short-answer rule; run B also had the deferral and question rules.
 
 The first version accepted the model's level for every own-words answer. On the regression set, `urgency_answers` went from 25/25 to 23/25 ("puede esperar" saved as medium, "muy alta" as critical), which led to the short-answer rule; after it, 25/25 again. On set 2 the first version also saved a level twice when the customer never gave one: after "depends on a few things, I'd have to look at my calendar" and after a question about shipping to Ushuaia with words following it. Deferral phrases now include "depends" and "tengo que ver", and a message with a question in it is left to the usual check. Those two fixes came from set 2 itself, so the final set 2 numbers are not fully independent. The remaining wrong levels are mostly one step off ("not a big rush but…" saved as medium instead of low), which the read-back lets the customer correct.
 
+### Asking the model once for an own-words urgency (TASK-063)
+
+After TASK-056 most misses on set 2 were turns where the model saved no level for an own-words answer and asked again. Code now sends the model one note asking for the urgency in that case. The first run showed a gap: "No sabría decirle" ("I couldn't tell you") counted as an answer, so the note made the model pick a level the customer never gave. "I couldn't tell you", "no lo sé", "no sabría", "não saberia" and similar now count as not knowing.
+
+| qwen3:8b, set 2, 1 run each (same day) | main | TASK-063 first run | TASK-063 with the deferral fix |
+| --- | --- | --- | --- |
+| Stated urgency saved correctly | 17/25 | 19/25 | 20/25 |
+| Tickets submitted (of 25) | 21/25 | 23/25 | 22/25 |
+| No urgency stated: none saved, nothing submitted | 4/4 | 3/4 | 4/4 |
+
+The note fired 7 and 5 times; in all but one, the next call saved a level. `urgency_answers` stayed at 25/25.
+
 ## Remaining improvements
 
 | Area | Still open |

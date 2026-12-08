@@ -209,6 +209,8 @@ class KnowledgeConversation(BaseModel):
     article: str | None  # None: nothing in the knowledge base answers it (TASK-030)
     # The question comes after code's read-back (TASK-030): it is not a yes, the read-back stays.
     while_confirming: bool = False
+    # TASK-055: quantities the answer must give ("1 year" for boots' warranty, not tents' 2 years).
+    states: list[str] = []
     expected: Expected
 
     @model_validator(mode="after")

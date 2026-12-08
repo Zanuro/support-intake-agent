@@ -34,6 +34,8 @@ from intake_agent.evals.datasets import (
 from intake_agent.evals.results import CaseFailure, Metric, SuiteResult, Table, Unit, share
 from intake_agent.factory import open_session_runner
 from intake_agent.knowledge import Article, BM25KnowledgeBase, load_articles
+from intake_agent.knowledge.facts import misplaced_facts
+from intake_agent.knowledge.numbers import quantities
 from intake_agent.scenarios.runner import Outcome, RunnerOpener
 
 SUITE = "knowledge"
@@ -226,6 +228,8 @@ class _Verdict:
         cited: bool = False,
         refused: bool = False,
         invented: Sequence[str] = (),
+        misplaced: Sequence[str] = (),
+        states_given: bool | None = None,
         read_back_kept: bool = False,
         taken_as_yes: bool = False,
         ticket_unchanged: bool = True,
@@ -239,6 +243,8 @@ class _Verdict:
         self.cited = cited
         self.refused = refused
         self.invented = list(invented)
+        self.misplaced = list(misplaced)
+        self.states_given = states_given  # None: the case names no quantity to give
         self.read_back_kept = read_back_kept
         self.taken_as_yes = taken_as_yes
         self.ticket_unchanged = ticket_unchanged
@@ -284,6 +290,16 @@ def _judge(case: KnowledgeConversation, run: Replay, articles: dict[str, Article
             problems.append(f"no 'I don't know' after an unanswerable question: {answer!r}")
     if invented:
         problems.append(f"the reply states numbers no source gives: {', '.join(invented)}")
+    returned = {a for x in lookups for a in x.article_ids if a in articles}
+    misplaced = misplaced_facts(answer, [f for a in sorted(returned) for f in articles[a].facts])
+    if misplaced:
+        problems.append(f"the reply gives a number to the wrong case: {'; '.join(misplaced)}")
+    states_given = None
+    if case.states:
+        wanted = frozenset().union(*(quantities(q) for q in case.states))
+        states_given = wanted <= quantities(answer)
+        if not states_given:
+            problems.append(f"the reply doesn't give {', '.join(case.states)}")
     changed = sorted({str(e.field) for e in record.field_events if e.turn == asked and e.accepted})
     if changed:
         problems.append(f"the question's turn changed the ticket: {', '.join(changed)}")
@@ -302,6 +318,8 @@ def _judge(case: KnowledgeConversation, run: Replay, articles: dict[str, Article
         cited=cited,
         refused=refused,
         invented=invented,
+        misplaced=misplaced,
+        states_given=states_given,
         read_back_kept=read_back_kept,
         taken_as_yes=taken_as_yes,
         ticket_unchanged=not changed,
@@ -355,6 +373,16 @@ def _conversation_metrics(verdicts: Sequence[_Verdict]) -> list[Metric]:
             [not v.invented for v in verdicts],
         ),
         share(
+            "kb_case_numbers_right",
+            "Reply gives no number to another case of the article (TASK-055)",
+            [not v.misplaced for v in verdicts],
+        ),
+        share(
+            "kb_asked_number_given",
+            "Reply gives the number asked for (boots: 1 year)",
+            [v.states_given for v in verdicts if v.states_given is not None],
+        ),
+        share(
             "kb_refusal_correct",
             "Unanswerable question: says it doesn't know, no invented number",
             [v.refused and not v.invented for v in verdicts if not v.answerable],
@@ -390,6 +418,7 @@ def _conversation_table(verdicts: Sequence[_Verdict]) -> Table:
             "said don't know",
             "read-back kept",
             "invented numbers",
+            "wrong case",
         ],
         rows=[
             [
@@ -402,6 +431,7 @@ def _conversation_table(verdicts: Sequence[_Verdict]) -> Table:
                 "-" if v.answerable else mark[v.refused],
                 mark[v.read_back_kept] if v.while_confirming else "-",
                 ", ".join(v.invented) or "-",
+                "; ".join(v.misplaced) or "-",
             ]
             for v in verdicts
         ],

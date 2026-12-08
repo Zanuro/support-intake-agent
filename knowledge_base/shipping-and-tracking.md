@@ -4,6 +4,7 @@ title: Shipping and tracking
 category: shipping_delay
 tags: [shipping, delivery time, tracking number, tracking link, dispatch, express, how long, arrive, rastreamento, seguimiento, rastrear, envío, frete]
 titles: [Envío y seguimiento, Envíos y seguimiento, Envio e rastreamento]
+facts: [3 to 5 business days = standard, estándar, envío normal, padrão, frete normal; $6.95 = standard, estándar, envío normal, padrão, frete normal; $75 = standard, estándar, envío normal, padrão, frete normal; 1 to 2 business days = express, exprés, expreso, expresso, later orders, pedidos posteriores; $19 = express, exprés, expreso, expresso]
 ---
 # Shipping and tracking
 

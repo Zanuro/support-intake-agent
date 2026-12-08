@@ -6,6 +6,7 @@
     category: return_refund
     tags: [refund, money back]
     titles: [Política de reembolso, Política de reembolsos]
+    facts: [3 business days = inspect, inspection; 5 to 10 business days = bank, banks]
     ---
     # Refund policy
     Opening paragraph.
@@ -22,6 +23,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 
 from intake_agent.domain.fields import Category
+from intake_agent.knowledge.facts import Fact, parse_facts
 from intake_agent.knowledge.port import KnowledgeBaseError
 
 
@@ -42,6 +44,9 @@ class Article(BaseModel):
     # The title as a Spanish or Portuguese reply names it ("Política de garantía"); optional
     # `titles: [...]` front matter, used to recognise a citation (TASK-051).
     titles: tuple[str, ...] = ()
+    # Numbers that depend on a case ("Boots: 1 year"), with the case's words in each language;
+    # optional `facts: [...]` front matter, used to check policy answers (TASK-055).
+    facts: tuple[Fact, ...] = ()
     sections: tuple[Section, ...]
 
 
@@ -80,6 +85,7 @@ def parse_article(text: str, *, source: str) -> Article:
         category=category,
         tags=_tags(meta["tags"], source),
         titles=_tags(meta["titles"], source, key="titles") if "titles" in meta else (),
+        facts=parse_facts(meta["facts"], source=source) if "facts" in meta else (),
         sections=sections,
     )
 

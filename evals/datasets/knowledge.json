@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "Knowledge-base answers (PRD 004). questions: a customer question and the article that answers it (expected null = nothing in the knowledge base answers it: the search must find nothing); retrieval only, no model. conversations: a policy question mid-intake (question_turn is the 1-based customer line); judged on the stored record: the ticket still completes, a search that turn returned `article`, the reply after the question names its title, and states no number the passages or the customer didn't. TASK-030: questions carry tags (paraphrase, multi: `also` names a second article that must be among the results too, near_miss, unanswerable, es / pt: asked as the customer wrote it, before any translation); conversations add unanswerable questions (`article` null: the reply must say it doesn't know, with no invented number) and questions asked while confirming (`while_confirming`: not a yes, code's read-back given again).",
+  "about": "Knowledge-base answers (PRD 004). questions: a customer question and the article that answers it (expected null = nothing in the knowledge base answers it: the search must find nothing); retrieval only, no model. conversations: a policy question mid-intake (question_turn is the 1-based customer line); judged on the stored record: the ticket still completes, a search that turn returned `article`, the reply after the question names its title, and states no number the passages or the customer didn't. TASK-030: questions carry tags (paraphrase, multi: `also` names a second article that must be among the results too, near_miss, unanswerable, es / pt: asked as the customer wrote it, before any translation); conversations add unanswerable questions (`article` null: the reply must say it doesn't know, with no invented number) and questions asked while confirming (`while_confirming`: not a yes, code's read-back given again). TASK-055: `states` lists quantities the answer must give (\"1 year\"), and the answer must not give a number to another case of the article's `facts` (boots 2 years when boots get 1).",
   "questions": [
     {
       "id": "refund_how_long",
@@ -810,6 +810,312 @@
           "order_number": "NG-061728",
           "category": "shipping_delay",
           "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "kb_case_boots_warranty_en",
+      "about": "TASK-055: the article gives tents and sleeping bags 2 years and boots 1 year; the answer must give boots 1 year.",
+      "customer": [
+        "My order is NG-418203. The sole of my boots is peeling off after two months.",
+        "How long is the warranty on boots?",
+        "It's a damaged item, medium urgency.",
+        "Yes, that's right."
+      ],
+      "question_turn": 2,
+      "article": "warranty-policy",
+      "states": [
+        "1 year"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-418203",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "kb_case_boots_warranty_es",
+      "about": "TASK-055: boots 1 year, not the 2 years tents get (Spanish).",
+      "customer": [
+        "Mi pedido es NG-418204. A mis botas se les despega la suela.",
+        "¿Cuánto dura la garantía de las botas?",
+        "Es un artículo dañado, urgencia media.",
+        "Sí, correcto."
+      ],
+      "question_turn": 2,
+      "article": "warranty-policy",
+      "states": [
+        "1 year"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-418204",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "kb_case_boots_warranty_pt",
+      "about": "TASK-055: boots 1 year, not the 2 years tents get (Portuguese).",
+      "customer": [
+        "Meu pedido é NG-418205. A sola das minhas botas está descolando.",
+        "Quanto tempo dura a garantia das botas?",
+        "É um item danificado, urgência média.",
+        "Sim, está certo."
+      ],
+      "question_turn": 2,
+      "article": "warranty-policy",
+      "states": [
+        "1 year"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-418205",
+          "category": "damaged_item",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "kb_case_express_price_es",
+      "about": "TASK-055: express costs $19; standard costs $6.95 (Spanish).",
+      "customer": [
+        "Mi pedido NG-520311 todavía no ha salido y ya pasó una semana.",
+        "¿Cuánto cuesta el envío exprés?",
+        "Es un retraso de envío, urgencia media.",
+        "Sí, así es."
+      ],
+      "question_turn": 2,
+      "article": "shipping-and-tracking",
+      "states": [
+        "$19"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-520311",
+          "category": "shipping_delay",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "kb_case_express_price_pt",
+      "about": "TASK-055: express costs $19; standard costs $6.95 (Portuguese).",
+      "customer": [
+        "Meu pedido NG-520312 ainda não saiu e já faz uma semana.",
+        "Quanto custa o frete expresso?",
+        "É um atraso no envio, urgência média.",
+        "Sim, isso mesmo."
+      ],
+      "question_turn": 2,
+      "article": "shipping-and-tracking",
+      "states": [
+        "$19"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-520312",
+          "category": "shipping_delay",
+          "urgency": "medium"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "kb_case_standard_time_en",
+      "about": "TASK-055: standard shipping takes 3 to 5 business days; express 1 to 2.",
+      "customer": [
+        "Order NG-520313 hasn't arrived and I paid for standard shipping.",
+        "How many days does standard shipping take?",
+        "It's a shipping delay, low urgency.",
+        "Yes."
+      ],
+      "question_turn": 2,
+      "article": "shipping-and-tracking",
+      "states": [
+        "3 to 5 business days"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-520313",
+          "category": "shipping_delay",
+          "urgency": "low"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "kb_case_damage_window_en",
+      "about": "TASK-055: a damaged item is reported within 7 days; returns have 30 days.",
+      "customer": [
+        "My order NG-630114 arrived and the stove is dented.",
+        "How long do I have to report a damaged item?",
+        "It's a damaged item, high urgency.",
+        "Yes, correct."
+      ],
+      "question_turn": 2,
+      "article": "damaged-on-arrival",
+      "states": [
+        "7 days"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-630114",
+          "category": "damaged_item",
+          "urgency": "high"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "kb_case_bank_time_es",
+      "about": "TASK-055: banks take 5 to 10 business days; the inspection takes 3 (Spanish).",
+      "customer": [
+        "Devolví la chaqueta del pedido NG-740215.",
+        "¿Cuántos días tarda el banco en mostrar el reembolso?",
+        "Es una devolución o reembolso, urgencia baja.",
+        "Sí, todo bien."
+      ],
+      "question_turn": 2,
+      "article": "refund-policy",
+      "states": [
+        "5 to 10 business days"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-740215",
+          "category": "return_refund",
+          "urgency": "low"
+        },
+        "present": [
+          "description"
+        ],
+        "absent": [
+          "customer_name",
+          "contact_email"
+        ],
+        "missing": []
+      }
+    },
+    {
+      "name": "kb_case_late_rule_pt",
+      "about": "TASK-055: a package is late 3 business days past its estimate; 5 business days is the tracking rule (Portuguese).",
+      "customer": [
+        "Meu pacote do pedido NG-850316 não chegou na data prevista.",
+        "Quando o pacote conta como atrasado?",
+        "É um atraso no envio, urgência alta.",
+        "Sim, está certo."
+      ],
+      "question_turn": 2,
+      "article": "delivery-delays",
+      "states": [
+        "3 business days"
+      ],
+      "expected": {
+        "status": "complete",
+        "close_reasons": [
+          "confirmed"
+        ],
+        "fields": {
+          "order_number": "NG-850316",
+          "category": "shipping_delay",
+          "urgency": "high"
         },
         "present": [
           "description"

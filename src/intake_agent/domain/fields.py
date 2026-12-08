@@ -220,10 +220,14 @@ _URGENCY_SYNONYMS = _synonym_table(
         "pouco urgente, "
         # TASK-050: masculine forms and everyday answers ("bajo", "puede esperar")
         "can wait, it can wait, bajo, nada urgente, puede esperar, baixo, "
-        "pode esperar",
+        "pode esperar, "
+        # TASK-056: read as high before ("tan" / "tao" + urgente)
+        "not so urgent, no tan urgente, nao tao urgente, sin apuro, no hay prisa, nao tem pressa",
         Urgency.MEDIUM: "normal, moderate, soon, this week, somewhat urgent, kind of urgent, "
         "media, urgencia media, moderada, algo urgente, mais ou menos urgente, "
-        "medio, mas o menos, mais ou menos",
+        "medio, mas o menos, mais ou menos, "
+        # TASK-056: read as high or low before
+        "meio urgente, medio urgente, a bit urgent, a little urgent, un poco urgente",
         Urgency.HIGH: "urgent, asap, as soon as possible, important, quickly, urgente, "
         "fairly urgent, quite urgent, pretty urgent, alta, urgencia alta, bastante urgente, "
         "lo antes posible, cuanto antes, importante, o quanto antes, o mais rapido possivel, "
@@ -452,6 +456,15 @@ def _without_unrelated_questions(turn: str) -> str:
     return " ".join(kept)
 
 
+def without_unrelated_questions(turn: str) -> str:
+    """The turn without questions about something else (kept: questions naming the ticket)."""
+    return _without_unrelated_questions(turn)
+
+
+# The customer repeating the question ("how urgent... depends") names no level (TASK-056).
+_QUESTION_ECHO = re.compile(r"\b(?:how|que tan|como de|cuan|quao|o quanto) urgente?\b")
+
+
 def check_urgency_heard(value: str, heard: str) -> None:
     """The model may infer an urgency only from something the customer said about urgency or
     time pressure (TASK-031): a guess from the problem alone ("money back" → high) is refused."""
@@ -465,7 +478,7 @@ def check_urgency_heard(value: str, heard: str) -> None:
             key,
             maxsplit=1,
         )
-        key = clauses[0]
+        key = _QUESTION_ECHO.sub(" ", clauses[0])
         if len(clauses) > 1 and not mentions_urgency(key):
             break
         declaration = declared_urgency(turn) if len(clauses) == 1 else None

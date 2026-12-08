@@ -76,19 +76,23 @@ class FieldResult(BaseModel):
 
 
 def apply(
-    draft: TicketDraft, proposed: ProposedValues, heard: str | None = None
+    draft: TicketDraft,
+    proposed: ProposedValues,
+    heard: str | None = None,
+    answered: frozenset[FieldName] = frozenset(),
 ) -> tuple[TicketDraft, list[FieldResult]]:
     """Validate each proposed value; accepted ones replace the draft value, rejected ones don't.
 
     `heard` is everything the customer said; when given, fields with a `check_heard` rule (the
-    order number) must appear in it.
+    order number) must appear in it. `answered`: fields the customer's latest message answers
+    in their own words; the model's reading of it is trusted there (TASK-056).
     """
     results: list[FieldResult] = []
     for spec in FIELD_SPECS:
         raw = getattr(proposed, spec.name.value)
         if raw is None:
             continue
-        result = _check(spec, raw, heard)
+        result = _check(spec, raw, None if spec.name in answered else heard)
         if result.accepted:  # re-validated so enum fields hold enum members
             draft = TicketDraft.model_validate({**draft.model_dump(), spec.name: result.value})
         results.append(result)

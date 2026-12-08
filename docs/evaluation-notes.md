@@ -157,6 +157,22 @@ On qwen3:8b the knowledge suite, run against the TASK-055 result, improved: sear
 
 Counting tag words out of the chunk length was also tried; it lost two unanswerable benchmark questions, so it was dropped. The remaining misses are mostly short questions in which one common word ("pedido", "paquete") outweighs the topic, slang ("la plata"), and questions phrased around a detail the tags don't name. More tags would fit these 60 questions, not the next 60, so the next step is multilingual retrieval (embeddings or translating the question), measured on new written questions.
 
+### Urgency in the customer's own words (TASK-056)
+
+Code refused any urgency the customer didn't name with a known word, so "I need it before my trip on Saturday" or "é pra ontem" was asked again until the re-ask limit. Now, when the message answers the urgency question in the customer's own words (not a deferral like "you decide", a bare yes, a question, or another detail), the model's level is accepted and code reads it back for confirmation. A short answer that code's synonym table reads as exactly one level ("puede esperar", "muy alta") keeps code's level.
+
+A separate writer produced two sets of conversations, with levels stated in many ways and some where the customer never gives one. Set 1 (36) was used to design the change. Set 2 (30: 25 with a stated level, 5 without) was written after, and is reported here.
+
+| qwen3:8b, set 2, 1 run each | main | TASK-056 run A | TASK-056 run B |
+| --- | --- | --- | --- |
+| Stated urgency saved correctly | 6/25 | 18/25 | 15/25 |
+| Tickets submitted (of 25) | 10/25 | 23/25 | 19/25 |
+| No urgency stated: none saved, nothing submitted | 3/4 | 3/5 | 3/4 |
+
+Run A had the short-answer rule; run B also had the deferral and question rules. One conversation produced no record in the main run and in run B. The difference between A and B is the model, not the rules: in every conversation that B lost, the model saved no level on the answer turn (15 `missing_tool_call` entries in both runs), and none was refused by the new rules. The no-urgency conversation that B still got wrong came from code's word table reading "how urgent... depends" as high; that echo of the question is now ignored (unit-tested, not re-run).
+
+The first version accepted the model's level for every own-words answer. On the regression set, `urgency_answers` went from 25/25 to 23/25 ("puede esperar" saved as medium, "muy alta" as critical), which led to the short-answer rule; after it, 25/25 again. On set 2 the first version also saved a level twice when the customer never gave one: after "depends on a few things, I'd have to look at my calendar" and after a question about shipping to Ushuaia with words following it. Deferral phrases now include "depends" and "tengo que ver", and a message with a question in it is left to the usual check. Those two fixes came from set 2 itself, so the final set 2 numbers are not fully independent. The remaining wrong levels are mostly one step off ("not a big rush but…" saved as medium instead of low), which the read-back lets the customer correct.
+
 ## Remaining improvements
 
 | Area | Still open |

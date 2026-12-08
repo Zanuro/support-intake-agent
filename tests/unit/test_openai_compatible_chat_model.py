@@ -532,3 +532,38 @@ async def test_gpt_oss_reasoning_text_is_not_part_of_the_summary_answer():
     )
 
     assert answer == ModelResponse(text='{"summary": "Tent pole snapped."}')
+
+
+def cut_off(reply: dict) -> dict:
+    reply["choices"][0]["finish_reason"] = "length"
+    return reply
+
+
+async def test_a_reply_the_endpoint_stopped_at_its_output_limit_is_a_bad_response():
+    """finish_reason "length": the text ends mid-word ("¿En qué puedo ayud", seen live on the
+    fallback model, TASK-053); the agent retries instead of showing it."""
+    stub = StubServer(cut_off(chat_reply("Muy bien, gracias. ¿En qué puedo ayud")))
+
+    with pytest.raises(BadModelResponseError) as raised:
+        await stub.model().complete(USER_HI, [TOOL])
+
+    assert "cut off" in str(raised.value)
+    assert "ayud" not in str(raised.value)  # the customer-facing text is not copied into logs
+
+
+async def test_a_summary_answer_stopped_at_the_output_limit_is_a_bad_response():
+    stub = StubServer(cut_off(chat_reply('{"summary": "Tent pole sna')))
+
+    with pytest.raises(BadModelResponseError):
+        await stub.model().complete_json(SUMMARY_MESSAGES, SUMMARY_SCHEMA)
+
+
+@pytest.mark.parametrize("finish_reason", ["stop", "tool_calls", None])
+async def test_a_reply_that_finished_normally_is_returned(finish_reason):
+    reply = chat_reply("What's your order number?")
+    reply["choices"][0]["finish_reason"] = finish_reason
+    stub = StubServer(reply)
+
+    response = await stub.model().complete(USER_HI, [TOOL])
+
+    assert response.text == "What's your order number?"

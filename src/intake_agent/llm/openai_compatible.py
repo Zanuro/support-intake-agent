@@ -42,6 +42,8 @@ GENERIC_PROVIDER = "openai_compatible"
 GROQ_PROVIDER = "groq"
 GROQ_HOST = "groq.com"
 TOOL_USE_FAILED = "tool_use_failed"  # Groq: the generated tool call failed its own validation
+# The endpoint stopped at its output limit: the text ends mid-word (TASK-053).
+CUT_OFF = "length"
 # The tool name in a raw generation: Qwen XML (`<function=NAME>`) or JSON (`"name": "NAME"`).
 _TOOL_NAME = re.compile(r'<function=([^>\s]+)>|"name"\s*:\s*"([^"]*)"')
 MAX_RAW_CALL_CHARS = 300
@@ -63,6 +65,7 @@ class _Message(BaseModel):
 
 class _Choice(BaseModel):
     message: _Message
+    finish_reason: str | None = None
 
 
 class _Completion(BaseModel):
@@ -134,8 +137,7 @@ class OpenAICompatibleChatModel:
         error = _error_detail(response)
         if response.status_code == HTTP_BAD_REQUEST and error.code == TOOL_USE_FAILED:
             return ModelResponse(tool_calls=[_unreadable_call(error)])  # the model's mistake
-        completion = self._parse(response, _Completion)
-        return to_model_response(completion.choices[0].message)
+        return to_model_response(self._finished(response).message)
 
     async def complete_json(
         self, messages: Sequence[ChatMessage], schema: dict[str, JsonValue]
@@ -159,9 +161,18 @@ class OpenAICompatibleChatModel:
 
     def _json_answer(self, response: httpx.Response) -> ModelResponse:
         """The answer's content only (gpt-oss's `reasoning` next to it is never read)."""
-        return ModelResponse(
-            text=self._parse(response, _Completion).choices[0].message.content or ""
-        )
+        return ModelResponse(text=self._finished(response).message.content or "")
+
+    def _finished(self, response: httpx.Response) -> _Choice:
+        """The answer, unless the endpoint cut it off at its output limit: a reply ending
+        mid-word must not reach the customer (the agent retries a bad response)."""
+        choice = self._parse(response, _Completion).choices[0]
+        if choice.finish_reason == CUT_OFF:
+            raise BadModelResponseError(
+                f"the answer from {self._base_url} was cut off at its output limit "
+                "(finish_reason length)"
+            )
+        return choice
 
     def _body(self, messages: Sequence[ChatMessage]) -> dict[str, JsonValue]:
         body: dict[str, JsonValue] = {

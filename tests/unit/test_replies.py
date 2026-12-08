@@ -7,6 +7,7 @@ from intake_agent.agent.replies import (
     closing_line,
     humanise,
     imitates_read_back,
+    looks_cut_off,
     read_back,
     without_markdown,
 )
@@ -254,3 +255,36 @@ def test_markdown_emphasis_is_removed_from_a_model_reply(text, plain):
     """TASK-050: the page shows replies as plain text and the voice reads them aloud, so "**alta**"
     would show (or be spoken) with its asterisks."""
     assert without_markdown(text) == plain
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Muy bien, gracias. ¿En qué puedo ayud",  # seen live on the fallback model (TASK-053)
+        "Desconozco el tiempo;",
+        "Thanks! Could you tell me your order",
+        "Got it, and the urgency is",
+        "Entendi. Qual é o número do seu pedido, por favor,",
+        "¿Me puede decir su número de pedido.",  # an opened question never closed
+    ],
+)
+def test_a_reply_that_stops_mid_sentence_looks_cut_off(reply):
+    assert looks_cut_off(reply)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Muy bien, gracias. ¿En qué puedo ayudarle?",
+        "Thanks! What's your order number?",
+        "Got it.",
+        "¡Perfecto! ¿Y la urgencia?",
+        'He said "fine."',
+        "Noted (order NG-123456).",
+        "Great, thanks! 🙂",
+        "One moment…",
+        "¿Qué tal? Bien.",
+    ],
+)
+def test_a_complete_reply_does_not_look_cut_off(reply):
+    assert not looks_cut_off(reply)

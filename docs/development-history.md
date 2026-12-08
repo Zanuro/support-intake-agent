@@ -88,4 +88,6 @@ TASK-051 follows up on unrelated messages. Small talk ("¿qué tal?", "are you a
 
 TASK-052 asked whether code needs its phrase lists to translate the model's category and urgency. The tool schema now lists the allowed values and the model maps the customer's words itself; the lists stay as a fallback. Over the same suites on qwen3:8b nothing regressed, and urgency proposals were already allowed values more often (79/102 against 58/96). Categories already were. The lists' real job is checking and backstopping: code still refused about 50 urgency guesses per run. The run also exposed a backstop gap, an urgency declared after another detail ("…y la urgencia es alta"), now fixed.
 
+TASK-053 keeps half sentences away from the customer. In the live check, the hosted fallback model returned "Muy bien, gracias. ¿En qué puedo ayud". The hosted adapter now treats a reply stopped at the output limit as a bad response, and the agent asks once more for any reply that ends without closing punctuation or leaves a "¿" open, then falls back to a reply built from the ticket state.
+
 The production health smoke test blocks the browser’s automatic conversation start to preserve the daily allowance. The reset notice displays UTC midnight in the visitor’s time zone even when the response headers differ by a second.

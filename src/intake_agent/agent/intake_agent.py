@@ -24,6 +24,7 @@ from intake_agent.agent.replies import (
     claims_submitted,
     humanise,
     imitates_read_back,
+    looks_cut_off,
     read_back,
     without_markdown,
 )
@@ -143,6 +144,8 @@ class IntakeAgent:
                     turn.state.needs_read_back and not turn.lookups and not turn.asked_question
                 ):
                     return turn.outcome("")
+            elif turn.cut_off(response, calls_left=self._max_llm_calls - call - 1):
+                messages.extend(turn.ask_in_full(response))
             elif turn.should_nudge(response, calls_left=self._max_llm_calls - call - 1):
                 messages.extend(turn.nudge(response))
             elif turn.in_wrong_language(response, calls_left=self._max_llm_calls - call - 1):
@@ -219,6 +222,7 @@ class _Turn:
         self.nudged = False
         self.answer_before_nudge = ""
         self.language_retried = False
+        self.cut_off_retried = False
         self.model_failed = False
         self.model_busy = False
         self.fallback_models: set[str] = set()  # fallback models that answered this turn
@@ -310,6 +314,26 @@ class _Turn:
             ),
         ]
 
+    def cut_off(self, response: ModelResponse, calls_left: int) -> bool:
+        """A prose reply that stops mid-sentence, asked for again once when a call is left."""
+        return (
+            not self.cut_off_retried
+            and calls_left >= 1
+            and looks_cut_off(self.reply_text(response))
+        )
+
+    def ask_in_full(self, response: ModelResponse) -> list[ChatMessage]:
+        self.cut_off_retried = True
+        self.problem(ProblemKind.CUT_OFF_REPLY, "Model reply stopped mid-sentence; asked again.")
+        return [
+            ChatMessage(role=Role.ASSISTANT, content=self.reply_text(response)),
+            ChatMessage(
+                role=Role.SYSTEM,
+                content="Your reply was cut off mid-sentence. Write the whole reply again, "
+                "complete and short, in the customer's language.",
+            ),
+        ]
+
     def reply_text(self, response: ModelResponse) -> str:
         """Prose again after the nudge means no call was missing: the first answer stands
         (asked to send its reply again, a small model may echo the customer instead)."""
@@ -332,6 +356,8 @@ class _Turn:
             return self.fallback(ProblemKind.ROLE_PLAY, "Model adopted a role-play persona.")
         if not text.strip():
             return self.fallback(ProblemKind.EMPTY_REPLY, "Model returned an empty reply.")
+        if looks_cut_off(text):  # a half sentence must never reach the customer
+            return self.fallback(ProblemKind.CUT_OFF_REPLY, "Model reply stopped mid-sentence.")
         if claims_submitted(text):  # only code announces the ticket, after submit_ticket
             return self.fallback(
                 ProblemKind.PREMATURE_SUBMIT_CLAIM, "Model claimed the ticket was submitted."

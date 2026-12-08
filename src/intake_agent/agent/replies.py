@@ -174,6 +174,24 @@ def humanise(text: str, language: str = DEFAULT_LANGUAGE) -> str:
     return pattern.sub(lambda match: _customer_words(match.group(1), language), text)
 
 
+# What may follow a reply's last sentence: closing quotes and brackets, markdown emphasis.
+_TRAILING = "\"'\u201d\u2019\u00bb)]*_ \t\n"
+_SENTENCE_END = ".!?\u2026"
+
+
+def looks_cut_off(text: str) -> bool:
+    """The reply stops mid-sentence: no closing punctuation ("¿En qué puedo ayud", "the
+    urgency is", "Desconozco el tiempo;"), or a Spanish "¿" / "¡" never closed. Seen live on a
+    hosted fallback model (TASK-053). An emoji or other symbol at the end counts as an ending."""
+    body = text.rstrip(_TRAILING)
+    if not body:
+        return False
+    last = body[-1]
+    if last in _SENTENCE_END:
+        return any(body.rfind(opened) > body.rfind(closed) for opened, closed in ("¿?", "¡!"))
+    return last.isalnum() or last in ",;:-\u2013\u2014(/"
+
+
 # "has been created", "is now logged", "I've submitted": only code may say the ticket exists.
 # Spanish and Portuguese: "ha sido creado", "he enviado", "foi criado", "já enviei". Matched on the
 # reply without accents.

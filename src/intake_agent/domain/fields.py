@@ -515,9 +515,15 @@ def normalise_description(raw: str) -> str:
     return raw.strip()
 
 
+def _without_order_numbers(text: str) -> str:
+    """The phrase key without the "ng" prefix and digit groups of an order number: a quote that
+    leaves "NG-604219" out of the middle of a sentence is still the customer's words."""
+    return " ".join(w for w in phrase_key(text).split() if w != _ORDER_PREFIX and not w.isdigit())
+
+
 def check_description_heard(value: str, heard: str) -> None:
-    quote = f" {phrase_key(value)} "
-    if not any(quote in f" {phrase_key(turn)} " for turn in heard.splitlines()):
+    quote = f" {_without_order_numbers(value)} "
+    if not any(quote in f" {_without_order_numbers(turn)} " for turn in heard.splitlines()):
         raise InvalidFieldValueError(ReasonCode.NOT_FROM_CUSTOMER, DESCRIPTION_HINT)
 
 

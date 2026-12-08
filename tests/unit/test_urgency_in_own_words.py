@@ -61,6 +61,11 @@ def test_an_answer_in_the_customers_own_words_counts(said):
         "¿qué tiempo hace por allá?",
         "NG-482037",
         "",
+        # held-out set 2 (TASK-056): a deferral, and a question with words after it
+        "how urgent... depends on a few things, I'd have to look at my calendar",
+        "¿y ustedes hacen envíos a Ushuaia? para una próxima compra",
+        "depende, tengo que ver cuándo viajo",
+        "é urgente? hmm deixa eu ver",
     ],
 )
 def test_no_answer_deferral_yes_or_another_detail_does_not_count(said):

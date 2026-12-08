@@ -396,6 +396,16 @@ _DEFERRALS = (
     "not sure",
     "no idea",
     "hard to say",
+    "depends",  # "depends on a few things, I'd have to look at my calendar"
+    "have to check",
+    "have to look",
+    "need to check",
+    "depende",
+    "tengo que ver",
+    "tengo que mirar",
+    "tendria que ver",
+    "tenho que ver",
+    "teria que ver",
     "no se",
     "ni idea",
     "tu decide",
@@ -437,7 +447,9 @@ def gives_an_answer(utterance: str) -> bool:
     key = phrase_key(rest)
     if not key or key in _NOTHING or prefixed_orders(rest) or emails_in(rest):
         return False
-    if is_plain_yes(rest) or (rest.rstrip().endswith("?") and "." not in rest):
-        return False  # a bare yes, or only a question ("how long do refunds take?")
+    if is_plain_yes(rest) or "?" in rest:
+        # A bare yes, or a message with a question in it ("¿y ustedes hacen envíos a Ushuaia?
+        # para una próxima compra"): the usual check decides, not the model's reading.
+        return False
     padded = f" {key} "
     return not any(f" {phrase}" in padded for phrase in _DEFERRALS)

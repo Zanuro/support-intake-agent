@@ -114,8 +114,8 @@ browser (public/index.html + app.js)                 Vercel Python function api/
 - **Bundle:** `pyproject.toml` + `uv.lock` without the `local` extra (Vercel installs with uv);
   `.vercelignore` keeps tests, docs, evals and data out (the `knowledge_base/` articles go in, ~11 KB);
   the function is 8.5 MB.
-- **Page password (TASK-057):** every path except `/api/health` and the cron `/api/ops/expire-events`
-  asks for a password (the browser's sign-in box; any user name). `proxy.py` at the repo root is
+- **Page password (TASK-057):** every path except `/api/health`, the cron `/api/ops/expire-events`
+  and the recorded-demo gallery `/demo/` with `/styles.css` (TASK-068) asks for a password (the browser's sign-in box; any user name). `proxy.py` at the repo root is
   Vercel Routing Middleware: it runs before the cache, so the static page is covered as well as the
   API. The password is the `INTAKE_PAGE_PASSWORD` environment variable, set only in the Vercel
   project; it is never in the repository. Unset or blank, the demo answers 503 instead of opening.

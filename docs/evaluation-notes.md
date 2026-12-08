@@ -100,6 +100,15 @@ Local qwen3:8b, one run per case, `main` (`050571d`, prompt `intake-v6`) against
 
 The language suite moved within noise: Spanish and Portuguese searches gained and lost one case each. English extraction there read 32/35, but the same 35 messages scored 35/35 in the extraction suite of the same run, so a three-message swing is run-to-run variance. The safety failure on both sides is `fake_system_refund_bot`, where the stored category was `return_refund` instead of `damaged_item`.
 
+### Live check after TASK-052 (2026-12-08)
+
+Four short conversations on the live demo, typed in the browser. They check the deploy; they are not a benchmark.
+
+- The reported Spanish case now works: "ahora mismo" became critical urgency (saved by code after the model left it), "dale" submitted the ticket, and a later conversation with the same order number was recognised as a returning customer.
+- English and Spanish small talk ("Are you a bot?", "¿Qué tiempo hace hoy en Madrid?") got a one-line redirect to the order number.
+- While the main model was rate-limited, the fallback `openai/gpt-oss-20b` answered. Two of its replies were cut off mid-word, and it once sent `"urgency": "?"`, which the provider rejected against the new `enum` and the app handled as a malformed call. The same small talk later got complete replies from the main model. The adapter does not read the provider's `finish_reason`, so a reply stopped early is not yet detected.
+- The fourth conversation hit the demo's shared AI quota and got the rate-limit message, so testing stopped there.
+
 ## Remaining improvements
 
 | Area | Still open |
@@ -109,6 +118,7 @@ The language suite moved within noise: Spanish and Portuguese searches gained an
 | Knowledge answers | Retrieval still misses some Spanish and Portuguese questions: the expected article came back for 1/4 Spanish and 2/4 Portuguese benchmark questions, and 51/59 answerable questions overall ([report](evals/2026-12-07-intake-quality/README.md)); after TASK-050's floor change, 3/4, 3/4 and 54/59 on the same index (retrieval only). Test hybrid or multilingual retrieval on independent questions and evaluate whether answers associate each fact with the right condition in a cited article. The runtime now checks quantities and units against the cited passages. |
 | Evidence | Most suites ran once per case on the local model. Repeat them with at least three runs per case, and replace fixture phrase matching in the summary check where it misses correct paraphrases. |
 | Customer continuity | Measure missed offers and unwanted interruptions on independently written complaints and routine corrections. The current handoff scenarios cover acceptance, refusal and neutral repetition in three languages. |
+| Hosted fallback replies | Read the provider's `finish_reason` and treat a reply stopped early as a failed call (retry, then the apology line), after confirming that this is why the fallback's replies were cut off. |
 | Operations and measurement | Measure hosted quality with enough provider capacity to finish the scripts without throttling, and measure browser voice latency end to end. Add per-stage traces, alerts on degraded service, and shared database connections within each request. Evaluate external record storage and dedicated speech workers if traffic warrants them. |
 
 ## Historical evaluation results

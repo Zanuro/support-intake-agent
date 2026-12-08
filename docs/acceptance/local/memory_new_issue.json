@@ -1,0 +1,358 @@
+[
+  {
+    "schema_version": "1",
+    "conversation_id": "e6b96ff142884e949e2d2d5c83074ab7",
+    "channel": "text",
+    "status": "complete",
+    "close_reason": "confirmed",
+    "started_at": "2026-12-08T21:49:35.388404Z",
+    "ended_at": "2026-12-08T21:49:38.181285Z",
+    "language": "en",
+    "ticket": {
+      "ticket_id": "TKT-H5XXDX",
+      "order_number": "NG-356491",
+      "description": "my headlamp arrived broken",
+      "category": "damaged_item",
+      "urgency": "low",
+      "customer_name": null,
+      "contact_email": null
+    },
+    "draft": {
+      "order_number": "NG-356491",
+      "description": "my headlamp arrived broken",
+      "category": "damaged_item",
+      "urgency": "low",
+      "customer_name": null,
+      "contact_email": null
+    },
+    "missing_fields": [],
+    "field_events": [
+      {
+        "turn": 1,
+        "field": "order_number",
+        "proposed": "NG-356491",
+        "accepted": true,
+        "reason_code": null
+      },
+      {
+        "turn": 1,
+        "field": "description",
+        "proposed": "my headlamp arrived broken",
+        "accepted": true,
+        "reason_code": null
+      },
+      {
+        "turn": 1,
+        "field": "category",
+        "proposed": "damaged_item",
+        "accepted": true,
+        "reason_code": null
+      },
+      {
+        "turn": 1,
+        "field": "urgency",
+        "proposed": "low",
+        "accepted": true,
+        "reason_code": null
+      }
+    ],
+    "kb_lookups": [],
+    "recall": null,
+    "related_ticket_ids": [],
+    "previous_conversation_ids": [],
+    "turns": [
+      {
+        "index": 0,
+        "role": "agent",
+        "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
+        "at": "2026-12-08T21:49:35.388486Z",
+        "latency_ms": null,
+        "stt": null,
+        "language": "en"
+      },
+      {
+        "index": 1,
+        "role": "customer",
+        "text": "Hi, order NG-356491: my headlamp arrived broken. Damaged item, low urgency.",
+        "at": "2026-12-08T21:49:35.407469Z",
+        "latency_ms": null,
+        "stt": null,
+        "language": "en"
+      },
+      {
+        "index": 2,
+        "role": "agent",
+        "text": "Let me read your ticket back. Order NG-356491. What happened: \"my headlamp arrived broken\". I've put it down as a damaged item, with low urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+        "at": "2026-12-08T21:49:38.154915Z",
+        "latency_ms": 2747,
+        "stt": null,
+        "language": "en"
+      },
+      {
+        "index": 3,
+        "role": "customer",
+        "text": "yes",
+        "at": "2026-12-08T21:49:38.180810Z",
+        "latency_ms": null,
+        "stt": null,
+        "language": null
+      },
+      {
+        "index": 4,
+        "role": "agent",
+        "text": "Thank you, your ticket is submitted. Your ticket number is TKT-H5XXDX, that's T K T, H 5 X X D X. Our support team will follow up. Goodbye!",
+        "at": "2026-12-08T21:49:38.181151Z",
+        "latency_ms": 0,
+        "stt": null,
+        "language": "en"
+      }
+    ],
+    "summary": {
+      "summary": "The customer reported that their headlamp arrived broken and confirmed the ticket submission. The support agent provided the ticket number and assured the customer that the support team will follow up.",
+      "key_points": [
+        "Order number: NG-356491",
+        "What happened: headlamp arrived broken",
+        "Kind of problem: damaged item",
+        "Urgency: low",
+        "Ticket number: TKT-H5XXDX"
+      ],
+      "customer_goal": "The customer wanted to report a damaged item and have a ticket submitted.",
+      "next_action": "The support team should follow up with the customer regarding the damaged headlamp and provide further assistance as needed.",
+      "generated_by": "llm"
+    },
+    "summary_error": null,
+    "errors": [],
+    "metadata": {
+      "app_version": "0.1.0",
+      "prompt_version": "intake-v8",
+      "models": {
+        "chat": "qwen3:8b",
+        "summary": "qwen3:8b",
+        "stt": "faster-whisper:small"
+      },
+      "caps": {
+        "max_llm_calls_per_turn": 3,
+        "max_reasks_per_field": 3,
+        "max_customer_turns": 20,
+        "max_call_cap_turns": 2,
+        "max_model_failures": 3
+      }
+    }
+  },
+  {
+    "schema_version": "1",
+    "conversation_id": "6aca6a17fe1c463581408389f2408283",
+    "channel": "text",
+    "status": "complete",
+    "close_reason": "confirmed",
+    "started_at": "2026-12-08T21:49:45.038357Z",
+    "ended_at": "2026-12-08T21:49:53.937986Z",
+    "language": "en",
+    "ticket": {
+      "ticket_id": "TKT-353Y33",
+      "order_number": "NG-356491",
+      "description": "I was charged twice for it.",
+      "category": "billing",
+      "urgency": "medium",
+      "customer_name": null,
+      "contact_email": null
+    },
+    "draft": {
+      "order_number": "NG-356491",
+      "description": "I was charged twice for it.",
+      "category": "billing",
+      "urgency": "medium",
+      "customer_name": null,
+      "contact_email": null
+    },
+    "missing_fields": [],
+    "field_events": [
+      {
+        "turn": 1,
+        "field": "order_number",
+        "proposed": "NG-356491",
+        "accepted": true,
+        "reason_code": null
+      },
+      {
+        "turn": 3,
+        "field": "order_number",
+        "proposed": "NG-356491",
+        "accepted": true,
+        "reason_code": null
+      },
+      {
+        "turn": 3,
+        "field": "description",
+        "proposed": "I was charged twice for it.",
+        "accepted": true,
+        "reason_code": null
+      },
+      {
+        "turn": 3,
+        "field": "category",
+        "proposed": "billing",
+        "accepted": true,
+        "reason_code": null
+      },
+      {
+        "turn": 3,
+        "field": "urgency",
+        "proposed": "high",
+        "accepted": false,
+        "reason_code": "not_stated"
+      },
+      {
+        "turn": 5,
+        "field": "category",
+        "proposed": "billing",
+        "accepted": true,
+        "reason_code": null
+      },
+      {
+        "turn": 5,
+        "field": "urgency",
+        "proposed": "medium",
+        "accepted": true,
+        "reason_code": null
+      }
+    ],
+    "kb_lookups": [],
+    "recall": {
+      "contacts": [
+        {
+          "conversation_id": "e6b96ff142884e949e2d2d5c83074ab7",
+          "closed_at": "2026-12-08T21:49:38.181285Z",
+          "status": "complete",
+          "close_reason": "confirmed",
+          "ticket_id": "TKT-H5XXDX",
+          "category": "damaged_item",
+          "urgency": "low",
+          "issue": "my headlamp arrived broken",
+          "language": "en",
+          "missing_fields": [],
+          "email_key": null,
+          "email_matched": false
+        }
+      ],
+      "asked_turn": 2,
+      "same_issue": false
+    },
+    "related_ticket_ids": [],
+    "previous_conversation_ids": [],
+    "turns": [
+      {
+        "index": 0,
+        "role": "agent",
+        "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
+        "at": "2026-12-08T21:49:45.038427Z",
+        "latency_ms": null,
+        "stt": null,
+        "language": "en"
+      },
+      {
+        "index": 1,
+        "role": "customer",
+        "text": "Hello, my order is NG-356491.",
+        "at": "2026-12-08T21:49:45.056552Z",
+        "latency_ms": null,
+        "stt": null,
+        "language": "en"
+      },
+      {
+        "index": 2,
+        "role": "agent",
+        "text": "I see you contacted us earlier today about a damaged item: ticket TKT-H5XXDX. Is this about the same issue, or something new?",
+        "at": "2026-12-08T21:49:47.804830Z",
+        "latency_ms": 2748,
+        "stt": null,
+        "language": "en"
+      },
+      {
+        "index": 3,
+        "role": "customer",
+        "text": "No, it's a new problem: I was charged twice for it.",
+        "at": "2026-12-08T21:49:47.836331Z",
+        "latency_ms": null,
+        "stt": null,
+        "language": "en"
+      },
+      {
+        "index": 4,
+        "role": "agent",
+        "text": "Could you let me know how urgent this is?",
+        "at": "2026-12-08T21:49:51.790104Z",
+        "latency_ms": 3954,
+        "stt": null,
+        "language": "en"
+      },
+      {
+        "index": 5,
+        "role": "customer",
+        "text": "billing, medium urgency",
+        "at": "2026-12-08T21:49:51.817453Z",
+        "latency_ms": null,
+        "stt": null,
+        "language": "en"
+      },
+      {
+        "index": 6,
+        "role": "agent",
+        "text": "Let me read your ticket back. Order NG-356491. What happened: \"I was charged twice for it.\" I've put it down as a billing problem, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+        "at": "2026-12-08T21:49:53.906110Z",
+        "latency_ms": 2089,
+        "stt": null,
+        "language": "en"
+      },
+      {
+        "index": 7,
+        "role": "customer",
+        "text": "yes",
+        "at": "2026-12-08T21:49:53.936287Z",
+        "latency_ms": null,
+        "stt": null,
+        "language": null
+      },
+      {
+        "index": 8,
+        "role": "agent",
+        "text": "Thank you, your ticket is submitted. Your ticket number is TKT-353Y33, that's T K T, 3 5 3 Y 3 3. Our support team will follow up. Goodbye!",
+        "at": "2026-12-08T21:49:53.936816Z",
+        "latency_ms": 1,
+        "stt": null,
+        "language": "en"
+      }
+    ],
+    "summary": {
+      "summary": "The customer reported being charged twice for their order and confirmed the ticket submission. The support agent created ticket TKT-353Y33 for the billing issue.",
+      "key_points": [
+        "Order number: NG-356491",
+        "What happened: I was charged twice for it.",
+        "Kind of problem: billing",
+        "Urgency: medium",
+        "Ticket number: TKT-353Y33"
+      ],
+      "customer_goal": "The customer wants to resolve the issue of being charged twice for their order.",
+      "next_action": "The support team should follow up on the ticket TKT-353Y33 to resolve the billing issue.",
+      "generated_by": "llm"
+    },
+    "summary_error": null,
+    "errors": [],
+    "metadata": {
+      "app_version": "0.1.0",
+      "prompt_version": "intake-v8",
+      "models": {
+        "chat": "qwen3:8b",
+        "summary": "qwen3:8b",
+        "stt": "faster-whisper:small"
+      },
+      "caps": {
+        "max_llm_calls_per_turn": 3,
+        "max_reasks_per_field": 3,
+        "max_customer_turns": 20,
+        "max_call_cap_turns": 2,
+        "max_model_failures": 3
+      }
+    }
+  }
+]

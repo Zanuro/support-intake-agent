@@ -1,0 +1,131 @@
+{
+  "schema_version": "1",
+  "conversation_id": "8a5b015caae0441a9403182e1223b6a6",
+  "channel": "text",
+  "status": "abandoned",
+  "close_reason": "input_ended",
+  "started_at": "2026-12-08T21:50:45.278462Z",
+  "ended_at": "2026-12-08T21:50:49.807000Z",
+  "language": "en",
+  "ticket": null,
+  "draft": {
+    "order_number": "NG-591047",
+    "description": "my order NG-591047 never arrived",
+    "category": "shipping_delay",
+    "urgency": null,
+    "customer_name": null,
+    "contact_email": null
+  },
+  "missing_fields": [
+    "urgency"
+  ],
+  "field_events": [
+    {
+      "turn": 1,
+      "field": "order_number",
+      "proposed": "NG-591047",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 1,
+      "field": "description",
+      "proposed": "my order NG-591047 never arrived",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 1,
+      "field": "category",
+      "proposed": "shipping_delay",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 1,
+      "field": "urgency",
+      "proposed": "high",
+      "accepted": false,
+      "reason_code": "not_stated"
+    }
+  ],
+  "kb_lookups": [],
+  "recall": null,
+  "related_ticket_ids": [],
+  "previous_conversation_ids": [],
+  "turns": [
+    {
+      "index": 0,
+      "role": "agent",
+      "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
+      "at": "2026-12-08T21:50:45.278552Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 1,
+      "role": "customer",
+      "text": "Hi, my order NG-591047 never arrived.",
+      "at": "2026-12-08T21:50:45.312129Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 2,
+      "role": "agent",
+      "text": "I've noted your order number and the issue with your order. Could you please tell me how urgent this is?",
+      "at": "2026-12-08T21:50:49.782106Z",
+      "latency_ms": 4470,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 3,
+      "role": "agent",
+      "text": "Okay, we'll stop here. What you've told me so far is saved, but it is not submitted yet. The ticket still needs: urgency. Please contact us again when you have it. Goodbye!",
+      "at": "2026-12-08T21:50:49.806883Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    }
+  ],
+  "summary": {
+    "summary": "The customer reported that their order NG-591047 never arrived, but the ticket was not submitted as the customer closed the chat. The agent asked for urgency, which was not provided.",
+    "key_points": [
+      "Order number: NG-591047",
+      "What happened: 'my order NG-591047 never arrived'",
+      "Kind of problem: shipping delay",
+      "Still missing: urgency"
+    ],
+    "customer_goal": "The customer wants to report that their order never arrived.",
+    "next_action": "Follow up with the customer to obtain the urgency level and submit the ticket.",
+    "generated_by": "llm"
+  },
+  "summary_error": null,
+  "errors": [
+    {
+      "at": "2026-12-08T21:50:45.297528Z",
+      "stage": "stt",
+      "kind": "empty_transcript",
+      "message": "no words heard in 2.0 s of audio"
+    }
+  ],
+  "metadata": {
+    "app_version": "0.1.0",
+    "prompt_version": "intake-v8",
+    "models": {
+      "chat": "qwen3:8b",
+      "summary": "qwen3:8b",
+      "stt": "faster-whisper:small"
+    },
+    "caps": {
+      "max_llm_calls_per_turn": 3,
+      "max_reasks_per_field": 3,
+      "max_customer_turns": 20,
+      "max_call_cap_turns": 2,
+      "max_model_failures": 3
+    }
+  }
+}

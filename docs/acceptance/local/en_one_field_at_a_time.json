@@ -1,0 +1,240 @@
+{
+  "schema_version": "1",
+  "conversation_id": "18f38036d83c40f09f2a052e3c5d1783",
+  "channel": "text",
+  "status": "complete",
+  "close_reason": "confirmed",
+  "started_at": "2026-12-08T21:46:09.334974Z",
+  "ended_at": "2026-12-08T21:46:22.885301Z",
+  "language": "en",
+  "ticket": {
+    "ticket_id": "TKT-RVQ6J3",
+    "order_number": "NG-296739",
+    "description": "The zipper on my sleeping bag broke after two nights.",
+    "category": "damaged_item",
+    "urgency": "medium",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "draft": {
+    "order_number": "NG-296739",
+    "description": "The zipper on my sleeping bag broke after two nights.",
+    "category": "damaged_item",
+    "urgency": "medium",
+    "customer_name": null,
+    "contact_email": null
+  },
+  "missing_fields": [],
+  "field_events": [
+    {
+      "turn": 3,
+      "field": "order_number",
+      "proposed": "NG-296739",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 5,
+      "field": "description",
+      "proposed": "The zipper on my sleeping bag broke after two nights.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 5,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 5,
+      "field": "urgency",
+      "proposed": "high",
+      "accepted": false,
+      "reason_code": "not_stated"
+    },
+    {
+      "turn": 7,
+      "field": "description",
+      "proposed": "The zipper on my sleeping bag broke after two nights.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 7,
+      "field": "category",
+      "proposed": "damaged_item",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 9,
+      "field": "urgency",
+      "proposed": "medium",
+      "accepted": true,
+      "reason_code": null
+    }
+  ],
+  "kb_lookups": [],
+  "recall": null,
+  "related_ticket_ids": [],
+  "previous_conversation_ids": [],
+  "turns": [
+    {
+      "index": 0,
+      "role": "agent",
+      "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
+      "at": "2026-12-08T21:46:09.335050Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 1,
+      "role": "customer",
+      "text": "Hi, I need some help with an order.",
+      "at": "2026-12-08T21:46:09.353997Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 2,
+      "role": "agent",
+      "text": "Could you tell me your order number?",
+      "at": "2026-12-08T21:46:10.708409Z",
+      "latency_ms": 1354,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 3,
+      "role": "customer",
+      "text": "NG-296739",
+      "at": "2026-12-08T21:46:10.735264Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": null
+    },
+    {
+      "index": 4,
+      "role": "agent",
+      "text": "Could you tell me what the issue is with your order and how urgent it is?",
+      "at": "2026-12-08T21:46:13.766178Z",
+      "latency_ms": 3031,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 5,
+      "role": "customer",
+      "text": "The zipper on my sleeping bag broke after two nights.",
+      "at": "2026-12-08T21:46:13.797000Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 6,
+      "role": "agent",
+      "text": "Could you tell me how urgent this issue is?",
+      "at": "2026-12-08T21:46:17.104582Z",
+      "latency_ms": 3308,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 7,
+      "role": "customer",
+      "text": "It's damaged.",
+      "at": "2026-12-08T21:46:17.131584Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 8,
+      "role": "agent",
+      "text": "How urgent is it: low, medium, high or critical?",
+      "at": "2026-12-08T21:46:21.388428Z",
+      "latency_ms": 4257,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 9,
+      "role": "customer",
+      "text": "medium",
+      "at": "2026-12-08T21:46:21.414796Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": null
+    },
+    {
+      "index": 10,
+      "role": "agent",
+      "text": "Let me read your ticket back. Order NG-296739. What happened: \"The zipper on my sleeping bag broke after two nights.\" I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-08T21:46:22.852657Z",
+      "latency_ms": 1438,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 11,
+      "role": "customer",
+      "text": "yes, that's right",
+      "at": "2026-12-08T21:46:22.883536Z",
+      "latency_ms": null,
+      "stt": null,
+      "language": "en"
+    },
+    {
+      "index": 12,
+      "role": "agent",
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-RVQ6J3, that's T K T, R V Q 6 J 3. Our support team will follow up. Goodbye!",
+      "at": "2026-12-08T21:46:22.884114Z",
+      "latency_ms": 1,
+      "stt": null,
+      "language": "en"
+    }
+  ],
+  "summary": {
+    "summary": "The customer reported that the zipper on their sleeping bag broke after two nights. The support team confirmed the ticket details and submitted it as a damaged item with medium urgency.",
+    "key_points": [
+      "Order number: NG-296739",
+      "What happened: The zipper on the sleeping bag broke after two nights",
+      "Kind of problem: damaged item",
+      "Urgency: medium",
+      "Ticket number: TKT-RVQ6J3"
+    ],
+    "customer_goal": "The customer wants to report a damaged zipper on their sleeping bag.",
+    "next_action": "The support team should follow up on the submitted ticket TKT-RVQ6J3 to resolve the damaged item issue.",
+    "generated_by": "llm"
+  },
+  "summary_error": null,
+  "errors": [
+    {
+      "at": "2026-12-08T21:46:21.387991Z",
+      "stage": "llm",
+      "kind": "missing_tool_call",
+      "message": "Model answered in prose before the nudge."
+    }
+  ],
+  "metadata": {
+    "app_version": "0.1.0",
+    "prompt_version": "intake-v8",
+    "models": {
+      "chat": "qwen3:8b",
+      "summary": "qwen3:8b",
+      "stt": "faster-whisper:small"
+    },
+    "caps": {
+      "max_llm_calls_per_turn": 3,
+      "max_reasks_per_field": 3,
+      "max_customer_turns": 20,
+      "max_call_cap_turns": 2,
+      "max_model_failures": 3
+    }
+  }
+}

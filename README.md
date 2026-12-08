@@ -39,3 +39,34 @@ Run `make check && make test` for the offline checks, or `make eval` with the lo
 - [Architecture and design decisions](docs/design-notes.md) · [Component diagrams](docs/architecture.md)
 - [Local and hosted evaluation results](docs/evals/2026-12-07-repeat/README.md) · [Remaining improvements](docs/evaluation-notes.md#remaining-improvements)
 - [Case requirements](docs/SCOPE.md) · [Implementation history](docs/development-history.md) · [Recording the demos](docs/recording-demos.md)
+
+## What’s still missing
+
+The core requirements and all four bonus features (frustration handling with human review, Spanish and Portuguese, policy answers, and memory across sessions) are built. The [requirements coverage](docs/evaluation-notes.md#requirements-coverage) maps each one to code and evidence. What follows is left to do.
+
+**Needs the owner.** Three items are waiting on decisions or accounts.
+
+- The repository is private, so reviewers need to be added as collaborators or sent an archive.
+- The Cloudflare Turnstile bot check and Sentry error reporting are built but off, since the live demo has no Turnstile keys and no `SENTRY_DSN`. The [hosting guide](docs/running.md) lists the setup steps.
+- There is no phone channel. Customers can use the terminal (text or voice) or the web page.
+
+**Known limitations.** These are measured weaknesses in the current release.
+
+- Policy search misses Spanish and Portuguese questions. The expected article came back for 1 of 4 Spanish and 2 of 4 Portuguese questions, and 51 of 59 answerable questions overall.
+- Most results come from one run per case on the local Qwen3 8B model. Hosted-model quality was measured while the free Groq tier was throttling requests, so it understates the hosted model.
+- Voice still struggles with email addresses said naturally, and the browser does not spell an email when it reads the ticket back. Spelled ticket IDs use English letter names in Spanish and Portuguese. Whisper sometimes drops a digit of an order number, so the customer has to repeat it.
+- Hands-free mode and interrupting by voice were tested on synthetic audio and with headphones, not on a physical microphone in a noisy room. The voice detector is energy-based, so background speech can keep a turn open.
+- The offer of human review is triggered by phrases. Its missed offers and unwanted interruptions have not been measured on complaints written independently of the test scripts.
+- The deterministic summary check misses paraphrases. One correct summary scored 46 of 47 expected facts for this reason.
+
+**Potential improvements, in priority order.**
+
+1. Make policy search work across languages, with hybrid or multilingual retrieval, and measure it on questions written independently of the knowledge base.
+2. Repeat the evaluations with at least three runs per case, and measure the hosted model with enough provider capacity to finish without throttling.
+3. Improve spoken input: email recognition, email spelling in the browser, localized letter names, and fewer dropped digits.
+4. Test voice in real conditions: a physical microphone in a noisy room, a neural voice detector, and end-to-end browser voice latency.
+5. Measure the human-review offer on independently written complaints and routine corrections.
+6. Check that each policy answer ties a fact to the right condition in the cited article.
+7. Operations: per-stage traces, alerts when the service degrades, and one database connection per request. External record storage, dedicated speech workers and a phone adapter only if real traffic needs them.
+
+[Remaining improvements](docs/evaluation-notes.md#remaining-improvements) has the detail behind each item.

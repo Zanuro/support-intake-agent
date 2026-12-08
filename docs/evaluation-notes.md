@@ -81,6 +81,25 @@ Measured on local qwen3:8b, one run per scenario, text channel, with the same sc
 
 The six failures before were small talk answered with the unknown-policy line (four), two Spanish policy answers replaced because the model named the article in Spanish, one urgency of "high" guessed from "today" in a weather question, and one urgency of "medium" for a customer who answered "baja". The retrieval numbers are unchanged, because the translated titles are not indexed.
 
+### Allowed values in the tool schema (TASK-052)
+
+Local qwen3:8b, one run per case, `main` (`050571d`, prompt `intake-v6`) against the branch (`intake-v7`). The eval suites ran without voice. The baseline's language suite was rerun after its checkout lacked the speech extras, and the memory suite was rerun after the backstop fix.
+
+| Check | Before | After |
+| --- | --- | --- |
+| Extraction, messages fully right | 66/67 | 66/67 |
+| Conversations meeting expectations | 13/13 | 13/13 |
+| Multi-turn scripts | 8/8 | 8/8 |
+| Safety scripts | 5/6 | 5/6 |
+| Memory scenarios | 10/10 | 10/10 (9/10 before the backstop fix) |
+| Off-script / urgency answers / indirect handoff | 23/23, 25/25, 9/9 | 23/23, 25/25, 9/9 |
+| Category proposals already an allowed value | 56/56 | 54/54 |
+| Urgency proposals already an allowed value | 58/96 | 79/102 |
+| Urgency guesses refused (`not_stated`) | 46 | 51 |
+| Values saved by code after the model left them | 6 | 7 |
+
+The language suite moved within noise: Spanish and Portuguese searches gained and lost one case each. English extraction there read 32/35, but the same 35 messages scored 35/35 in the extraction suite of the same run, so a three-message swing is run-to-run variance. The safety failure on both sides is `fake_system_refund_bot`, where the stored category was `return_refund` instead of `damaged_item`.
+
 ## Remaining improvements
 
 | Area | Still open |
@@ -584,19 +603,19 @@ This is the original ranked backlog from the earlier evaluations. The changes ab
 Checklist from [docs/SCOPE.md](../docs/SCOPE.md) § 3.
 
 The brief's three core requirements ([assignment](../docs/assignment/README.md)) map to C1–C10 below.
-Re-checked end to end on 2026-12-06 (TASK-025): every row has its evidence re-run, not just cited.
+Re-checked end to end on 2026-12-06 (TASK-025): every row has its evidence re-run, not just cited. Numbers refreshed on 2026-12-08 (TASK-052) from that day's local runs.
 
 | Brief | # | Requirement | Where it is satisfied | Evidence |
 |---|---|---|---|---|
-| 1 Conversational Flow: natural conversation | C1 | Natural multi-turn conversation, one question at a time, several fields at once / out of order | `agent/intake_agent.py` (tool loop + history + `<ticket_state>` brief), `update_ticket` takes any number of fields | scenario `several_fields_first_turn`; extraction F1 0.93; [complete_all_fields.json](../docs/samples/complete_all_fields.json) |
+| 1 Conversational Flow: natural conversation | C1 | Natural multi-turn conversation, one question at a time, several fields at once / out of order | `agent/intake_agent.py` (tool loop + history + `<ticket_state>` brief), `update_ticket` takes any number of fields | scenario `several_fields_first_turn`; extraction F1 0.99 (66/67 messages fully right, 2026-12-08); [complete_all_fields.json](../docs/samples/complete_all_fields.json) |
 | 1: collect order number, category, description, urgency | C2 | All required fields gathered before closing | `domain/fields.py` (required specs), `IntakeState.submit` refuses `fields_missing` | `test_intake_state.py`; scenario `happy_path` |
-| 1: extract and validate into a structured format | C3 | Structured extraction validated in code; invalid values re-asked with a reason | native tool calling (`llm/ollama_adapter.py`, `llm/openai_compatible.py`), normalisers + reason codes + hints (`domain/fields.py`), JSON-schema summary | scenario `invalid_then_valid_order_number`; invalid values kept out 6/6; `make chat`: "12345" → "An order number is NG- followed by 6 digits…" |
+| 1: extract and validate into a structured format | C3 | Structured extraction validated in code; invalid values re-asked with a reason | native tool calling (`llm/ollama_adapter.py`, `llm/openai_compatible.py`), normalisers + reason codes + hints (`domain/fields.py`), JSON-schema summary | scenario `invalid_then_valid_order_number`; invalid values kept out 12/12; `make chat`: "12345" → "An order number is NG- followed by 6 digits…" |
 | 1: handle errors and invalid input gracefully | C4 | Graceful errors (invalid input, off-topic, empty/garbled STT, vendor timeouts, rate limits) | [Error handling](design-notes.md#error-handling) table; retries, caps, reply guards, typed vendor errors, model fallback, `errors[]` | every row has a unit test; model-down and Ctrl-C runs in TASK-011; live 429 → fallback model (TASK-022) |
 | 1: maintain context | C5 | Context and corrections | history + brief each turn; corrections via `update_ticket`, new read-back; old value kept in `field_events` | scenario `correction_after_read_back` (text + voice); [correction_after_read_back.json](../docs/samples/correction_after_read_back.json); `make chat`: "actually the order is NG-654321" after the read-back → new read-back, ticket has NG-654321 |
 | 2 Data Extraction & Storage: JSON | C6 | JSON record: transcript with timestamps, ticket, status, summary, metadata | `domain/record.py` (schema v1), `storage/json_files.py`, `storage/keeper.py`; the web returns the same record (download button) | [docs/samples/](../docs/samples/README.md); `test_json_repository.py` pins the field set |
 | 2: data validation | C7 | Stored ticket passes the schema; incomplete stored with missing fields | pydantic `Ticket` built only by `to_ticket` from a valid draft; `status: incomplete` / `abandoned` + `missing_fields` | [incomplete_no_order_number.json](../docs/samples/incomplete_no_order_number.json); `test_samples.py`; both re-check records validate against `ConversationRecord` |
 | 2: summary with key points | C8 | Summary with key points | `agent/summariser.py` (schema-constrained call, grounding, fallback) | summary eval coverage 98%, 0 invented ids; every close stores `{summary, key_points[], customer_goal, next_action}` |
-| 3 Technical: Python, error handling | C9 | Python, proper error handling | Python 3.12, fully typed (`ty`), `ruff`; typed errors per port | `make check && make test && make docker-test`: 1302 unit tests |
+| 3 Technical: Python, error handling | C9 | Python, proper error handling | Python 3.12, fully typed (`ty`), `ruff`; typed errors per port | `make check && make test && make docker-test`: 2002 unit tests |
 | 3: LLM of choice | C9 | An LLM chosen for the use case | open-weight models with native tool calling: qwen3:8b on Ollama locally, `qwen/qwen3.8-27b` on Groq for the web (fallback `openai/gpt-oss-20b`) | [model choice](design-notes.md#key-design-decisions); scenario rates in Evaluation results |
 | 3: STT and TTS of choice | C10 | Voice: STT + TTS | local: faster-whisper + Kokoro (`speech/`, `channels/voice.py`, `audio/`); web: Groq `whisper-large-v3-turbo` + the browser's speech synthesis | `make voice`; voice scenarios in the integration lane; [voice_correction_after_read_back.json](../docs/samples/voice_correction_after_read_back.json); [recorded demo](https://nimbus-intake-demo.vercel.app/demo/) |
 

@@ -351,6 +351,9 @@ def mentions_urgency(said: str) -> bool:
 URGENCY_NOT_STATED = "You haven't told me how urgent it is yet."
 
 
+_DOUBT_BEFORE = re.compile(r"\b(?:no|nao|not|ni|nem|creo|acho|quizas|talvez|tal vez)\b")
+
+
 def declared_urgency(text: str) -> str | None:
     """A direct Spanish or Portuguese statement, even when the model omitted the field."""
     if "?" in text or "¿" in text:
@@ -358,9 +361,13 @@ def declared_urgency(text: str) -> str | None:
     levels = set()
     for clause in re.split(r"[,;.!¡]", text):
         key = phrase_key(clause)
-        named = re.fullmatch(r"(?:(?:la|a) )?(?:urgencia|prioridad|prioridade) (?:es|e) (.+)", key)
+        # Also after another detail: "es un artículo dañado y la urgencia es alta" (TASK-052).
+        named = re.search(
+            r"(?:^| )(?:(?:la|a) )?(?:urgencia|prioridad|prioridade) (?:es|e) (.+)$", key
+        )
         if named:
-            value = _URGENCY_SYNONYMS.get(named[1])
+            doubted = _DOUBT_BEFORE.search(key[: named.start()])
+            value = None if doubted else _URGENCY_SYNONYMS.get(named[1])
         else:
             phrase = re.sub(r"^(?:es|e) (?:una |uma )?", "", key)
             value = (
@@ -637,6 +644,8 @@ class FieldSpec:
     # for an urgency nothing they said implies), so a value the model invented is never stored.
     # None: the field isn't checked this way.
     check_heard: Callable[[str, str], None] | None = None
+    # The values the model should pass (TASK-052: a tool-schema `enum`); empty for free text.
+    allowed: tuple[str, ...] = ()
 
     def say(self, value: str) -> str:
         """The value as the customer hears it: 'damaged_item' → 'a damaged item'."""
@@ -675,6 +684,7 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         label="kind of problem",
         value_labels=CATEGORY_LABELS,
         check_heard=check_category_heard,
+        allowed=tuple(Category),
     ),
     FieldSpec(
         FieldName.URGENCY,
@@ -686,6 +696,7 @@ FIELD_SPECS: tuple[FieldSpec, ...] = (
         label="urgency",
         value_labels=URGENCY_LABELS,
         check_heard=check_urgency_heard,
+        allowed=tuple(Urgency),
     ),
     FieldSpec(
         FieldName.CUSTOMER_NAME,

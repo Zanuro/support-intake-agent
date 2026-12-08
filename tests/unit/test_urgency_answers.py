@@ -12,6 +12,7 @@ from intake_agent.domain.fields import (
     InvalidFieldValueError,
     ReasonCode,
     check_urgency_heard,
+    declared_urgency,
     normalise_category,
     normalise_urgency,
 )
@@ -148,3 +149,26 @@ def test_a_short_category_answer_in_the_customers_words_normalises(said, categor
 def test_an_ambiguous_or_negated_category_answer_is_not_a_category(said):
     with pytest.raises(InvalidFieldValueError):
         normalise_category(said)
+
+
+@pytest.mark.parametrize(
+    ("said", "level"),
+    [
+        # TASK-052, measured on qwen3:8b: the model left this unsaved and the ticket closed
+        # without an urgency; the clause starts with another detail.
+        ("Es un artículo dañado y la urgencia es alta.", "high"),
+        ("La mochila llegó rota y la prioridad es baja.", "low"),
+        ("A mochila chegou rasgada e a urgência é média.", "medium"),
+        ("la urgencia es alta", "high"),
+    ],
+)
+def test_an_urgency_named_after_another_detail_is_declared(said, level):
+    assert declared_urgency(said) == level
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["¿La urgencia es alta?", "No creo que la urgencia es alta", "La urgencia es alta o media"],
+)
+def test_a_question_a_doubt_or_two_levels_is_not_a_declared_urgency(said):
+    assert declared_urgency(said) is None

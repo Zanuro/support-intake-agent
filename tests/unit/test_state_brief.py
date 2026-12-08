@@ -145,8 +145,9 @@ def test_brief_names_the_reply_language_just_before_the_next_step():
     assert lines[-3].startswith("- Reply language: Spanish")
     assert "description" in lines[-3]  # kept in the customer's own words, never translated
     # Measured: "keep the enum values exactly as given" made the model hold back a Spanish category
-    # ("un artículo dañado"); the tool maps the customer's words, so the line says so.
-    assert "category and urgency in the customer's words" in lines[-3]
+    # ("un artículo dañado"). TASK-052: the line asks for the allowed value, mapped by the model,
+    # and says the customer's words are accepted too, so nothing is held back.
+    assert "allowed value" in lines[-3] and "customer's words are accepted" in lines[-3]
     assert "enum" not in lines[-3]
 
 

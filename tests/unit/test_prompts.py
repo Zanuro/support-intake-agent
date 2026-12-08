@@ -53,7 +53,7 @@ def test_update_ticket_fields_reach_ollama_as_described_strings():
 def test_system_prompt_explains_the_state_brief_and_forbids_claiming_unsaved_values():
     assert "<ticket_state>" in SYSTEM_PROMPT and "never repeat or quote it" in SYSTEM_PROMPT
     assert "only the tool result" in SYSTEM_PROMPT
-    assert PROMPT_VERSION == "intake-v6"  # bumped: knowledge-base answers (PRD 004)
+    assert PROMPT_VERSION == "intake-v7"  # bumped: category and urgency as allowed values (052)
 
 
 def test_system_prompt_lets_the_model_infer_category_and_urgency_but_not_announce_the_ticket():
@@ -77,6 +77,22 @@ def test_model_gets_the_submit_and_end_tools_and_the_rules_for_them():
     assert "end_conversation" in SYSTEM_PROMPT
     for reason in ["customer_left", "cannot_provide", "out_of_scope"]:
         assert reason in SYSTEM_PROMPT
+
+
+def test_category_and_urgency_reach_the_model_as_their_allowed_values():
+    """TASK-052: the model maps the customer's words to an allowed value itself; the synonym
+    tables stay as a fallback for a value it passes in everyday words."""
+    sent = to_ollama_tool(UPDATE_TICKET).model_dump(exclude_none=True)
+    properties = sent["function"]["parameters"]["properties"]
+
+    assert properties["category"]["enum"] == list(Category)
+    assert properties["urgency"]["enum"] == list(Urgency)
+    assert "enum" not in properties["description"]
+
+
+def test_system_prompt_asks_for_an_allowed_value_mapped_from_the_customers_words():
+    assert "one of the allowed values" in SYSTEM_PROMPT
+    assert "the tool maps them" not in SYSTEM_PROMPT
 
 
 def test_end_conversation_reasons_reach_ollama_as_an_enum():
@@ -110,7 +126,8 @@ def test_system_prompt_forbids_offering_lookups_or_actions_the_system_cannot_do(
 def test_the_reply_language_rule_lives_in_the_brief_so_the_english_prompt_stays_as_measured():
     assert "Reply language" not in SYSTEM_PROMPT
     assert "Spanish" not in SYSTEM_PROMPT
-    assert PROMPT_VERSION == "intake-v6"  # v6: knowledge-base answers (PRD 004)
+    # v7 (TASK-052) changed one English rule (allowed values); measured A/B on qwen3:8b.
+    assert PROMPT_VERSION == "intake-v7"
 
 
 def test_summary_stays_in_english_for_the_support_team():

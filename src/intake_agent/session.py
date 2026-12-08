@@ -44,7 +44,14 @@ from intake_agent.domain.record import (
     SttInfo,
     Turn,
 )
-from intake_agent.domain.ticket import ProposedValues, TicketDraft, apply, missing, to_ticket
+from intake_agent.domain.ticket import (
+    REQUIRED_FIELDS,
+    ProposedValues,
+    TicketDraft,
+    apply,
+    missing,
+    to_ticket,
+)
 from intake_agent.domain.utterances import (
     is_farewell,
     repair_spoken_order,
@@ -531,7 +538,7 @@ class SessionRunner:
             return " ".join(part for part in parts if part), state.read_back_given()
         if recalled:  # code says it once, instead of the model's next question
             return self._recall_reply(record, recalled, outcome), state
-        return outcome.reply, state
+        return _without_stale_question(outcome.reply, state, record.language), state
 
     async def _recall(
         self, record: ConversationRecord, *, before: TicketDraft, after: TicketDraft
@@ -764,3 +771,21 @@ def _continue_draft(state: IntakeState, language: str) -> tuple[str, IntakeState
         return read_back(state.draft, language), state.read_back_given()
     question = field_words(state.missing[0], language).question
     return f"{line(Line.RESTORED, language)} {question}", state
+
+
+def _without_stale_question(reply: str, state: IntakeState, language: str) -> str:
+    """The reply was written before code saved what the model left unsaved (TASK-025), so it can
+    end with the question for a field that is now filled ("¿Me puede decir su número de
+    pedido?" right after the customer gave it). That question becomes the one for the next
+    missing field (TASK-060)."""
+    if not state.missing:
+        return reply
+    for field in REQUIRED_FIELDS:
+        if field in state.missing:
+            continue
+        question = field_words(field, language).question
+        if reply.rstrip().endswith(question):
+            head = reply.rstrip()[: -len(question)].rstrip()
+            next_question = field_words(state.missing[0], language).question
+            return f"{head} {next_question}".strip()
+    return reply

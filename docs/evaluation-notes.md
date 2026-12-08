@@ -141,13 +141,29 @@ Until now the offer came only from phrase lists. A separate writer produced two 
 
 The three unwanted offers in set 1 came from anger about a product (a headlamp, in English and Spanish) and from "no need to bother a real agent". Most misses are frustration with the chat that never names a person ("Pá, isto é mesmo uma seca. Não percebes o que escrevo?"). The regression suites on the same branch held: off-script 23/23, indirect handoff 9/9, memory 10/10, safety unchanged. Extraction went from 66/67 to 64/67 cases: "I need it asap" and "This is an emergency" stored no urgency. On main the same two messages fail 2 of 3 times each, so this is model variance, not the change.
 
+### Spanish and Portuguese search words (TASK-058)
+
+Search matches words, and the articles are English, so a short question such as "garantia das botas" or "frete expresso custa" found nothing. Every article now has Spanish and Portuguese tags for its main topics. To measure this without tuning to the test, a separate writer produced 60 short and full-sentence questions (30 Spanish, 30 Portuguese, 8 with no answer) from the article bodies alone. They are in the knowledge dataset under the kinds `es_written` and `pt_written`.
+
+| Retrieval (deterministic) | before | after |
+| --- | --- | --- |
+| Written Spanish questions: right article first | 8/26 | 15/26 |
+| Written Portuguese questions: right article first | 14/26 | 15/26 |
+| Written questions with no answer: nothing found | 8/8 | 7/8 |
+| Original benchmark: right article first / in the top 3 | 51/59 / 54/59 | 51/59 / 53/59 |
+| Original unanswerable questions: nothing found | 11/12 | 11/12 |
+
+On qwen3:8b the knowledge suite, run against the TASK-055 result, improved: search returned the expected article in 16/16 conversations (was 13/16), the reply named the article in 15/16 (was 11/16), and the asked-for number was given in 4/9 (was 3/9). Completion, grounding and the case check stayed at 18/18.
+
+Counting tag words out of the chunk length was also tried; it lost two unanswerable benchmark questions, so it was dropped. The remaining misses are mostly short questions in which one common word ("pedido", "paquete") outweighs the topic, slang ("la plata"), and questions phrased around a detail the tags don't name. More tags would fit these 60 questions, not the next 60, so the next step is multilingual retrieval (embeddings or translating the question), measured on new written questions.
+
 ## Remaining improvements
 
 | Area | Still open |
 | --- | --- |
 | Speech recognition and read-back | Improve natural spoken email recognition and browser email spelling. Localize Spanish and Portuguese letter names when spelling ticket IDs. Improve digit recognition so fewer customers need to repeat an incomplete number. Exercise hands-free interruption on a physical microphone in a noisy room. |
 | Voice latency and phone support | Evaluate neural voice-activity detection in noisy rooms and add a real-time telephony adapter if phone calls are required. The local terminal already supports provisional transcripts, streamed Ollama output and interruption with headphones. |
-| Knowledge answers | Retrieval still misses some Spanish and Portuguese questions: the expected article came back for 1/4 Spanish and 2/4 Portuguese benchmark questions, and 51/59 answerable questions overall ([report](evals/2026-12-07-intake-quality/README.md)); after TASK-050's floor change, 3/4, 3/4 and 54/59 on the same index (retrieval only). Test hybrid or multilingual retrieval on independent questions The runtime checks quantities and units against the cited passages and, since TASK-055, that each number goes with its case. Short Spanish and Portuguese questions ("garantia das botas") still find nothing. |
+| Knowledge answers | Retrieval still misses some Spanish and Portuguese questions: the expected article came back for 1/4 Spanish and 2/4 Portuguese benchmark questions, and 51/59 answerable questions overall ([report](evals/2026-12-07-intake-quality/README.md)); after TASK-050's floor change, 3/4, 3/4 and 54/59 on the same index (retrieval only). Test hybrid or multilingual retrieval on independent questions The runtime checks quantities and units against the cited passages and, since TASK-055, that each number goes with its case. Since TASK-058 every article has Spanish and Portuguese tags; on independently written questions the right article comes first for 15/26 Spanish and 15/26 Portuguese ones. Word matching is the limit: test multilingual retrieval (embeddings or translating the question) on new written questions. |
 | Evidence | Most suites ran once per case on the local model. Repeat them with at least three runs per case, and replace fixture phrase matching in the summary check where it misses correct paraphrases. |
 | Customer continuity | The model now asks for the offer too (TASK-054): 45/75 independently written requests and complaints caught, 3/75 unwanted. Most misses are frustration with the chat that names no person. Measure with three runs per message and on the hosted model. |
 | Hosted fallback replies | TASK-053 now keeps cut-off replies from the customer (the provider's `finish_reason`, and a check of the reply text). Why gpt-oss-20b stopped early is still unconfirmed: the provider key had expired before its raw answers could be inspected. |

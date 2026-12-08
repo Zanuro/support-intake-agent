@@ -2,7 +2,7 @@
 id: warranty-policy
 title: Warranty policy
 category: damaged_item
-tags: [warranty, guarantee, warranty period, defect, manufacturing defect, tent, sleeping bag, boots, seam, delamination, garantía, garantia]
+tags: [warranty, guarantee, warranty period, defect, manufacturing defect, tent, sleeping bag, boots, seam, delamination, garantía, garantia, defecto, defeito, defecto de fábrica, defeito de fabricação, costura, botas, bota, carpa, barraca, despegado, descolando, descolada]
 titles: [Política de garantía, Política de garantia]
 facts: [2 years = tent, tents, tienda, tiendas, carpa, carpas, casa de campaña, barraca, barracas; 2 years = sleeping bag, sleeping bags, saco de dormir, sacos de dormir, bolsa de dormir, bolsas de dormir; 1 year = boot, boots, bota, botas]
 ---

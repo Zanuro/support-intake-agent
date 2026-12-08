@@ -131,6 +131,12 @@ KNOWLEDGE_DIR = Path(__file__).parents[2] / "knowledge_base"
         ("Do you have a warranty on boots?", "warranty-policy"),
         ("My zipper is stuck, what can I do?", "zipper-fixes"),
         ("I forgot my password", "account-and-password"),
+        # Short Spanish and Portuguese questions find the English articles by their translated
+        # tags (TASK-058); before, each of these found nothing.
+        ("frete expresso custa", "shipping-and-tracking"),
+        ("cuánto cuesta el envío exprés", "shipping-and-tracking"),
+        ("garantia das botas", "warranty-policy"),
+        ("quando o pacote conta como atrasado", "delivery-delays"),
     ],
 )
 def test_the_provided_knowledge_base_answers_common_questions_first(question, article_id):

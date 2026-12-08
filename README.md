@@ -52,7 +52,7 @@ The core requirements and all four bonus features (frustration handling with hum
 
 **Known limitations.** These are measured weaknesses in the current release.
 
-- Policy search still misses some Spanish and Portuguese questions, because the articles are English with a few translated tags. The expected article now comes back for 3 of 4 Spanish and 3 of 4 Portuguese benchmark questions, and 54 of 59 answerable questions overall.
+- Policy search still misses many short Spanish and Portuguese questions, because it matches words and the articles are English with translated tags. On 52 independently written questions, the right article comes first for 15 of 26 in Spanish and 15 of 26 in Portuguese (TASK-058, up from 8 and 14). On the original benchmark it stays at 51 of 59.
 - Most results come from one run per case on the local Qwen3 8B model. Hosted-model quality was measured while the free Groq tier was throttling requests, so it understates the hosted model.
 - Voice still struggles with email addresses said naturally, and the browser does not spell an email when it reads the ticket back. Spelled ticket IDs use English letter names in Spanish and Portuguese. Whisper sometimes drops a digit of an order number, so the customer has to repeat it.
 - Hands-free mode and interrupting by voice were tested on synthetic audio and with headphones, not on a physical microphone in a noisy room. The voice detector is energy-based, so background speech can keep a turn open.

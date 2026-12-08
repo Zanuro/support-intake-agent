@@ -2,7 +2,7 @@
 id: zipper-fixes
 title: Zipper fixes
 category: damaged_item
-tags: [zipper, zip, stuck zipper, broken zipper, slider, teeth, jammed, cremallera, zíper]
+tags: [zipper, zip, stuck zipper, broken zipper, slider, teeth, jammed, cremallera, zíper, cierre, ziper, fecho, fecho ecler, cremallera atascada, cierre trabado, zíper travado, zíper emperrado]
 titles: [Arreglo de cremalleras, Reparación de cremalleras, Conserto de zíper, Reparo de zíper]
 ---
 # Zipper fixes

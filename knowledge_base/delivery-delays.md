@@ -2,7 +2,7 @@
 id: delivery-delays
 title: Delivery delays
 category: shipping_delay
-tags: [late, delayed, not arrived, missing package, stuck, lost, where is my order, carrier, retraso, atraso]
+tags: [late, delayed, not arrived, missing package, stuck, lost, where is my order, carrier, retraso, atraso, atrasado, retrasado, no ha llegado, no llegó, não chegou, nao chegou, perdido, extraviado, transportadora, cadê, dónde está, onde está]
 titles: [Retrasos en la entrega, Retrasos de entrega, Atrasos na entrega, Atrasos de entrega]
 facts: [3 business days = late, past its delivery estimate, past the estimate, retraso, retrasado, retrasada, atraso, atrasado, atrasada; 5 business days = tracking, seguimiento, rastreo, rastreamento, rastreio; 7 business days = trace, carrier trace, investigación, investigação; 7 days = marked as delivered, delivered, entregado, entregada, entregue]
 ---

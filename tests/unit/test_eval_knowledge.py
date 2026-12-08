@@ -156,7 +156,7 @@ async def test_mrr_multi_article_questions_and_a_table_by_kind(tmp_path):
         question("refunds", "How long do refunds take?", "refund-policy", tags=["paraphrase"]),
         question(  # Shipping and tracking ranks second, after Delivery delays
             "second",
-            "how long does a carrier trace take",
+            "where is my tracking number, the carrier is late",
             "shipping-and-tracking",
             tags=["near_miss"],
         ),

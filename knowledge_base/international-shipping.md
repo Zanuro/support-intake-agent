@@ -2,7 +2,7 @@
 id: international-shipping
 title: International shipping
 category: shipping_delay
-tags: [international, abroad, overseas, customs, duties, import tax, canada, europe, uk, australia, envio internacional]
+tags: [international, abroad, overseas, customs, duties, import tax, canada, europe, uk, australia, envio internacional, internacional, aduana, aduanas, alfândega, impuestos, impostos, extranjero, exterior, frete internacional, envío internacional, envios internacionais]
 titles: [Envíos internacionales, Envío internacional, Envio internacional, Envios internacionais]
 facts: [7 to 14 business days = international, internacional, internacionales, internacionais; $24 = international, internacional, internacionales, internacionais]
 ---

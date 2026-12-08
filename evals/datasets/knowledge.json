@@ -533,6 +533,486 @@
       "tags": [
         "pt"
       ]
+    },
+    {
+      "id": "written_es_01",
+      "query": "devolver botas ya usadas?",
+      "expected": "return-policy",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_02",
+      "query": "Compré una mochila hace dos semanas y no me convence, ¿hasta cuándo puedo devolverla?",
+      "expected": "return-policy",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_03",
+      "query": "cuando me devuelven la plata",
+      "expected": "refund-policy",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_04",
+      "query": "reembolsan el envio tambien?",
+      "expected": "refund-policy",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_05",
+      "query": "envio gratis desde cuanto",
+      "expected": "shipping-and-tracking",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_06",
+      "query": "dónde veo el seguimiento del pedido",
+      "expected": "shipping-and-tracking",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_07",
+      "query": "mi paquete no avanza hace dias",
+      "expected": "delivery-delays",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_08",
+      "query": "El seguimiento dice entregado pero no tengo nada en casa, ¿qué hago?",
+      "expected": "delivery-delays",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_09",
+      "query": "garantia de las botas cuanto es",
+      "expected": "warranty-policy",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_10",
+      "query": "Se me despegó la suela de las botas a los ocho meses, ¿eso lo cubre la garantía?",
+      "expected": "warranty-policy",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_11",
+      "query": "envian a España?",
+      "expected": "international-shipping",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_12",
+      "query": "hay q pagar aduana?",
+      "expected": "international-shipping",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_13",
+      "query": "aceptan paypal",
+      "expected": "payments-and-billing",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_14",
+      "query": "me cobraron dos veces!!",
+      "expected": "payments-and-billing",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_15",
+      "query": "olvide mi contraseña",
+      "expected": "account-and-password",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_16",
+      "query": "cuenta bloqueada q hago",
+      "expected": "account-and-password",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_17",
+      "query": "como lavo la bolsa de dormir",
+      "expected": "care-and-cleaning",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_18",
+      "query": "¿Puedo meter la carpa en la lavadora o se arruina?",
+      "expected": "care-and-cleaning",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_19",
+      "query": "llego roto el hornillo",
+      "expected": "damaged-on-arrival",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_20",
+      "query": "La caja llegó aplastada y la linterna está rota, ¿qué necesitan que les mande?",
+      "expected": "damaged-on-arrival",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_21",
+      "query": "cambiar talla de chaqueta",
+      "expected": "exchange-policy",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_22",
+      "query": "cambio por otro color?",
+      "expected": "exchange-policy",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_23",
+      "query": "cancelar pedido q acabo de hacer",
+      "expected": "order-changes",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_24",
+      "query": "Se me partió una varilla de la tienda de campaña en plena excursión, ¿cómo la arreglo?",
+      "expected": "tent-pole-repair",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_25",
+      "query": "me mandaron otro producto",
+      "expected": "wrong-item-received",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_26",
+      "query": "cierre trabado de la carpa",
+      "expected": "zipper-fixes",
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_27",
+      "query": "horario de la tienda fisica",
+      "expected": null,
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_28",
+      "query": "¿Igualan el precio si lo encuentro más barato en otra web?",
+      "expected": null,
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_29",
+      "query": "tienen programa de puntos?",
+      "expected": null,
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_es_30",
+      "query": "¿Me lo pueden envolver para regalo?",
+      "expected": null,
+      "tags": [
+        "es_written"
+      ]
+    },
+    {
+      "id": "written_pt_01",
+      "query": "prazo pra devolver",
+      "expected": "return-policy",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_02",
+      "query": "Usei a barraca num acampamento e não gostei, ainda posso devolver?",
+      "expected": "return-policy",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_03",
+      "query": "estorno demora qto?",
+      "expected": "refund-policy",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_04",
+      "query": "posso receber em credito na loja",
+      "expected": "refund-policy",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_05",
+      "query": "qto custa o frete expresso",
+      "expected": "shipping-and-tracking",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_06",
+      "query": "Se eu comprar hoje à tarde, o pedido sai do depósito no mesmo dia?",
+      "expected": "shipping-and-tracking",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_07",
+      "query": "pedido atrasado",
+      "expected": "delivery-delays",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_08",
+      "query": "rastreio parado faz uma semana",
+      "expected": "delivery-delays",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_09",
+      "query": "garantia do saco de dormir",
+      "expected": "warranty-policy",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_10",
+      "query": "Meu cachorro rasgou a barraca, a garantia cobre?",
+      "expected": "warranty-policy",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_11",
+      "query": "vcs entregam no Brasil?",
+      "expected": "international-shipping",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_12",
+      "query": "imposto de importação quem paga",
+      "expected": "international-shipping",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_13",
+      "query": "aceita apple pay?",
+      "expected": "payments-and-billing",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_14",
+      "query": "pq cobraram 2x no cartao",
+      "expected": "payments-and-billing",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_15",
+      "query": "mudar endereço do pedido",
+      "expected": "order-changes",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_16",
+      "query": "Fiz o pedido faz 20 minutos e quero cancelar, ainda dá tempo?",
+      "expected": "order-changes",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_17",
+      "query": "vareta da barraca quebrou",
+      "expected": "tent-pole-repair",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_18",
+      "query": "peça de reposição pra vareta",
+      "expected": "tent-pole-repair",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_19",
+      "query": "veio produto errado",
+      "expected": "wrong-item-received",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_20",
+      "query": "Abri a caixa e faltou um item do meu pedido, o que eu faço?",
+      "expected": "wrong-item-received",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_21",
+      "query": "ziper emperrado",
+      "expected": "zipper-fixes",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_22",
+      "query": "zíper abrindo sozinho",
+      "expected": "zipper-fixes",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_23",
+      "query": "esqueci a senha q faço",
+      "expected": "account-and-password",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_24",
+      "query": "como limpar bota de trilha",
+      "expected": "care-and-cleaning",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_25",
+      "query": "produto veio danificado",
+      "expected": "damaged-on-arrival",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_26",
+      "query": "Comprei uma jaqueta P e ficou pequena, dá pra trocar por M sem pagar nada?",
+      "expected": "exchange-policy",
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_27",
+      "query": "tem vale-presente?",
+      "expected": null,
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_28",
+      "query": "desconto pra estudante",
+      "expected": null,
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_29",
+      "query": "Vocês alugam equipamento de camping ou só vendem?",
+      "expected": null,
+      "tags": [
+        "pt_written"
+      ]
+    },
+    {
+      "id": "written_pt_30",
+      "query": "tem tabela de medidas pras botas?",
+      "expected": null,
+      "tags": [
+        "pt_written"
+      ]
     }
   ],
   "conversations": [

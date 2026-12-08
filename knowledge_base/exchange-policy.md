@@ -2,7 +2,7 @@
 id: exchange-policy
 title: Exchange policy
 category: wrong_item
-tags: [exchange, wrong size, swap, too small, too big, different size, different colour, fit, troca, cambio, trocar, tamanho, talla]
+tags: [exchange, wrong size, swap, too small, too big, different size, different colour, fit, troca, cambio, trocar, tamanho, talla, cambiar, cambiar talla, talla equivocada, tamanho errado, trocar tamanho, otra talla, outro tamanho, otro color, outra cor]
 titles: [Política de cambios, Política de cambio, Política de trocas, Política de troca]
 facts: [30 days = exchange, exchanged, exchanges, cambio, cambios, cambiar, troca, trocas, trocar]
 ---

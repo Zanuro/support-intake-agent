@@ -2,7 +2,7 @@
 id: wrong-item-received
 title: Wrong item received
 category: wrong_item
-tags: [wrong item, sent the wrong item, wrong product, incorrect item, not what i ordered, mix up, missing item, produto errado, artículo equivocado, equivocado, incorrecto, errado, me enviaron otro, veio errado, veio outro, falta un artículo, item faltando]
+tags: [wrong item, sent the wrong item, wrong product, incorrect item, not what i ordered, mix up, missing item, produto errado, artículo equivocado, equivocado, incorrecto, errado, me enviaron otro, veio errado, veio outro, falta artículo, item faltando]
 titles: [Artículo equivocado, Artículo incorrecto, Item errado, Item errado recebido]
 facts: [14 days = wrong item, wrong product, missing item, artículo equivocado, artículo incorrecto, producto equivocado, item errado, produto errado, item faltante]
 ---

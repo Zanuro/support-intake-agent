@@ -137,6 +137,8 @@ KNOWLEDGE_DIR = Path(__file__).parents[2] / "knowledge_base"
         ("cuánto cuesta el envío exprés", "shipping-and-tracking"),
         ("garantia das botas", "warranty-policy"),
         ("quando o pacote conta como atrasado", "delivery-delays"),
+        # TASK-062: small words in tags ("falta un artículo") had pulled this one away
+        ("¿Cuántos días tengo para devolver un producto?", "return-policy"),
     ],
 )
 def test_the_provided_knowledge_base_answers_common_questions_first(question, article_id):

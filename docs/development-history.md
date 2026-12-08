@@ -104,6 +104,8 @@ TASK-060 stops the agent asking for a value it has just saved. When the model le
 
 TASK-061 comes from a hands-on memory check. A returning customer answered "Yes, the same issue, the zipper still is not fixed", and code read it as a new issue, because any negation in the message flipped "same". The new ticket wasn't linked to the earlier one. Only a negation of "same" itself ("not the same", "no es el mismo", "não é o mesmo") now counts, in all three languages.
 
+TASK-062 came from trying the local build. "¿Cuántos días tengo para devolver un producto?" got the refund article instead of the return policy, because TASK-058's tags had made "un" and "de" search terms. The overall count had hidden it, since another Spanish question was fixed at the same time. The tags no longer carry small words.
+
 TASK-057 puts the hosted demo behind a password before the repository goes public, since every visitor spends the free model quota. Vercel's own Password Protection is a paid feature, so `proxy.py` is Vercel Routing Middleware: it runs before the cache on every request and asks for HTTP Basic credentials (any user name, the password from `INTAKE_PAGE_PASSWORD`, set only in the Vercel project). `/api/health` and the cron path stay open, and an unset password closes the demo with a 503 instead of opening it. A full scan of the repository history found no API keys or secrets, only test placeholders.
 
 The production health smoke test blocks the browser’s automatic conversation start to preserve the daily allowance. The reset notice displays UTC midnight in the visitor’s time zone even when the response headers differ by a second.

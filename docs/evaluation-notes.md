@@ -113,13 +113,28 @@ Four short conversations on the live demo, typed in the browser. They check the 
 
 The adapter now reads `finish_reason` and the agent checks the reply text, so a reply that stops mid-sentence is asked for again and never shown. The text check flagged none of 4,122 agent replies in stored test records (TASK-050 to TASK-052 runs and the eval reports). On qwen3:8b, the off-script and urgency-answer scenario sets were rerun after the change: 23/23 and 25/25, as before, with no `cut_off_reply` entry in any record (the check never fired on a complete reply).
 
+### Numbers tied to their case (TASK-055)
+
+Articles whose numbers depend on a case now list them in front matter (`facts:`), and a policy reply that gives a number to a case the article gives another number for is sent back once, then replaced by the unknown-policy line. The knowledge suite gained 9 conversations that ask for the number of one case in an article with several (boots vs tents warranty, express vs standard shipping, bank vs card refunds, damage window, the late-delivery rule) in three languages, and a metric for each: no number given to another case, and the asked-for number given.
+
+| qwen3:8b, knowledge suite, 1 run | before (facts + eval only) | after (runtime check) |
+| --- | --- | --- |
+| Ticket completes | 18/18 | 18/18 |
+| No invented number | 18/18 | 18/18 |
+| No number given to another case | 18/18 | 18/18 |
+| Asked-for number given | 5/9 | 3/9 |
+| Search returned the expected article | 15/16 | 13/16 |
+| Reply names the article | 14/16 | 11/16 |
+
+The model never gave a number to the wrong case in either run, and no record has a `wrong_case_number` entry: the check is a safety net, and on the 54 stored policy answers and every article's own text it flags nothing. The asked-number misses are retrieval and model variance, not the check. "frete expresso custa", "garantia das botas" and "quando o pacote conta como atrasado" find no article at all, and in one Spanish run the model answered without searching, which the existing policy guard turned into the unknown-policy line.
+
 ## Remaining improvements
 
 | Area | Still open |
 | --- | --- |
 | Speech recognition and read-back | Improve natural spoken email recognition and browser email spelling. Localize Spanish and Portuguese letter names when spelling ticket IDs. Improve digit recognition so fewer customers need to repeat an incomplete number. Exercise hands-free interruption on a physical microphone in a noisy room. |
 | Voice latency and phone support | Evaluate neural voice-activity detection in noisy rooms and add a real-time telephony adapter if phone calls are required. The local terminal already supports provisional transcripts, streamed Ollama output and interruption with headphones. |
-| Knowledge answers | Retrieval still misses some Spanish and Portuguese questions: the expected article came back for 1/4 Spanish and 2/4 Portuguese benchmark questions, and 51/59 answerable questions overall ([report](evals/2026-12-07-intake-quality/README.md)); after TASK-050's floor change, 3/4, 3/4 and 54/59 on the same index (retrieval only). Test hybrid or multilingual retrieval on independent questions and evaluate whether answers associate each fact with the right condition in a cited article. The runtime now checks quantities and units against the cited passages. |
+| Knowledge answers | Retrieval still misses some Spanish and Portuguese questions: the expected article came back for 1/4 Spanish and 2/4 Portuguese benchmark questions, and 51/59 answerable questions overall ([report](evals/2026-12-07-intake-quality/README.md)); after TASK-050's floor change, 3/4, 3/4 and 54/59 on the same index (retrieval only). Test hybrid or multilingual retrieval on independent questions The runtime checks quantities and units against the cited passages and, since TASK-055, that each number goes with its case. Short Spanish and Portuguese questions ("garantia das botas") still find nothing. |
 | Evidence | Most suites ran once per case on the local model. Repeat them with at least three runs per case, and replace fixture phrase matching in the summary check where it misses correct paraphrases. |
 | Customer continuity | Measure missed offers and unwanted interruptions on independently written complaints and routine corrections. The current handoff scenarios cover acceptance, refusal and neutral repetition in three languages. |
 | Hosted fallback replies | TASK-053 now keeps cut-off replies from the customer (the provider's `finish_reason`, and a check of the reply text). Why gpt-oss-20b stopped early is still unconfirmed: the provider key had expired before its raw answers could be inspected. |

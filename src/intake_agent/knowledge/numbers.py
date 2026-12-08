@@ -101,7 +101,7 @@ _MEASURES = {
 }
 _MEASURE = {word: unit for unit, names in _MEASURES.items() for word in names.split()}
 _QUANTITY = re.compile(
-    rf"(?:({_NUMBER.pattern})\s*(?:to|a|até|[-\u2013])\s*)?({_NUMBER.pattern})\s*"
+    rf"(?:({_NUMBER.pattern})\s*(?:to|a|até|[-\u2013])\s*)?({_NUMBER.pattern})(?:\s*|-)"
     rf"(?:(?:business|working) )?({'|'.join(sorted(_MEASURE, key=len, reverse=True))})(?!\w)",
     re.I,
 )
@@ -128,6 +128,27 @@ def _quantities(text: str) -> set[tuple[str, str]]:
         for currency, n in _CURRENCY.findall(text)
     )
     return amounts
+
+
+def numeric_text(text: str) -> str:
+    """Number words as digits ("dos años" → "2 años", "twenty-one" → "21")."""
+    return _numeric_text(text)
+
+
+def quantity_spans(numeric: str) -> list[tuple[int, int, frozenset[tuple[str, str]]]]:
+    """Each quantity in `numeric` (see `numeric_text`) with its position: a range ("3 to 5 business
+    days") is one quantity of two numbers; "$19" is ("19", "usd")."""
+    spans = [
+        (m.start(), m.end(), frozenset(_quantities(m.group(0))))
+        for pattern in (_QUANTITY, _CURRENCY)
+        for m in pattern.finditer(numeric)
+    ]
+    return sorted(span for span in spans if span[2])
+
+
+def quantities(text: str) -> frozenset[tuple[str, str]]:
+    """Every (number, unit) stated in `text`, number words included."""
+    return frozenset(_quantities(_numeric_text(text)))
 
 
 def invented_numbers(reply: str, sources: Sequence[str]) -> list[str]:

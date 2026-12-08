@@ -8,6 +8,8 @@ from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict
 
+from intake_agent.knowledge.facts import Fact
+
 
 class Passage(BaseModel):
     """One retrieved chunk: a `##` section of an article, with the article it comes from."""
@@ -17,6 +19,7 @@ class Passage(BaseModel):
     article_id: str
     title: str
     titles: tuple[str, ...] = ()  # the title in Spanish / Portuguese, for citations (TASK-051)
+    facts: tuple[Fact, ...] = ()  # the article's numbers per case, to check answers (TASK-055)
     section: str  # the section heading; "" for the article's opening paragraph
     text: str
     score: float  # retrieval score (BM25: unbounded, higher is better)

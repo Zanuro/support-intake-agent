@@ -28,6 +28,9 @@ class ProblemKind(StrEnum):
     # A prose reply that stops mid-sentence ("¿En qué puedo ayud"): asked for again in full once,
     # then replaced by a reply built from state (TASK-053).
     CUT_OFF_REPLY = "cut_off_reply"
+    # A policy answer gave a number to another case of the article ("botas: 2 years" when boots
+    # get 1): sent back once with the finding, then replaced by the unknown-policy line (TASK-055).
+    WRONG_CASE_NUMBER = "wrong_case_number"
 
 
 class TurnProblem(BaseModel):

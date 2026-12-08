@@ -4,6 +4,7 @@ title: Return policy
 category: return_refund
 tags: [return, send back, returns window, return label, unused, worn, wore, used outdoors, how to return, devolução, devolución, devolver]
 titles: [Política de devoluciones, Política de devolución, Política de devolução, Política de devoluções]
+facts: [30 days = return, returns, returned, devolver, devolución, devoluciones, devolução, devoluções, devolvido; $6 = return shipping fee, return fee, return shipping, gastos de devolución, envío de devolución, frete de devolução, taxa de devolução]
 ---
 # Return policy
 

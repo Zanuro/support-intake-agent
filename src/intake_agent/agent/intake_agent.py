@@ -44,6 +44,7 @@ from intake_agent.domain.record import FieldEvent, Recall, Speaker, Turn
 from intake_agent.domain.ticket import FieldResult, TicketDraft, missing
 from intake_agent.domain.utterances import asks_about_intake, asks_small_talk
 from intake_agent.knowledge import KnowledgeBase, NoKnowledge, Passage
+from intake_agent.knowledge.facts import misplaced_facts
 from intake_agent.knowledge.numbers import invented_numbers
 from intake_agent.llm import (
     ChatMessage,
@@ -146,6 +147,8 @@ class IntakeAgent:
                     return turn.outcome("")
             elif turn.cut_off(response, calls_left=self._max_llm_calls - call - 1):
                 messages.extend(turn.ask_in_full(response))
+            elif turn.wrong_case(response, calls_left=self._max_llm_calls - call - 1):
+                messages.extend(turn.ask_to_fix_cases(response))
             elif turn.should_nudge(response, calls_left=self._max_llm_calls - call - 1):
                 messages.extend(turn.nudge(response))
             elif turn.in_wrong_language(response, calls_left=self._max_llm_calls - call - 1):
@@ -223,6 +226,7 @@ class _Turn:
         self.answer_before_nudge = ""
         self.language_retried = False
         self.cut_off_retried = False
+        self.cases_retried = False
         self.model_failed = False
         self.model_busy = False
         self.fallback_models: set[str] = set()  # fallback models that answered this turn
@@ -334,6 +338,41 @@ class _Turn:
             ),
         ]
 
+    def cited(self, text: str) -> list[Passage]:
+        """Passages the reply names by title, or by the title in its language."""
+        said = phrase_key(text)
+        return [
+            p for p in self.passages if any(phrase_key(t) in said for t in (p.title, *p.titles))
+        ]
+
+    def misplaced(self, text: str) -> list[str]:
+        """Numbers the reply gives to another case of a cited article (TASK-055)."""
+        facts = {f for p in self.cited(text) for f in p.facts}
+        return misplaced_facts(text, list(facts)) if facts else []
+
+    def wrong_case(self, response: ModelResponse, calls_left: int) -> bool:
+        """A policy answer with a number for the wrong case, sent back once when a call is left."""
+        return (
+            not self.cases_retried
+            and calls_left >= 1
+            and bool(self.misplaced(self.reply_text(response)))
+        )
+
+    def ask_to_fix_cases(self, response: ModelResponse) -> list[ChatMessage]:
+        self.cases_retried = True
+        text = self.reply_text(response)
+        found = "; ".join(self.misplaced(text))
+        self.problem(ProblemKind.WRONG_CASE_NUMBER, f"Model gave a number to another case: {found}")
+        return [
+            ChatMessage(role=Role.ASSISTANT, content=text),
+            ChatMessage(
+                role=Role.SYSTEM,
+                content=f"Check your numbers against the article: you wrote {found}. Write the "
+                "answer again, giving each number only for the case the article gives it for. "
+                "Same language, name the article, no tool calls.",
+            ),
+        ]
+
     def reply_text(self, response: ModelResponse) -> str:
         """Prose again after the nudge means no call was missing: the first answer stands
         (asked to send its reply again, a small model may echo the customer instead)."""
@@ -365,10 +404,7 @@ class _Turn:
         if imitates_read_back(text):  # only code reads the ticket back, from the real draft
             return self.real_read_back()
         # Named by its title, or by the title in the reply's language ("Política de garantía").
-        said = phrase_key(text)
-        cited = [
-            p for p in self.passages if any(phrase_key(t) in said for t in (p.title, *p.titles))
-        ]
+        cited = self.cited(text)
         # Identifiers in intake prompts aren't numeric policy claims.
         policy_text = re.sub(r"\b(?:NG-\d{6}|TKT-[A-Z0-9]+)\b", "", text, flags=re.I)
         sources = [f"{p.title} {p.section} {p.text}" for p in cited]
@@ -380,7 +416,13 @@ class _Turn:
         # says nothing about its answer.
         missing_citation = self.lookups and not cited and not (self.about_intake or self.small_talk)
         missed_search = self.policy_question and not self.lookups and not search_failed
-        if unsupported_numbers or missing_citation or missed_search:
+        wrong_case = self.misplaced(text)
+        if wrong_case:
+            self.problem(
+                ProblemKind.WRONG_CASE_NUMBER,
+                f"Model gave a number to another case: {'; '.join(wrong_case)}",
+            )
+        if unsupported_numbers or missing_citation or missed_search or wrong_case:
             answer = line(Line.UNKNOWN_POLICY, self.language)
             question = (
                 field_words(self.state.missing[0], self.language).question

@@ -4,6 +4,7 @@ title: Refund policy
 category: return_refund
 tags: [refund, money back, reimbursement, refunds, credit, how long refund, store credit, reembolso, reembolsos, estorno]
 titles: [Política de reembolso, Política de reembolsos]
+facts: [3 business days = inspect, inspects, inspection, warehouse, inspección, inspecciona, almacén, inspeção, inspeciona, armazém; 5 to 10 business days = bank, banks, statement, banco, bancos, extracto, extrato]
 ---
 # Refund policy
 

@@ -6,6 +6,7 @@
     category: return_refund
     tags: [refund, money back]
     titles: [Política de reembolso, Política de reembolsos]
+    facts: [3 business days = inspect, inspection; 5 to 10 business days = bank, banks]
     ---
     # Refund policy
     Opening paragraph.
@@ -22,6 +23,8 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 
 from intake_agent.domain.fields import Category
+from intake_agent.knowledge.facts import Fact, fold
+from intake_agent.knowledge.numbers import quantities
 from intake_agent.knowledge.port import KnowledgeBaseError
 
 
@@ -42,6 +45,9 @@ class Article(BaseModel):
     # The title as a Spanish or Portuguese reply names it ("Política de garantía"); optional
     # `titles: [...]` front matter, used to recognise a citation (TASK-051).
     titles: tuple[str, ...] = ()
+    # Numbers that depend on a case ("Boots: 1 year"), with the case's words in each language;
+    # optional `facts: [...]` front matter, used to check policy answers (TASK-055).
+    facts: tuple[Fact, ...] = ()
     sections: tuple[Section, ...]
 
 
@@ -80,6 +86,7 @@ def parse_article(text: str, *, source: str) -> Article:
         category=category,
         tags=_tags(meta["tags"], source),
         titles=_tags(meta["titles"], source, key="titles") if "titles" in meta else (),
+        facts=parse_facts(meta["facts"], source=source) if "facts" in meta else (),
         sections=sections,
     )
 
@@ -105,6 +112,22 @@ def _tags(raw: str, source: str, *, key: str = "tags") -> tuple[str, ...]:
     if not (raw.startswith("[") and raw.endswith("]")):
         raise _broken(source, f"{key} must be a [list, of, words], got {raw!r}")
     return tuple(tag.strip() for tag in raw[1:-1].split(",") if tag.strip())
+
+
+def parse_facts(raw: str, *, source: str) -> tuple[Fact, ...]:
+    """`[quantity = word, word; quantity = word]` → facts. Raises KnowledgeBaseError naming
+    `source` for anything unusable."""
+    if not (raw.startswith("[") and raw.endswith("]")):
+        raise _broken(source, f"facts must be a [quantity = words; …] list, got {raw!r}")
+    facts = []
+    for entry in filter(str.strip, raw[1:-1].split(";")):
+        amount, equals, words = entry.partition("=")
+        stated = quantities(amount)
+        terms = tuple(fold(w).strip() for w in words.split(",") if w.strip())
+        if not equals or not stated or not terms:
+            raise _broken(source, f"fact {entry.strip()!r} must be 'quantity = word, word'")
+        facts.append(Fact(quantities=stated, terms=terms))
+    return tuple(facts)
 
 
 def _sections(body: list[str]) -> tuple[Section, ...]:

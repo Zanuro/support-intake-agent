@@ -84,6 +84,20 @@ async def test_a_question_mid_intake_is_judged_on_lookup_citation_numbers_and_co
     assert result.failures == []
 
 
+async def test_the_number_asked_for_and_numbers_given_to_the_wrong_case_are_judged(tmp_path):
+    """TASK-055: `states` names the quantity the answer must give; the articles' `facts` catch a
+    number given to another case."""
+    customer = ["How long do refunds take?", *TICKET_LINES, "yes"]
+    data = dataset(conversations=[conversation(customer, 1, "refund-policy", states=["9 years"])])
+
+    result = await run_knowledge(data, offline(tmp_path))
+
+    found = metrics(result)
+    assert found["kb_asked_number_given"] == (0.0, "0/1")
+    assert found["kb_case_numbers_right"] == (1.0, "1/1")
+    assert [f.detail for f in result.failures] == ["the reply doesn't give 9 years"]
+
+
 async def test_an_answer_without_the_expected_lookup_is_a_failure_naming_what_was_missed(tmp_path):
     customer = [*TICKET_LINES, "yes"]  # no question asked: no search, no answer
     data = dataset(conversations=[conversation(customer, 2, "refund-policy")])

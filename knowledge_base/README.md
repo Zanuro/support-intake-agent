@@ -11,7 +11,7 @@ One article per file; this README is not loaded. Format:
 id: refund-policy          # must equal the file name without .md
 title: Refund policy       # the agent names the article by this title
 category: return_refund    # the ticket category it relates to (or other)
-tags: [refund, money back] # extra search words, boosted like the title; add Spanish and Portuguese ones too
+tags: [refund, money back] # extra search words, boosted like the title; add Spanish and Portuguese ones too, without small words (de, el, un, mi): they become search terms
 titles: [Política de reembolso, Política de reembolsos]  # optional: the title as a Spanish / Portuguese reply names it
 facts: [3 business days = inspection, inspección; 5 to 10 business days = bank, banco]  # optional: numbers that depend on a case, with the case's words
 ---

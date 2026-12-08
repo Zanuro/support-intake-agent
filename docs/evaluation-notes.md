@@ -155,6 +155,8 @@ Search matches words, and the articles are English, so a short question such as 
 
 On qwen3:8b the knowledge suite, run against the TASK-055 result, improved: search returned the expected article in 16/16 conversations (was 13/16), the reply named the article in 15/16 (was 11/16), and the asked-for number was given in 4/9 (was 3/9). Completion, grounding and the case check stayed at 18/18.
 
+TASK-062 fixed a regression the totals hid. Tags such as "falta un artículo" and "devolver el dinero" made small words ("un", "de", "el") search terms and spread "devolver" over two articles, so "¿Cuántos días tengo para devolver un producto?" found nothing (it found the return policy before TASK-058). Tags no longer carry these words. The original Spanish benchmark questions are now 4/4 (3/4 before and after TASK-058), all questions in the top 3 86/111 (was 84/111), and the written questions move one each way. On qwen3:8b the knowledge suite kept search at 16/16; the asked-for number went from 4/9 to 5/9 and naming the article from 15/16 to 13/16, with search unchanged, so that is the model's wording between runs.
+
 Counting tag words out of the chunk length was also tried; it lost two unanswerable benchmark questions, so it was dropped. The remaining misses are mostly short questions in which one common word ("pedido", "paquete") outweighs the topic, slang ("la plata"), and questions phrased around a detail the tags don't name. More tags would fit these 60 questions, not the next 60, so the next step is multilingual retrieval (embeddings or translating the question), measured on new written questions.
 
 ### Urgency in the customer's own words (TASK-056)

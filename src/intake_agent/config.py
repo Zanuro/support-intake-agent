@@ -65,6 +65,10 @@ class Settings(BaseSettings):
     # A rate-limited call (HTTP 429) is retried after the server's Retry-After only up to this.
     llm_max_retry_wait_s: float = Field(default=10.0, ge=0)
     llm_keep_alive: str | None = None  # how long Ollama keeps the model loaded, e.g. "30m"
+    # Ollama context window in tokens, sent with every request. Ollama's default (4096 on
+    # qwen3:8b) silently drops the oldest messages: the longest web conversation (20 messages of
+    # 1000 characters) needs about 10k tokens (TASK-051).
+    ollama_num_ctx: int = Field(default=16384, ge=2048)
     summary_model: str = "qwen3:8b"  # end-of-conversation summary (JSON-schema output)
     # Short on purpose: closing (also on Ctrl-C) waits at most this long, then uses the fallback.
     summary_timeout_s: float = Field(default=15.0, gt=0)

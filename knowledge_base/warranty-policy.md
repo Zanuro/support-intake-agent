@@ -3,6 +3,7 @@ id: warranty-policy
 title: Warranty policy
 category: damaged_item
 tags: [warranty, guarantee, warranty period, defect, manufacturing defect, tent, sleeping bag, boots, seam, delamination, garantía, garantia]
+titles: [Política de garantía, Política de garantia]
 ---
 # Warranty policy
 

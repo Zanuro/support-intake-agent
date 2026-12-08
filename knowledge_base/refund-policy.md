@@ -3,6 +3,7 @@ id: refund-policy
 title: Refund policy
 category: return_refund
 tags: [refund, money back, reimbursement, refunds, credit, how long refund, store credit, reembolso, reembolsos, estorno]
+titles: [Política de reembolso, Política de reembolsos]
 ---
 # Refund policy
 

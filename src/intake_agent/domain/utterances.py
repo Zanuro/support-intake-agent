@@ -333,6 +333,41 @@ def asks_about_intake(utterance: str) -> bool:
     return _INTAKE_QUESTION.search(phrase_key(utterance)) is not None
 
 
+# A social question that asks nothing about the shop or the order (TASK-051): "¿qué tal?", "how
+# are you?", "are you a bot?", "what's the weather like?". The question has to be the whole
+# clause, so "¿cómo está mi pedido?" and "¿qué tal la garantía?" stay questions for the agent.
+_SMALL_TALK = re.compile(
+    r"(?:(?:hi|hello|hey|hola|oi|ola) )?(?:"
+    r"how are you(?: doing)?|hows it going|how is it going|hows your day|how is your day|"
+    r"whats up|who are you|whats your name|what is your name|"
+    r"are you (?:a |an )?(?:bot|robot|human|real person|real|ai)|"
+    r"(?:whats|what is|hows|how is) the weather(?: like)?|will it rain|"
+    r"que tal(?: esta| estas)?|como estas|como esta usted|como te va|como le va|quien eres|"
+    r"como te llamas|eres (?:un |una )?(?:bot|robot|humano|persona real|ia)|"
+    r"es usted (?:un |una )?(?:bot|robot|humano|persona real)|que tiempo hace|"
+    r"como esta el (?:tiempo|clima)|va a llover|"
+    r"tudo bem|tudo bom|como vai(?: voce)?|como (?:voce esta|esta voce)|quem e voce|"
+    r"qual (?:e )?o seu nome|voce e (?:um |uma )?(?:robo|bot|humano|pessoa real|ia)|"
+    r"como esta o tempo|vai chover"
+    r")(?: (?:today|tomorrow|tonight|this weekend|there|hoy|manana|este fin de semana|alli|"
+    r"hoje|amanha|neste fim de semana|ai))?"
+    r"(?: (?:in|en|em) [a-z]+(?: [a-z]+)?)?"  # "…in Denver", "…en Madrid", "…em Lisboa"
+)
+
+
+def asks_small_talk(utterance: str) -> bool:
+    """True when the message's question is small talk and the message names no order or
+    category ("How are you? My order NG-123456 arrived broken." is about the ticket)."""
+    if "?" not in utterance or prefixed_orders(utterance):
+        return False
+    # The question is the last clause: after the last "¿", or after the last sentence break.
+    asked = re.split(r"[¿.!,;:]", utterance.rsplit("?", 1)[0])[-1]
+    rest = utterance.replace(asked, " ")
+    return _SMALL_TALK.fullmatch(phrase_key(asked)) is not None and not category_mentions(
+        phrase_key(rest)
+    )
+
+
 # An explicit correction of the order number given in passing ("perdón, el pedido correcto es…",
 # "sorry, wrong number, it's…", "na verdade o pedido certo é…"; TASK-050).
 _ORDER_CORRECTION = re.compile(

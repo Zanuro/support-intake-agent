@@ -5,7 +5,10 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
 from intake_agent.agent import IntakeAgent
+from intake_agent.agent.prompts import QUESTION_NUDGE
 from intake_agent.agent.replies import read_back
 from intake_agent.agent.summariser import Summariser
 from intake_agent.channels import ScriptedChannel
@@ -337,3 +340,89 @@ async def test_an_english_answer_in_an_english_conversation_is_not_asked_for_aga
 
     assert agent_lines(record)[1].startswith(ANSWER)
     assert not any(e.kind == "wrong_reply_language" for e in record.errors)
+
+
+@pytest.mark.parametrize(
+    ("greeting", "answer"),
+    [
+        ("Hola, ¿qué tal estás?", "¡Muy bien, gracias! ¿Me indica su número de pedido?"),
+        (
+            "What's the weather like today?",
+            "I can't check the weather, but I can help with your order. What's your order number?",
+        ),
+    ],
+)
+async def test_small_talk_gets_the_models_short_reply_not_the_unknown_policy_line(greeting, answer):
+    """TASK-051, measured on qwen3:8b: "Hola, ¿qué tal estás?" got "No tengo esa información.
+    Nuestro equipo de soporte puede revisarlo." Small talk is not a shop-policy question."""
+    model = FakeChatModel([ModelResponse(text=answer), ModelResponse(text=answer)])
+    record = await runner(model, InMemoryConversationRepository(), FakeKnowledgeBase()).run(
+        ScriptedChannel([greeting])
+    )
+
+    reply = agent_lines(record)[1]
+    assert reply == answer
+    assert record.kb_lookups == []
+
+
+async def test_small_talk_is_not_nudged_to_search_the_knowledge_base():
+    model = FakeChatModel([ModelResponse(text="¡Bien, gracias!"), ModelResponse(text="¡Bien!")])
+    await runner(model, InMemoryConversationRepository(), FakeKnowledgeBase()).run(
+        ScriptedChannel(["Hola, ¿qué tal estás?"])
+    )
+
+    sent = [m.content for request in model.requests for m in request]
+    assert QUESTION_NUDGE not in sent
+
+
+async def test_a_greeting_with_a_policy_question_still_needs_a_source():
+    model = FakeChatModel(
+        [ModelResponse(text="Tarda 3 días."), ModelResponse(text="Tarda 3 días.")]
+    )
+    record = await runner(model, InMemoryConversationRepository(), FakeKnowledgeBase()).run(
+        ScriptedChannel(["Hola, ¿cuánto tarda un reembolso?"])
+    )
+
+    reply = agent_lines(record)[1]
+    assert "3 días" not in reply and "No tengo esa información" in reply
+
+
+async def test_a_search_for_a_request_without_a_question_mark_still_needs_a_citation():
+    model = FakeChatModel(
+        [
+            tool_call("search_knowledge_base", query="refund time"),
+            ModelResponse(text="Refunds take 3 days."),
+        ]
+    )
+    record = await runner(
+        model, InMemoryConversationRepository(), FakeKnowledgeBase([REFUNDS])
+    ).run(ScriptedChannel(["Tell me how long refunds take."]))
+
+    assert "3 days" not in agent_lines(record)[1]
+
+
+WARRANTY = Passage(
+    article_id="warranty-policy",
+    title="Warranty policy",
+    titles=("Política de garantía", "Política de garantia"),
+    section="What it covers",
+    text="The warranty covers manufacturing defects, not normal wear.",
+    score=4.0,
+)
+
+
+async def test_a_spanish_answer_naming_the_article_in_spanish_is_cited():
+    """TASK-051, measured on qwen3:8b: "La política de garantía de Nimbus Gear cubre los defectos
+    de fabricación…" was replaced by the unknown-policy line: only the English title counted."""
+    answer = "Según la Política de garantía, cubre los defectos de fabricación, no el desgaste."
+    model = FakeChatModel(
+        [
+            tool_call("search_knowledge_base", query="qué cubre la garantía"),
+            ModelResponse(text=answer),
+        ]
+    )
+    record = await runner(
+        model, InMemoryConversationRepository(), FakeKnowledgeBase([WARRANTY])
+    ).run(ScriptedChannel(["Busca en tus artículos qué cubre la garantía."]))
+
+    assert agent_lines(record)[1].startswith(answer)

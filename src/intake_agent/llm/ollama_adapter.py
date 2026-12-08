@@ -34,10 +34,18 @@ MAX_RAW_CALL_CHARS = 300
 
 
 class OllamaChatModel:
-    def __init__(self, client: AsyncClient, model: str, keep_alive: str | None = None) -> None:
+    def __init__(
+        self,
+        client: AsyncClient,
+        model: str,
+        keep_alive: str | None = None,
+        num_ctx: int | None = None,
+    ) -> None:
         self._client = client
         self._model = model
         self._keep_alive = keep_alive
+        # The same context size on every call: a different one makes Ollama reload the model.
+        self._options = {"num_ctx": num_ctx} if num_ctx else None
 
     @property
     def model_id(self) -> str:
@@ -55,6 +63,7 @@ class OllamaChatModel:
                 tools=request_tools,
                 think=False,
                 keep_alive=self._keep_alive,
+                options=self._options,
             )
         return to_model_response(response.message)
 
@@ -76,6 +85,7 @@ class OllamaChatModel:
                 stream=True,
                 think=False,
                 keep_alive=self._keep_alive,
+                options=self._options,
             )
             async for chunk in chunks:
                 calls.extend(chunk.message.tool_calls or [])
@@ -99,6 +109,7 @@ class OllamaChatModel:
                 format=schema,
                 think=False,
                 keep_alive=self._keep_alive,
+                options=self._options,
             )
         return ModelResponse(text=response.message.content or "")
 

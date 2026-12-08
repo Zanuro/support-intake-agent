@@ -416,10 +416,40 @@ def check_category_heard(value: str, heard: str) -> None:
         raise InvalidFieldValueError(ReasonCode.NOT_STATED, CATEGORY_HINT)
 
 
+# A question is about the customer's order when it names the order, its delivery or a fix for it
+# (TASK-051): "can you send a replacement by tomorrow?", "¿me lo pueden mandar para mañana?".
+_ABOUT_THE_ORDER = re.compile(
+    r"\b(?:order\w*|pedido\w*|encomenda\w*|package|paquete|pacote|parcel|deliver\w*|"
+    r"entreg\w*|arriv\w*|lleg\w*|cheg\w*|ship\w*|envi\w*|send|sent|mand\w*|"
+    r"replace\w*|reemplaz\w*|substitu\w*|refund\w*|reembols\w*|fix\w*|arregl\w*|"
+    r"consert\w*|repair\w*|repar\w*|get (?:it|them|one)|tenerlo|tenerla|recib\w*|receb\w*)\b"
+)
+_SENTENCE = re.compile(r"[^.!?¿]*\?|¿[^?]*\??|[^.!?¿]+[.!]?")
+
+
+def _without_unrelated_questions(turn: str) -> str:
+    """The turn without questions about something else: a time word in "what's the weather like
+    today?" or "do you have tents for this weekend?" is no urgency cue (TASK-051). A question
+    that names an urgency level, the order, its delivery or a fix for it stays."""
+    kept = []
+    for sentence in _SENTENCE.findall(turn):
+        key = phrase_key(sentence)
+        asked = "?" in sentence or "¿" in sentence
+        if (
+            not asked
+            or find_phrases(key, _URGENCY_SYNONYMS)
+            or _ABOUT_THE_ORDER.search(key)
+            or category_mentions(key)
+        ):
+            kept.append(sentence)
+    return " ".join(kept)
+
+
 def check_urgency_heard(value: str, heard: str) -> None:
     """The model may infer an urgency only from something the customer said about urgency or
     time pressure (TASK-031): a guess from the problem alone ("money back" → high) is refused."""
-    for turn in reversed(heard.splitlines()):
+    for said in reversed(heard.splitlines()):
+        turn = _without_unrelated_questions(said)
         key = phrase_key(turn)
         # Discard instructions to manipulate the field, including levels embedded in them.
         clauses = re.split(

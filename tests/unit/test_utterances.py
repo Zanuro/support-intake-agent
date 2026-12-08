@@ -4,6 +4,7 @@ import pytest
 
 from intake_agent.domain.utterances import (
     asks_about_intake,
+    asks_small_talk,
     is_clear_yes,
     is_farewell,
     is_plain_yes,
@@ -423,3 +424,43 @@ def test_a_question_about_the_tickets_own_fields_is_about_the_intake(said):
 )
 def test_a_shop_policy_question_is_not_about_the_intake(said):
     assert not asks_about_intake(said)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Hola, ¿qué tal estás?",
+        "¿Cómo está usted?",
+        "How are you doing today?",
+        "Hi! How's it going?",
+        "What's the weather like today?",
+        "Are you a bot?",
+        "¿Eres un robot?",
+        "Tudo bem?",
+        "Oi, como vai você?",
+        "Você é um robô?",
+        "¿Qué tiempo hace hoy?",
+        "What's the weather like this weekend?",
+        "¿Qué tiempo hace hoy en Madrid?",
+        "Como está o tempo em Lisboa?",
+    ],
+)
+def test_a_social_question_is_small_talk(said):
+    assert asks_small_talk(said)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "¿Cómo está mi pedido?",  # "cómo está" about the order
+        "Hola, ¿cuánto tarda un reembolso?",  # a greeting, then a policy question
+        "Hi, how long do refunds take?",
+        "How are you going to fix my broken tent?",
+        "¿Qué tal la garantía de las botas?",
+        "Is there a loyalty program?",
+        "Hola, qué tal",  # no question: no policy guard to keep out of the way
+        "How are you? My order NG-123456 arrived broken.",  # the ticket comes with it
+    ],
+)
+def test_a_question_about_the_shop_or_the_order_is_not_small_talk(said):
+    assert not asks_small_talk(said)

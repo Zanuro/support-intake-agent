@@ -3,6 +3,7 @@ id: care-and-cleaning
 title: Care and cleaning
 category: other
 tags: [care, clean, wash, washing, dry, store, storage, waterproofing, maintenance, lavagem, limpieza, lavar, lavo, limpiar]
+titles: [Cuidado y limpieza, Cuidados y limpieza, Cuidados e limpeza, Cuidado e limpeza]
 ---
 # Care and cleaning
 

@@ -10,6 +10,7 @@ import httpx
 import pytest
 from ollama import AsyncClient
 
+from intake_agent.config import Settings
 from intake_agent.llm import (
     BadModelResponseError,
     ChatMessage,
@@ -286,3 +287,25 @@ async def test_voice_stream_previews_text_and_returns_all_tool_calls():
     assert response.text == "Could you confirm?"
     assert seen == ["Could you ", "Could you confirm?"]
     assert stub.requests[0]["stream"]
+
+
+async def test_every_request_sets_the_context_size_so_long_conversations_are_not_cut():
+    """Ollama's default context (4096 tokens on qwen3:8b) silently drops the oldest messages of
+    a long conversation; the same size on every call also avoids reloading the model
+    (TASK-051)."""
+    streamed = httpx.Response(200, text=json.dumps(chat_reply("ok")))
+    stub = StubOllama(chat_reply("ok"), chat_reply("{}"), streamed)
+    model = stub.model(num_ctx=16384)
+    message = [ChatMessage(role=Role.USER, content="hi")]
+
+    await model.complete(message, [TOOL])
+    await model.complete_json(message, SUMMARY_SCHEMA)
+    await model.complete_stream(message, [TOOL], lambda _: None)
+
+    assert [sent["options"]["num_ctx"] for sent in stub.requests] == [16384, 16384, 16384]
+
+
+def test_the_default_context_fits_a_worst_case_conversation():
+    """20 customer messages of the web limit (1000 characters) measured 9,974 prompt tokens on
+    qwen3:8b; the tool loop adds results on top."""
+    assert Settings().ollama_num_ctx >= 16384

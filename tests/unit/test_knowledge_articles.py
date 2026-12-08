@@ -129,3 +129,23 @@ def test_no_provided_article_reads_like_a_line_only_code_may_say():
     sentences = [s.text for a in load_articles(KNOWLEDGE_DIR) for s in a.sections]
 
     assert [s for s in sentences if claims_submitted(s) or imitates_read_back(s)] == []
+
+
+def test_titles_in_other_languages_are_optional_front_matter():
+    """TASK-051: a Spanish reply names the article in Spanish ("la política de garantía"), so
+    the citation check needs the translated titles."""
+    translated = REFUNDS.replace(
+        "tags: [refund, money back]",
+        "tags: [refund, money back]\ntitles: [Política de reembolso, Política de reembolsos]",
+    )
+
+    assert parse_article(translated, source="refund-policy.md").titles == (
+        "Política de reembolso",
+        "Política de reembolsos",
+    )
+    assert parse_article(REFUNDS, source="refund-policy.md").titles == ()
+
+
+def test_every_provided_article_has_spanish_and_portuguese_titles():
+    for article in load_articles(Path(__file__).parents[2] / "knowledge_base"):
+        assert len(article.titles) >= 2, article.id

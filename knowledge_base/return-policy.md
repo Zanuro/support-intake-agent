@@ -3,6 +3,7 @@ id: return-policy
 title: Return policy
 category: return_refund
 tags: [return, send back, returns window, return label, unused, worn, wore, used outdoors, how to return, devolução, devolución, devolver]
+titles: [Política de devoluciones, Política de devolución, Política de devolução, Política de devoluções]
 ---
 # Return policy
 

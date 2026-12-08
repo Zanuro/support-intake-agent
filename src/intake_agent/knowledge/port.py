@@ -16,6 +16,7 @@ class Passage(BaseModel):
 
     article_id: str
     title: str
+    titles: tuple[str, ...] = ()  # the title in Spanish / Portuguese, for citations (TASK-051)
     section: str  # the section heading; "" for the article's opening paragraph
     text: str
     score: float  # retrieval score (BM25: unbounded, higher is better)

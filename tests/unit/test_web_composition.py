@@ -543,3 +543,16 @@ def test_event_archiving_requires_database_and_private_cleanup_credentials():
     )
     assert client.get("/api/health").status_code == 503
     assert client.post("/api/start").status_code == 503
+
+
+def test_without_a_hosted_key_the_local_page_hears_the_microphone_with_local_whisper():
+    """TASK-065: `make web` on Ollama had no recogniser, so a spoken turn came back empty."""
+    from intake_agent.web.composition import services_from_settings
+
+    settings = Settings(
+        _env_file=None, use_fakes=False, stt_model="small", session_secret=SecretStr(SECRET)
+    )
+
+    services = services_from_settings(settings)
+
+    assert services.recogniser.model_id == "faster-whisper:small"  # loads on first use only

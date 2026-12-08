@@ -106,6 +106,8 @@ TASK-061 comes from a hands-on memory check. A returning customer answered "Yes,
 
 TASK-062 came from trying the local build. "¿Cuántos días tengo para devolver un producto?" got the refund article instead of the return policy, because TASK-058's tags had made "un" and "de" search terms. The overall count had hidden it, since another Spanish question was fixed at the same time. The tags no longer carry small words.
 
+TASK-065 makes the microphone work on the local page. Without a hosted key there was no recogniser, so every spoken turn came back as "didn't catch that". `make web` now hands the browser's recordings to the local Whisper that `make voice` uses. The recordings are decoded with PyAV, because faster-whisper's own decoder breaks on the installed PyAV 19. A Spanish webm/opus clip made with macOS `say` came back as Spanish text in about 4 seconds.
+
 TASK-057 puts the hosted demo behind a password before the repository goes public, since every visitor spends the free model quota. Vercel's own Password Protection is a paid feature, so `proxy.py` is Vercel Routing Middleware: it runs before the cache on every request and asks for HTTP Basic credentials (any user name, the password from `INTAKE_PAGE_PASSWORD`, set only in the Vercel project). `/api/health` and the cron path stay open, and an unset password closes the demo with a 503 instead of opening it. A full scan of the repository history found no API keys or secrets, only test placeholders.
 
 The production health smoke test blocks the browser’s automatic conversation start to preserve the daily allowance. The reset notice displays UTC midnight in the visitor’s time zone even when the response headers differ by a second.

@@ -19,6 +19,7 @@ dependencies = [
 # The local open-source speech stack and audio devices (`make voice`, `make test-integration`).
 # The hosted web demo (Vercel) installs without it (PRD 002 contract 5).
 local = [
+    "av>=12",  # decodes the local page's recordings (comes with faster-whisper; TASK-065)
     "faster-whisper>=1.2.1",
     "kokoro-onnx>=0.6.1",
     "numpy>=2.0",

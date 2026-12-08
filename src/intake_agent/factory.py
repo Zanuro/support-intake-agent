@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from functools import partial
-from typing import TextIO
+from typing import TYPE_CHECKING, TextIO
 
 import httpx
 from ollama import AsyncClient
@@ -48,6 +48,9 @@ from intake_agent.speech import SpeechError, SpeechToText, TextToSpeech
 from intake_agent.speech.fake import FakeSpeechToText, FakeTextToSpeech
 from intake_agent.storage import ConversationRepository, JsonFileConversationRepository
 from intake_agent.warm_up import warm_up_chat, warm_up_speech
+
+if TYPE_CHECKING:  # the `local` extra: imported for real only when used
+    from intake_agent.speech.whisper_adapter import FasterWhisperSpeechToText
 
 
 class StartupError(Exception):
@@ -333,25 +336,9 @@ def make_speech(settings: Settings) -> Speech:
     if settings.use_fakes:
         return Speech(stt=FakeSpeechToText(), tts=FakeTextToSpeech())
     from intake_agent.speech.kokoro_adapter import KokoroTextToSpeech, load_kokoro_model
-    from intake_agent.speech.whisper_adapter import FasterWhisperSpeechToText, load_whisper_model
 
-    whisper_dir = settings.speech_cache_dir / "whisper"
     kokoro_dir = settings.speech_cache_dir / "kokoro"
-    device = whisper_device(settings.stt_device)
-    load = partial(
-        load_whisper_model, settings.stt_model, device, settings.stt_compute_type, whisper_dir
-    )
-    on_cpu = partial(
-        load_whisper_model, settings.stt_model, "cpu", settings.stt_compute_type, whisper_dir
-    )
-    stt = FasterWhisperSpeechToText(
-        load,
-        model=settings.stt_model,
-        cache_dir=whisper_dir,
-        min_confidence=settings.stt_min_confidence,
-        device=device,
-        fallback_load=None if device == "cpu" else on_cpu,
-    )
+    stt = local_speech_to_text(settings)
     tts = KokoroTextToSpeech(
         partial(load_kokoro_model, settings.tts_model, kokoro_dir),
         model_file=settings.tts_model,
@@ -360,6 +347,29 @@ def make_speech(settings: Settings) -> Speech:
         voices_by_language=settings.tts_voices,
     )
     return Speech(stt=stt, tts=tts)
+
+
+def local_speech_to_text(settings: Settings) -> "FasterWhisperSpeechToText":
+    """The local Whisper (`make voice`, and `make web` without a hosted key: TASK-065). Raises
+    ImportError without the `local` extra; the model loads on first use."""
+    from intake_agent.speech.whisper_adapter import FasterWhisperSpeechToText, load_whisper_model
+
+    whisper_dir = settings.speech_cache_dir / "whisper"
+    device = whisper_device(settings.stt_device)
+    load = partial(
+        load_whisper_model, settings.stt_model, device, settings.stt_compute_type, whisper_dir
+    )
+    on_cpu = partial(
+        load_whisper_model, settings.stt_model, "cpu", settings.stt_compute_type, whisper_dir
+    )
+    return FasterWhisperSpeechToText(
+        load,
+        model=settings.stt_model,
+        cache_dir=whisper_dir,
+        min_confidence=settings.stt_min_confidence,
+        device=device,
+        fallback_load=None if device == "cpu" else on_cpu,
+    )
 
 
 def whisper_device(setting: str, *, system: str | None = None, machine: str | None = None) -> str:

@@ -34,6 +34,8 @@ To use the web page with the same local model, give it a session secret, and mem
 INTAKE_USE_FAKES=false INTAKE_MEMORY=files INTAKE_SESSION_SECRET=$(openssl rand -hex 32) make web
 ```
 
+The page's microphone works locally too: after `make setup`, the local Whisper that `make voice` uses transcribes the browser's recordings. The first spoken turn loads the model, which takes a few seconds.
+
 For voice on an Apple Silicon Mac, run `make setup` then `make voice` for push-to-talk or `make voice HANDS_FREE=1` for hands-free. With headphones, add `INTAKE_VOICE_HEADSET=true` to interrupt by speaking. Speech weights download on first use. Local conversation records are written to `data/conversations/<date>/`. The [setup and hosting guide](docs/running.md) covers configuration, hosted models, and voice controls.
 
 ## How it works

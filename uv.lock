@@ -809,6 +809,7 @@ dependencies = [
 
 [package.optional-dependencies]
 local = [
+    { name = "av" },
     { name = "faster-whisper" },
     { name = "kokoro-onnx" },
     { name = "numpy" },
@@ -831,6 +832,7 @@ vercel-proxy = [
 
 [package.metadata]
 requires-dist = [
+    { name = "av", marker = "extra == 'local'", specifier = ">=12" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "faster-whisper", marker = "extra == 'local'", specifier = ">=1.2.1" },
     { name = "httpx", specifier = ">=0.28" },

@@ -194,6 +194,34 @@ where-it-was-saved note stay in `run`; a step whose turn closes the conversation
 HMAC-signed token (`session_token.py`): JSON → zlib → base64url, issued-at inside the signed payload,
 constant-time compare, 1 h expiry, 256 KB limit checked before decoding.
 
+## 3a. How a turn flows (TASK-067)
+
+`SessionRunner._handle` runs every customer turn in three named stages, and the agent checks a prose reply against one ordered table (`REPLY_CHECKS` in `agent/intake_agent.py`). Code answers whatever it can decide alone, so the model is only asked when it is needed, and the order of the checks is written down in one place.
+
+```mermaid
+flowchart TD
+    said(["Customer message (typed, or spoken → Whisper)"]) --> begin
+    begin["① Record the turn<br/>transcript, language, a spoken order number repaired"] --> code
+    code{"② Can code answer<br/>without the model?"}
+    code -- "asks for a person, or yes to the offer" --> review["Review requested"]
+    code -- "no to the offer" --> back["Back to the ticket"]
+    code -- "frustration with the chat" --> offer["Offer of a person"]
+    code -- "goodbye" --> close["Closed, record saved"]
+    code -- "plain yes to the read-back" --> submit["Submitted, ticket id said"]
+    code -- "anything else" --> model
+    subgraph model ["③ Model turn: at most 3 calls"]
+        direction TB
+        tools["Tool calls: update_ticket, submit_ticket, end_conversation,<br/>search_knowledge_base, offer_human_review<br/>every value validated by the ticket domain"]
+        checks["Checks on a prose reply, in order, each at most once:<br/>cut off → wrong case number → skipped tool call →<br/>own-words urgency left unsaved → wrong language"]
+    end
+    model --> backstops["Code's backstops<br/>a stated value the model left unsaved is saved;<br/>a clear yes the model left unsubmitted submits; caps counted"]
+    backstops --> reply["Reply: closing line, offer of a person, read-back,<br/>earlier-contact line, or the model's words"]
+```
+
+1. `_begin_turn`: the customer's words go into the transcript; the conversation language is decided (an unclear turn keeps it).
+2. `_answer_without_model`: a request for a person, an answer to the offer of one, frustration, a goodbye or a plain yes to the read-back is handled by code, with fixed lines in the conversation's language.
+3. `_model_turn`: an answer to "same issue or new?" is read first (`_resume_recalled`), then the agent's bounded tool loop, then `_backstops` and `_respond`.
+
 ## 4. Conversation lifecycle
 
 ```mermaid

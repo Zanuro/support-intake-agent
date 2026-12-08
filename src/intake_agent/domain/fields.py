@@ -220,10 +220,14 @@ _URGENCY_SYNONYMS = _synonym_table(
         "pouco urgente, "
         # TASK-050: masculine forms and everyday answers ("bajo", "puede esperar")
         "can wait, it can wait, bajo, nada urgente, puede esperar, baixo, "
-        "pode esperar",
+        "pode esperar, "
+        # TASK-056: read as high before ("tan" / "tao" + urgente)
+        "not so urgent, no tan urgente, nao tao urgente, sin apuro, no hay prisa, nao tem pressa",
         Urgency.MEDIUM: "normal, moderate, soon, this week, somewhat urgent, kind of urgent, "
         "media, urgencia media, moderada, algo urgente, mais ou menos urgente, "
-        "medio, mas o menos, mais ou menos",
+        "medio, mas o menos, mais ou menos, "
+        # TASK-056: read as high or low before
+        "meio urgente, medio urgente, a bit urgent, a little urgent, un poco urgente",
         Urgency.HIGH: "urgent, asap, as soon as possible, important, quickly, urgente, "
         "fairly urgent, quite urgent, pretty urgent, alta, urgencia alta, bastante urgente, "
         "lo antes posible, cuanto antes, importante, o quanto antes, o mais rapido possivel, "
@@ -450,6 +454,11 @@ def _without_unrelated_questions(turn: str) -> str:
         ):
             kept.append(sentence)
     return " ".join(kept)
+
+
+def without_unrelated_questions(turn: str) -> str:
+    """The turn without questions about something else (kept: questions naming the ticket)."""
+    return _without_unrelated_questions(turn)
 
 
 def check_urgency_heard(value: str, heard: str) -> None:

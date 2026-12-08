@@ -16,6 +16,7 @@ from intake_agent.domain.fields import (
     normalise_contact_email,
     phrase_key,
     prefixed_orders,
+    without_unrelated_questions,
 )
 
 
@@ -379,3 +380,64 @@ _ORDER_CORRECTION = re.compile(
 
 def corrects_order(utterance: str) -> bool:
     return _ORDER_CORRECTION.search(phrase_key(utterance)) is not None
+
+
+# "I don't know", "you decide": no answer to interpret (TASK-056). Matched inside the message.
+_DEFERRALS = (
+    "i dont know",
+    "idk",
+    "dunno",
+    "you decide",
+    "you choose",
+    "up to you",
+    "whatever",
+    "doesnt matter",
+    "dont mind",
+    "not sure",
+    "no idea",
+    "hard to say",
+    "no se",
+    "ni idea",
+    "tu decide",
+    "tu decides",
+    "usted decide",
+    "decide tu",
+    "da igual",
+    "lo que veas",
+    "lo que sea",
+    "lo que quieras",
+    "no estoy segur",
+    "como quieras",
+    "me da igual",
+    "nao sei",
+    "sei la",
+    "voce que sabe",
+    "vc que sabe",
+    "tanto faz",
+    "voce decide",
+    "vc decide",
+    "nao tenho certeza",
+    "como quiser",
+    "tanto me faz",
+)
+# Messages that answer nothing on their own.
+_NOTHING = _words(
+    "ok,okay,thanks,thank you,ty,hmm,lol,haha,no,nope,no thanks,"
+    "gracias,vale,jaja,jajaja,nada,obrigado,obrigada,valeu,kkk,kkkk,nao,ta"
+)
+
+
+def gives_an_answer(utterance: str) -> bool:
+    """The customer answered the question they were asked, in their own words ("I need it
+    before my trip on Saturday", "sin apuro"), so the model may read the value from it (code reads
+    it back for a yes). Not an answer: a deferral ("you decide", "tanto faz"), a bare yes, no or
+    thanks, only a question about something else, or another detail (an order number or email)
+    instead (TASK-056)."""
+    rest = without_unrelated_questions(utterance)
+    key = phrase_key(rest)
+    if not key or key in _NOTHING or prefixed_orders(rest) or emails_in(rest):
+        return False
+    if is_plain_yes(rest) or (rest.rstrip().endswith("?") and "." not in rest):
+        return False  # a bare yes, or only a question ("how long do refunds take?")
+    padded = f" {key} "
+    return not any(f" {phrase}" in padded for phrase in _DEFERRALS)

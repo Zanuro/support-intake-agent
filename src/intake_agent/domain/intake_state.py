@@ -321,9 +321,11 @@ class IntakeState(BaseModel):
             candidates[FieldName.CATEGORY] = category
         return candidates
 
-    def save_stated_values(self) -> tuple["IntakeState", list[FieldResult]]:
-        """Recover unambiguous fields through the normal validator after the model's turn."""
-        stated = {
+    def _stated_changes(self) -> dict[FieldName, str]:
+        """Stated values that differ from the draft and count as a change: another order number
+        only as a correction ("actually it's NG-…") or when none is held, not a second order the
+        customer mentions ("please also check NG-111111"; TASK-072)."""
+        return {
             field: value
             for field, value in self._stated_fields().items()
             if (
@@ -332,7 +334,14 @@ class IntakeState(BaseModel):
                 or corrects_order(self.utterance)
             )
             and getattr(self.draft, field.value) != value
-            and not any(
+        }
+
+    def save_stated_values(self) -> tuple["IntakeState", list[FieldResult]]:
+        """Recover unambiguous fields through the normal validator after the model's turn."""
+        stated = {
+            field: value
+            for field, value in self._stated_changes().items()
+            if not any(
                 r.field == field and r.proposed == value and not r.accepted
                 for r in self.turn_results
             )
@@ -356,11 +365,10 @@ class IntakeState(BaseModel):
                 Refusal.NOT_READ_BACK,
                 "the ticket has not been read back to the customer yet",
             )
-        for name, value in self._stated_fields().items():
-            if getattr(self.draft, name.value) != value:
-                raise SubmitRefusedError(
-                    Refusal.CHANGED_SINCE_READ_BACK, "Save the stated value before submitting."
-                )
+        if self._stated_changes():
+            raise SubmitRefusedError(
+                Refusal.CHANGED_SINCE_READ_BACK, "Save the stated value before submitting."
+            )
         if self._required_changed:  # an optional value added with the yes needs no read-back
             raise SubmitRefusedError(
                 Refusal.CHANGED_SINCE_READ_BACK,

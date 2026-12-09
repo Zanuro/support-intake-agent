@@ -7,6 +7,7 @@ HTTP request = one turn, no server memory). Both paths run the same turn code.
 """
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Mapping
 from datetime import datetime
@@ -29,7 +30,14 @@ from intake_agent.channels import (
 )
 from intake_agent.clock import Clock, IdGenerator
 from intake_agent.domain.handoff import ReviewIntent, review_answer, review_intent, review_reference
-from intake_agent.domain.intake_state import Caps, CloseReason, EndReason, IntakeState, Phase
+from intake_agent.domain.intake_state import (
+    Caps,
+    CloseReason,
+    EndReason,
+    IntakeState,
+    Phase,
+    SubmitRefusedError,
+)
 from intake_agent.domain.language import DEFAULT_LANGUAGE, turn_language
 from intake_agent.domain.memory import MemoryEntry, memory_keys
 from intake_agent.domain.record import (
@@ -53,6 +61,7 @@ from intake_agent.domain.ticket import (
     to_ticket,
 )
 from intake_agent.domain.utterances import (
+    is_clear_yes,
     is_farewell,
     repair_spoken_order,
     resume_consent_only,
@@ -409,10 +418,14 @@ class SessionRunner:
             offer = line(Line.REVIEW_OFFER, record.language)
             await self._agent_says(channel, record, offer, reply_to=customer)
             return state, True
-        if is_farewell(text):  # no model call needed to hear a plain goodbye
+        # A goodbye with a clear yes to the read-back ("ok, thanks, bye") confirms it (TASK-072).
+        yes_to_read_back = state.answers_read_back and is_clear_yes(text)
+        if is_farewell(text) and not yes_to_read_back:  # a plain goodbye needs no model call
             return await self._close(channel, record, state.end(EndReason.CUSTOMER_LEFT)), True
         if state.confirmed_by_reply:  # a plain yes to the read-back: no model call needed
-            return await self._close(channel, record, state.submit(), reply_to=customer), True
+            # Refused (a gap between the checks, TASK-072): the model takes the turn instead.
+            with contextlib.suppress(SubmitRefusedError):
+                return await self._close(channel, record, state.submit(), reply_to=customer), True
         return state, False
 
     async def _model_turn(
@@ -495,7 +508,10 @@ class SessionRunner:
             # A question it answered from the knowledge base is said first, and the ticket read
             # back again.
             if confirming and not state.closed and state.confirmed_by_yes and not outcome.lookups:
-                state = state.submit()
+                # A refusal here is a gap between the two checks, never the customer's fault:
+                # the ticket stays open and is read back again (TASK-072).
+                with contextlib.suppress(SubmitRefusedError):
+                    state = state.submit()
         return state.end_turn(
             call_cap_hit=call_cap_hit,
             model_failed=outcome.model_failed,

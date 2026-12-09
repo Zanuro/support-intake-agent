@@ -28,7 +28,7 @@ from intake_agent.channels import (
     EndOfInput,
     Utterance,
 )
-from intake_agent.clock import Clock, IdGenerator
+from intake_agent.clock import Clock, IdGenerator, TicketIds
 from intake_agent.domain.handoff import ReviewIntent, review_answer, review_intent, review_reference
 from intake_agent.domain.intake_state import (
     Caps,
@@ -63,6 +63,7 @@ from intake_agent.domain.ticket import (
 from intake_agent.domain.utterances import (
     is_clear_yes,
     is_farewell,
+    is_plain_no,
     repair_spoken_order,
     resume_consent_only,
     same_issue_answer,
@@ -138,7 +139,7 @@ class SessionRunner:
         repository: ConversationRepository,
         clock: Clock,
         ids: IdGenerator,
-        ticket_ids: IdGenerator,
+        ticket_ids: TicketIds,
         summariser: Summariser,
         caps: Caps | None = None,
         fallback_repository: ConversationRepository | None = None,
@@ -390,8 +391,9 @@ class SessionRunner:
     ) -> tuple[IntakeState, bool]:
         """Turns code answers itself, checked in this order: a request for a person, or a yes to
         the offer of one (review requested); a no to that offer (back to the ticket); frustration
-        with the chat (the offer); a goodbye; a plain yes to the read-back (submitted). True when
-        code answered; else the state goes on to the model (an unanswered offer is withdrawn)."""
+        with the chat (the offer); a goodbye; a bare no to the read-back (what to change?); a plain
+        yes to it (submitted). True when code answered; else the state goes on to the model (an
+        unanswered offer is withdrawn)."""
         text = state.utterance
         intent = review_intent(text, state.heard[:-1])
         answer = review_answer(text) if state.review_offered else None
@@ -422,6 +424,11 @@ class SessionRunner:
         yes_to_read_back = state.answers_read_back and is_clear_yes(text)
         if is_farewell(text) and not yes_to_read_back:  # a plain goodbye needs no model call
             return await self._close(channel, record, state.end(EndReason.CUSTOMER_LEFT)), True
+        if state.answers_read_back and is_plain_no(text):  # TASK-074: not the read-back again
+            await self._agent_says(
+                channel, record, line(Line.WHAT_TO_CHANGE, record.language), reply_to=customer
+            )
+            return state.read_back_disputed(), True
         if state.confirmed_by_reply:  # a plain yes to the read-back: no model call needed
             # Refused (a gap between the checks, TASK-072): the model takes the turn instead.
             with contextlib.suppress(SubmitRefusedError):
@@ -704,7 +711,9 @@ class SessionRunner:
     ) -> IntakeState:
         """Store the outcome (and the ticket, when confirmed) and say why the conversation ends."""
         if state.close_reason is CloseReason.CONFIRMED:
-            record.ticket = to_ticket(state.draft, self._ticket_ids.new_id())
+            record.ticket = to_ticket(
+                state.draft, self._ticket_ids.ticket_id(record.conversation_id)
+            )
         _sync(record, state)
         if state.close_reason is None:
             raise ValueError("only a closed intake state can be closed")

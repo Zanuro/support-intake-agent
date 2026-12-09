@@ -70,6 +70,18 @@ def is_plain_yes(utterance: str) -> bool:
     return is_clear_yes(utterance) and len(phrase_key(utterance).split()) <= _PLAIN_YES_MAX_WORDS
 
 
+# A bare no to the read-back, with no correction in it (TASK-074): code asks what to change.
+_PLAIN_NO = _words(
+    "no,nope,nah,no no,not quite,not really,wrong,thats wrong,thats not right,not right,"
+    "incorrect,no thats wrong,no thats not right,no its not,no es correcto,no esta bien,"
+    "incorrecto,esta mal,no no es,nao,nao esta certo,nao e isso,errado,incorreto,esta errado"
+)
+
+
+def is_plain_no(utterance: str) -> bool:
+    return phrase_key(utterance) in _PLAIN_NO
+
+
 _FAREWELL_WORDS = _words("bye,goodbye,byebye,ciao,adios,tchau,cya,chao,adeus,luego,logo")
 # Small words allowed around a goodbye ("ok, thanks, bye for now", "gracias, hasta luego").
 _FAREWELL_FILLER = _words(
@@ -346,6 +358,11 @@ _INTAKE_QUESTION = re.compile(
     # "why do you need my order number?", "¿para qué necesita…?", "por que você precisa…?"
     r"|\b(?:why do you need|para que necesit\w*|por que necesit\w*|"
     r"(?:para|por) que (?:voce )?precis\w*)\b"
+    # "what do you need from me?", "¿qué necesita?", "o que você precisa?" (TASK-074)
+    # Not "¿qué necesito para devolverlo?": that one asks about the shop.
+    r"|\b(?:what (?:do you|else do you|information do you) need|"
+    r"que (?:mas )?(?:necesita|necesitas|necesitan)|"
+    r"o que (?:mais )?(?:voce |vc )?(?:precisa|precisam))\b"
 )
 
 
@@ -459,6 +476,19 @@ _DEFERRALS = (
     "nao tenho certeza",
     "como quiser",
     "tanto me faz",
+    # The problem went away: "never mind, it works now", "olvídelo", "deixa pra lá" (TASK-074).
+    "never mind",
+    "nevermind",
+    "it works now",
+    "works now",
+    "its fixed",
+    "figured it out",
+    "olvidelo",
+    "olvidalo",
+    "ya funciona",
+    "deixa pra la",
+    "ja funciona",
+    "esquece",
 )
 # Messages that answer nothing on their own.
 _NOTHING = _words(

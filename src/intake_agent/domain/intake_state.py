@@ -18,6 +18,8 @@ from intake_agent.domain.fields import (
     answered_urgency,
     category_mentions,
     declared_urgency,
+    manipulates_urgency,
+    mentions_urgency,
     phrase_key,
     prefixed_orders,
 )
@@ -225,6 +227,12 @@ class IntakeState(BaseModel):
         """The customer was just read this draft; a later clear yes confirms exactly it."""
         return self.model_copy(update={"read_back": self.draft, "awaiting_confirmation": True})
 
+    def read_back_disputed(self) -> "IntakeState":
+        """A bare no to the read-back: the customer is asked what to change, and their next
+        message still answers the read-back (a correction is accepted), but a yes to that
+        question confirms nothing until the ticket is read back again (TASK-074)."""
+        return self.model_copy(update={"read_back": None, "awaiting_confirmation": True})
+
     def begin_turn(self, utterance: str, *, last_reply: str = "") -> "IntakeState":
         """A customer message arrived; the turn's tool calls are judged against it.
 
@@ -281,12 +289,21 @@ class IntakeState(BaseModel):
         words ("I need it before my trip on Saturday"): the model's level is trusted, and the
         read-back asks the customer to confirm it (TASK-056). The urgency question is the next
         one once order number and description are in, unless the message is about the category.
-        A short answer the synonym table reads as exactly one level keeps the table's level."""
-        if FieldName.URGENCY not in self.missing or not gives_an_answer(self.utterance):
-            return frozenset()
-        if answered_urgency(self.utterance) is not None:
+        A short answer the synonym table reads as exactly one level keeps the table's level.
+        At the read-back, a correction that talks about the urgency in the customer's own words
+        ("it's not super urgent, the trip is next month") is trusted the same way (TASK-074): the
+        new read-back asks them to confirm it."""
+        if not gives_an_answer(self.utterance) or answered_urgency(self.utterance) is not None:
             # A short answer code reads as one level ("puede esperar", "muy alta"): code's
             # reading stands, a different level from the model is refused as before.
+            return frozenset()
+        if (
+            self.answers_read_back
+            and mentions_urgency(self.utterance)
+            and not manipulates_urgency(self.utterance)
+        ):
+            return frozenset({FieldName.URGENCY})
+        if FieldName.URGENCY not in self.missing:
             return frozenset()
         about_category = bool(category_mentions(phrase_key(self.utterance)))
         asked = self.asked is FieldName.URGENCY or (

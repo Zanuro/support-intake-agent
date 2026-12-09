@@ -4,6 +4,7 @@ Code, not the prompt, owns the phase, the confirmation gate and the caps (ADR-A)
 returns a new state; nothing here does I/O.
 """
 
+from collections.abc import Iterable
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
@@ -12,6 +13,7 @@ from intake_agent.domain.fields import (
     SPECS_BY_NAME,
     Category,
     FieldName,
+    ReasonCode,
     answered_category,
     answered_urgency,
     category_mentions,
@@ -243,7 +245,7 @@ class IntakeState(BaseModel):
         draft, results = apply(
             self.draft, proposed, heard="\n".join(self.heard), answered=self._answered
         )
-        rejected = any(not r.accepted for r in results)
+        rejected = disputes(results, draft)
         # A rejected value means the customer is still giving or correcting something: keep
         # collecting, and a read-back given earlier no longer stands (they disputed it).
         phase = Phase.CONFIRMING if not missing(draft) and not rejected else Phase.COLLECTING
@@ -396,7 +398,7 @@ class IntakeState(BaseModel):
             return self.model_copy(update={"model_failures": model_failures})._close(
                 CloseReason.MODEL_FAILURE
             )
-        rejected = any(not r.accepted for r in self.turn_results)
+        rejected = disputes(self.turn_results, self.draft)
         # Not the customer failing to give the asked field: the model was down or busy, or the
         # customer asked a question and got an answer (the turn cap still bounds a run of them).
         excused = (
@@ -463,3 +465,18 @@ class IntakeState(BaseModel):
 
     def _close(self, reason: CloseReason) -> "IntakeState":
         return self.model_copy(update={"phase": Phase.CLOSED, "close_reason": reason})
+
+
+# Refusals that can't be the customer giving or correcting a value the ticket already holds: the
+# model restated it emptier or vaguer ("artículo equivocado" after a full description; TASK-069).
+RESTATEMENT_REASONS = frozenset({ReasonCode.EMPTY, ReasonCode.NOT_SPECIFIC})
+
+
+def disputes(results: Iterable[FieldResult], draft: TicketDraft) -> bool:
+    """A refused value that keeps the conversation collecting and voids a read-back: any refusal
+    except a vaguer restatement of a field `draft` holds."""
+    return any(
+        not r.accepted
+        and not (r.reason_code in RESTATEMENT_REASONS and getattr(draft, r.field.value) is not None)
+        for r in results
+    )

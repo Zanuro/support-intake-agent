@@ -453,7 +453,7 @@
 
 ## 2026-12-06 — TASK-015 Web API, page, deps split, Vercel deploy (done)
 - Live: https://nimbus-intake-demo.vercel.app (Vercel project nimbus-intake-demo, personal scope
-  vlad-luzias-projects; production domain public). Env (Production + Preview, encrypted):
+  vlad-projects; production domain public). Env (Production + Preview, encrypted):
   INTAKE_USE_FAKES=false, INTAKE_LLM_PROVIDER=openai_compatible, INTAKE_LLM_MODEL /
   INTAKE_SUMMARY_MODEL=qwen/qwen3.8-27b, INTAKE_LLM_REASONING_EFFORT=none, INTAKE_LOG_LEVEL=INFO,
   INTAKE_LLM_API_KEY + INTAKE_SESSION_SECRET (sensitive).

@@ -1,24 +1,24 @@
 {
   "schema_version": "1",
-  "conversation_id": "d0acc003fb93450cb02f54ae673a1908",
+  "conversation_id": "94d5973629504a04bc3bbffa4b1417b5",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-08T21:48:13.498089Z",
-  "ended_at": "2026-12-08T21:48:24.493878Z",
+  "started_at": "2026-12-09T09:12:00.580095Z",
+  "ended_at": "2026-12-09T09:12:09.628326Z",
   "language": "es",
   "ticket": {
-    "ticket_id": "TKT-VY9JVG",
-    "order_number": "NG-347756",
-    "description": "mi pedido NG-347756 llegó con la linterna rota",
+    "ticket_id": "TKT-KKYTGH",
+    "order_number": "NG-664451",
+    "description": "mi pedido NG-664451 llegó con la linterna rota",
     "category": "damaged_item",
     "urgency": "high",
     "customer_name": null,
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-347756",
-    "description": "mi pedido NG-347756 llegó con la linterna rota",
+    "order_number": "NG-664451",
+    "description": "mi pedido NG-664451 llegó con la linterna rota",
     "category": "damaged_item",
     "urgency": "high",
     "customer_name": null,
@@ -29,7 +29,7 @@
     {
       "turn": 1,
       "field": "description",
-      "proposed": "mi pedido NG-347756 llegó con la linterna rota",
+      "proposed": "mi pedido NG-664451 llegó con la linterna rota",
       "accepted": true,
       "reason_code": null
     },
@@ -50,7 +50,7 @@
     {
       "turn": 1,
       "field": "order_number",
-      "proposed": "NG-347756",
+      "proposed": "NG-664451",
       "accepted": true,
       "reason_code": null
     },
@@ -71,7 +71,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-08T21:48:13.498132Z",
+      "at": "2026-12-09T09:12:00.580168Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -79,8 +79,8 @@
     {
       "index": 1,
       "role": "customer",
-      "text": "Hola, mi pedido NG-347756 llegó con la linterna rota.",
-      "at": "2026-12-08T21:48:13.520390Z",
+      "text": "Hola, mi pedido NG-664451 llegó con la linterna rota.",
+      "at": "2026-12-09T09:12:00.598547Z",
       "latency_ms": null,
       "stt": null,
       "language": "es"
@@ -88,9 +88,9 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "Lo siento, aún no me ha dicho cómo de urgente es su problema. ¿Podría indicarme la urgencia de su situación?",
-      "at": "2026-12-08T21:48:20.428123Z",
-      "latency_ms": 6908,
+      "text": "Lo siento, aún no me ha dicho cómo de urgente es el problema. ¿Puede indicarle la urgencia de su situación?",
+      "at": "2026-12-09T09:12:05.585655Z",
+      "latency_ms": 4987,
       "stt": null,
       "language": "es"
     },
@@ -98,7 +98,7 @@
       "index": 3,
       "role": "customer",
       "text": "la necesito para el sábado que me voy de acampada",
-      "at": "2026-12-08T21:48:20.447808Z",
+      "at": "2026-12-09T09:12:05.617344Z",
       "latency_ms": null,
       "stt": null,
       "language": "es"
@@ -106,9 +106,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "Le leo su ticket. Pedido NG-347756. Lo que pasó: \"mi pedido NG-347756 llegó con la linterna rota\". Lo he registrado como un artículo dañado, con urgencia alta. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.",
-      "at": "2026-12-08T21:48:24.470632Z",
-      "latency_ms": 4023,
+      "text": "Le leo su ticket. Pedido NG-664451. Lo que pasó: \"mi pedido NG-664451 llegó con la linterna rota\". Lo he registrado como un artículo dañado, con urgencia alta. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.",
+      "at": "2026-12-09T09:12:09.595518Z",
+      "latency_ms": 3978,
       "stt": null,
       "language": "es"
     },
@@ -116,7 +116,7 @@
       "index": 5,
       "role": "customer",
       "text": "sí, correcto",
-      "at": "2026-12-08T21:48:24.493136Z",
+      "at": "2026-12-09T09:12:09.627673Z",
       "latency_ms": null,
       "stt": null,
       "language": "es"
@@ -124,36 +124,36 @@
     {
       "index": 6,
       "role": "agent",
-      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-VY9JVG, es decir, T K T, V Y 9 J V G. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
-      "at": "2026-12-08T21:48:24.493753Z",
-      "latency_ms": 1,
+      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-KKYTGH, es decir, T K T, K K Y T G H. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
+      "at": "2026-12-09T09:12:09.628150Z",
+      "latency_ms": 0,
       "stt": null,
       "language": "es"
     }
   ],
   "summary": {
-    "summary": "The customer reported that their order NG-347756 arrived with a broken flashlight and requested urgent assistance. The support team confirmed the ticket submission and provided the ticket number TKT-VY9JVG.",
+    "summary": "The customer reported that their order NG-664451 arrived with a broken flashlight. The support team confirmed the ticket and submitted it as a damaged item with high urgency.",
     "key_points": [
-      "Order number: NG-347756",
+      "Order number: NG-664451",
       "What happened: The flashlight in the order arrived broken",
       "Kind of problem: Damaged item",
       "Urgency: High",
-      "Ticket number: TKT-VY9JVG"
+      "Ticket number: TKT-KKYTGH"
     ],
-    "customer_goal": "The customer wanted to have the damaged flashlight replaced or repaired as soon as possible for a weekend camping trip.",
-    "next_action": "The support team should follow up with the customer to provide an update on the replacement or repair of the damaged flashlight.",
+    "customer_goal": "The customer wants to have the damaged flashlight replaced or repaired in time for their camping trip on Saturday.",
+    "next_action": "The support team should follow up with the customer to confirm the resolution and ensure the replacement or repair is completed in time for their camping trip.",
     "generated_by": "llm"
   },
   "summary_error": null,
   "errors": [
     {
-      "at": "2026-12-08T21:48:20.427549Z",
+      "at": "2026-12-09T09:12:05.584969Z",
       "stage": "llm",
       "kind": "correction_saved_by_code",
       "message": "order_number stated by the customer and not saved by the model"
     },
     {
-      "at": "2026-12-08T21:48:24.469962Z",
+      "at": "2026-12-09T09:12:09.594608Z",
       "stage": "llm",
       "kind": "missing_tool_call",
       "message": "Model answered in prose before the nudge."

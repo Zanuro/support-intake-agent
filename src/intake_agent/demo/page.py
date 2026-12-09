@@ -64,12 +64,17 @@ def _conversation(number: int, entry: PageEntry) -> str:
         for ticket_id in record.related_ticket_ids
     )
     href = f"records/{conversation.name}.json"
+    clip = f"clips/{conversation.name}.mp4"
     return f"""  <section class="demo-section" id="{conversation.name}">
     <div class="panel-head">
       <h2>{number}. {escape(conversation.title)}</h2>
       <span class="status" data-status="{record.status}">{record.status}</span>
     </div>
     <ul class="demo-shows">{shows}</ul>
+    <video controls preload="none" width="1280" height="720">
+      <source src="{clip}" type="video/mp4">
+      Your browser can't play this video: <a href="{clip}">download the MP4</a>.
+    </video>
     <p class="phase">{_attempts(entry.attempt)}{ticket}{linked} ·
       <a href="{href}">stored record (JSON)</a></p>
     <details class="record">

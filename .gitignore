@@ -23,6 +23,7 @@ data/memory/
 *.mp3
 *.mp4
 !public/demo/*.mp4
+!public/demo/clips/*.mp4
 !tests/fixtures/**/*.wav
 !evals/datasets/audio/*.wav
 

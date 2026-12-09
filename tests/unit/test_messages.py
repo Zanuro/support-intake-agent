@@ -94,3 +94,13 @@ def test_every_read_back_wording_maps_back_to_its_value(language):
     for value, words in VALUE_WORDS[language].items():
         field = FieldName.CATEGORY if value in set(Category) else FieldName.URGENCY
         assert SPECS_BY_NAME[field].normalise(words) == value, words
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_a_review_saved_locally_tells_the_customer_the_team_has_it_not_to_pass_it_on(language):
+    # TASK-070: the voice demo said "Share it with your support contact", a step the customer
+    # can't take; the record is stored where the support team reads it.
+    text = line(Line.REVIEW_LOCAL, language).casefold()
+
+    assert not any(word in text for word in ("share", "compárt", "compartilhe"))
+    assert any(word in text for word in ("support team", "equipo de soporte", "equipe de suporte"))

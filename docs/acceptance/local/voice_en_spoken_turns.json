@@ -1,15 +1,15 @@
 {
   "schema_version": "1",
-  "conversation_id": "6a487a5f19194435a09ab4ed72748349",
+  "conversation_id": "522b7189c21b40bcbeceed8acfe00929",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-08T21:50:01.316024Z",
-  "ended_at": "2026-12-08T21:50:17.927384Z",
+  "started_at": "2026-12-09T09:14:03.786104Z",
+  "ended_at": "2026-12-09T09:14:21.905570Z",
   "language": "en",
   "ticket": {
-    "ticket_id": "TKT-6727DP",
-    "order_number": "NG-213814",
+    "ticket_id": "TKT-62KY37",
+    "order_number": "NG-928605",
     "description": "The tent pole snapped the first time I set it up.",
     "category": "damaged_item",
     "urgency": "medium",
@@ -17,7 +17,7 @@
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-213814",
+    "order_number": "NG-928605",
     "description": "The tent pole snapped the first time I set it up.",
     "category": "damaged_item",
     "urgency": "medium",
@@ -29,7 +29,7 @@
     {
       "turn": 1,
       "field": "order_number",
-      "proposed": "NG-213814",
+      "proposed": "NG-928605",
       "accepted": true,
       "reason_code": null
     },
@@ -78,7 +78,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-08T21:50:01.316067Z",
+      "at": "2026-12-09T09:14:03.786150Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -86,8 +86,8 @@
     {
       "index": 1,
       "role": "customer",
-      "text": "My order number is NG-213814.",
-      "at": "2026-12-08T21:50:01.333189Z",
+      "text": "My order number is NG-928605.",
+      "at": "2026-12-09T09:14:03.800216Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -95,9 +95,9 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "Could you tell me what the issue is with your order? Please describe what happened in a sentence, such as which item and what is wrong.",
-      "at": "2026-12-08T21:50:04.493650Z",
-      "latency_ms": 3160,
+      "text": "Could you please describe what happened with your order? For example, which item and what is wrong.",
+      "at": "2026-12-09T09:14:06.768123Z",
+      "latency_ms": 2968,
       "stt": null,
       "language": "en"
     },
@@ -105,7 +105,7 @@
       "index": 3,
       "role": "customer",
       "text": "The tent pole snapped the first time I set it up.",
-      "at": "2026-12-08T21:50:08.553060Z",
+      "at": "2026-12-09T09:14:11.336881Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.822311900916581,
@@ -117,9 +117,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "Could you let me know how urgent this issue is? Please choose from low, medium, high, or critical.",
-      "at": "2026-12-08T21:50:12.510711Z",
-      "latency_ms": 3958,
+      "text": "Could you let me know how urgent this issue is? For example, is it low, medium, high, or critical?",
+      "at": "2026-12-09T09:14:15.615112Z",
+      "latency_ms": 4278,
       "stt": null,
       "language": "en"
     },
@@ -127,7 +127,7 @@
       "index": 5,
       "role": "customer",
       "text": "It's a damaged item, and it's a medium urgency.",
-      "at": "2026-12-08T21:50:14.276890Z",
+      "at": "2026-12-09T09:14:18.050792Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.683901150480435,
@@ -139,9 +139,9 @@
     {
       "index": 6,
       "role": "agent",
-      "text": "Let me read your ticket back. Order NG-213814. What happened: \"The tent pole snapped the first time I set it up.\" I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-08T21:50:16.273003Z",
-      "latency_ms": 1996,
+      "text": "Let me read your ticket back. Order NG-928605. What happened: \"The tent pole snapped the first time I set it up.\" I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-09T09:14:20.143141Z",
+      "latency_ms": 2092,
       "stt": null,
       "language": "en"
     },
@@ -149,7 +149,7 @@
       "index": 7,
       "role": "customer",
       "text": "Yes, that's correct.",
-      "at": "2026-12-08T21:50:17.926082Z",
+      "at": "2026-12-09T09:14:21.904242Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.6521020709498023,
@@ -161,8 +161,8 @@
     {
       "index": 8,
       "role": "agent",
-      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-6727DP, that's T K T, 6 7 2 7 D P. Our support team will follow up. Goodbye!",
-      "at": "2026-12-08T21:50:17.927271Z",
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-62KY37, that's T K T, 6 2 K Y 3 7. Our support team will follow up. Goodbye!",
+      "at": "2026-12-09T09:14:21.905450Z",
       "latency_ms": 1,
       "stt": null,
       "language": "en"
@@ -171,14 +171,14 @@
   "summary": {
     "summary": "The customer reported that the tent pole snapped during setup, and the ticket was confirmed and submitted.",
     "key_points": [
-      "Order number: NG-213814",
+      "Order number: NG-928605",
       "What happened: The tent pole snapped the first time it was set up",
       "Kind of problem: damaged item",
       "Urgency: medium",
-      "Ticket number: TKT-6727DP"
+      "Ticket number: TKT-62KY37"
     ],
-    "customer_goal": "The customer wants to report a damaged tent pole.",
-    "next_action": "The support team should follow up on the submitted ticket TKT-6727DP.",
+    "customer_goal": "The customer wants to report a damaged item and have it resolved.",
+    "next_action": "The support team should follow up on the submitted ticket and provide further assistance as needed.",
     "generated_by": "llm"
   },
   "summary_error": null,

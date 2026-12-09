@@ -324,9 +324,9 @@ CATALOG: Mapping[Line, Mapping[Language, str]] = {
         PT: "Sua solicitação está na fila de revisão humana. Sua referência é {reference}.",
     },
     Line.REVIEW_LOCAL: {
-        EN: "Your record is marked for human review. Share it with your support contact.",
-        ES: "El registro indica que solicita revisión humana. Compártalo con soporte.",
-        PT: "O registro indica que você pediu revisão humana. Compartilhe com o suporte.",
+        EN: "Your case is marked for human review and saved for our support team.",
+        ES: "Su caso queda marcado para revisión humana y guardado para nuestro equipo de soporte.",
+        PT: "Seu caso foi marcado para revisão humana e salvo para nossa equipe de suporte.",
     },
     Line.REVIEW_FAILED: {
         EN: "I couldn't queue your request for human review. Please try again.",

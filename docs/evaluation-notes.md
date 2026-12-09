@@ -201,11 +201,18 @@ The note fired 7 and 5 times; in all but one, the next call saved a level. `urge
 
 ### Acceptance run (TASK-066)
 
-`make acceptance` runs every requirement and bonus feature through the web API, typed and spoken, and checks the stored records ([results](acceptance/README.md)). On `main` after TASK-068, 2026-12-08: 17 of 17 cases passed locally (qwen3:8b, faster-whisper small, file memory) and 5 of 5 on the live app (Groq). A first live attempt without pauses between cases lost two of five to the free tier's per-minute limit, with both models throttled mid-turn; with a minute between cases all five passed, four turns answered by the fallback model.
+`make acceptance` runs every requirement and bonus feature through the web API, typed and spoken, and checks the stored records ([results](acceptance/README.md)). On `main` after TASK-068, 2026-12-08: 17 of 17 cases passed locally (qwen3:8b, faster-whisper small, file memory) and 5 of 5 on the live app (Groq). A fresh clone rebuilt from scratch on 2026-12-09 passed 16 of 17, which found the TASK-069 bug; after TASK-069 and TASK-070, 17 of 17 again locally. A first live attempt without pauses between cases lost two of five to the free tier's per-minute limit, with both models throttled mid-turn; with a minute between cases all five passed, four turns answered by the fallback model.
 
 ### A vaguer restatement no longer blocks the read-back (TASK-069)
 
 Found by a fresh local build's acceptance run (16 of 17): in `es_knowledge_question` the model held a valid description, then saved the category and urgency with the description restated as "artículo equivocado". The refusal (`not_specific`) kept the conversation collecting, so the customer got "necesito más detalles sobre el problema" instead of the read-back. Reproduced offline with the model's calls in `tests/unit/test_session_vague_restatement.py`. After the change, on qwen3:8b through the web API, 2026-12-09: `es_knowledge_question`, `en_knowledge_question`, `en_correction_after_read_back` and `en_invalid_order_number` all passed; the refused order number `12345` is still explained and re-asked.
+
+### Recorded demo paths (TASK-070)
+
+`make demo` on qwen3:8b, faster-whisper small and Kokoro, 2026-12-09, on `main` after TASK-069: all nine conversations showed their outcome, each judged by code before publishing ([gallery](https://nimbus-intake-demo.vercel.app/demo/), [script](../src/intake_agent/demo/conversations.json)). Seven passed on the first attempt of their first script. Two scripts failed all four attempts and were rewritten, then passed on the first attempt:
+
+- "I want to talk to a real person" was handed to human review at once, with no offer. That is the designed behaviour for an explicit request; the demo meant to show the offer, so its customer now says "I am really frustrated" instead.
+- Whisper heard Samantha's "It is a billing problem, medium urgency." as "Media emergency." four times out of four, and the model saved `critical`, which the code check allows since an emergency implies it. "The urgency is medium." was heard correctly. The read-back showed the wrong level each time, so a customer would have caught it; it is listed under spoken details in the known limitations.
 
 ## Remaining improvements
 

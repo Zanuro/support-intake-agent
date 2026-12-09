@@ -1,15 +1,15 @@
 {
   "schema_version": "1",
-  "conversation_id": "d069d0e9a62d4c9a952da2997227709c",
+  "conversation_id": "7fa1f0d3341844529a7a926f7b03963c",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-08T21:50:24.537543Z",
-  "ended_at": "2026-12-08T21:50:38.290619Z",
+  "started_at": "2026-12-09T09:14:28.908553Z",
+  "ended_at": "2026-12-09T09:14:45.347458Z",
   "language": "es",
   "ticket": {
-    "ticket_id": "TKT-F8GRU2",
-    "order_number": "NG-468590",
+    "ticket_id": "TKT-7723JG",
+    "order_number": "NG-537005",
     "description": "La mochila llegó con el cierre roto.",
     "category": "damaged_item",
     "urgency": "low",
@@ -17,7 +17,7 @@
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-468590",
+    "order_number": "NG-537005",
     "description": "La mochila llegó con el cierre roto.",
     "category": "damaged_item",
     "urgency": "low",
@@ -29,7 +29,14 @@
     {
       "turn": 1,
       "field": "order_number",
-      "proposed": "NG-468590",
+      "proposed": "NG-537005",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "order_number",
+      "proposed": "NG-537005",
       "accepted": true,
       "reason_code": null
     },
@@ -48,6 +55,20 @@
       "reason_code": null
     },
     {
+      "turn": 3,
+      "field": "urgency",
+      "proposed": "medium",
+      "accepted": false,
+      "reason_code": "not_stated"
+    },
+    {
+      "turn": 5,
+      "field": "description",
+      "proposed": "La mochila llegó con el cierre roto.",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
       "turn": 5,
       "field": "category",
       "proposed": "damaged_item",
@@ -57,7 +78,7 @@
     {
       "turn": 5,
       "field": "urgency",
-      "proposed": "low",
+      "proposed": "baja",
       "accepted": true,
       "reason_code": null
     }
@@ -71,7 +92,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-08T21:50:24.537582Z",
+      "at": "2026-12-09T09:14:28.908648Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -79,8 +100,8 @@
     {
       "index": 1,
       "role": "customer",
-      "text": "Mi número de pedido es NG-468590.",
-      "at": "2026-12-08T21:50:24.554405Z",
+      "text": "Mi número de pedido es NG-537005.",
+      "at": "2026-12-09T09:14:28.930261Z",
       "latency_ms": null,
       "stt": null,
       "language": "es"
@@ -88,9 +109,9 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "¿Me puede decir qué problema tuvo con su pedido y cuán urgente es?",
-      "at": "2026-12-08T21:50:27.621985Z",
-      "latency_ms": 3068,
+      "text": "¿Me puede decir qué problema ocurrió con su pedido?",
+      "at": "2026-12-09T09:14:31.875275Z",
+      "latency_ms": 2945,
       "stt": null,
       "language": "es"
     },
@@ -98,7 +119,7 @@
       "index": 3,
       "role": "customer",
       "text": "La mochila llegó con el cierre roto.",
-      "at": "2026-12-08T21:50:29.206613Z",
+      "at": "2026-12-09T09:14:33.496984Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.857502105251668,
@@ -110,9 +131,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "¿Cuán urgente es este problema? Por ejemplo, ¿es un problema grave o puede esperar?",
-      "at": "2026-12-08T21:50:32.982735Z",
-      "latency_ms": 3776,
+      "text": "¿Cuán urgente es este problema? Por favor, indíquelo como \"urgencia baja\", \"urgencia media\", \"urgencia alta\" o \"urgencia crítica\".",
+      "at": "2026-12-09T09:14:38.802081Z",
+      "latency_ms": 5305,
       "stt": null,
       "language": "es"
     },
@@ -120,7 +141,7 @@
       "index": 5,
       "role": "customer",
       "text": "es un artículo dañado y la urgencia es baja.",
-      "at": "2026-12-08T21:50:34.638888Z",
+      "at": "2026-12-09T09:14:40.578805Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.86055583391453,
@@ -132,9 +153,9 @@
     {
       "index": 6,
       "role": "agent",
-      "text": "Le leo su ticket. Pedido NG-468590. Lo que pasó: \"La mochila llegó con el cierre roto.\" Lo he registrado como un artículo dañado, con urgencia baja. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.",
-      "at": "2026-12-08T21:50:36.810256Z",
-      "latency_ms": 2171,
+      "text": "Le leo su ticket. Pedido NG-537005. Lo que pasó: \"La mochila llegó con el cierre roto.\" Lo he registrado como un artículo dañado, con urgencia baja. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.",
+      "at": "2026-12-09T09:14:43.626074Z",
+      "latency_ms": 3047,
       "stt": null,
       "language": "es"
     },
@@ -142,7 +163,7 @@
       "index": 7,
       "role": "customer",
       "text": "Sí, es correcto.",
-      "at": "2026-12-08T21:50:38.289342Z",
+      "at": "2026-12-09T09:14:45.346301Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.676090660272926,
@@ -154,24 +175,24 @@
     {
       "index": 8,
       "role": "agent",
-      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-F8GRU2, es decir, T K T, F 8 G R U 2. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
-      "at": "2026-12-08T21:50:38.290512Z",
+      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-7723JG, es decir, T K T, 7 7 2 3 J G. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
+      "at": "2026-12-09T09:14:45.347339Z",
       "latency_ms": 1,
       "stt": null,
       "language": "es"
     }
   ],
   "summary": {
-    "summary": "The customer reported that their backpack arrived with a broken zipper. The conversation ended with the customer confirming the ticket submission.",
+    "summary": "The customer reported that their backpack arrived with a broken zipper. The conversation concluded with the customer confirming the ticket submission.",
     "key_points": [
-      "Order number: NG-468590",
-      "What happened: La mochila llegó con el cierre roto.",
-      "Kind of problem: damaged item",
-      "Urgency: low",
-      "Ticket number: TKT-F8GRU2"
+      "Order number: NG-537005",
+      "What happened: The backpack arrived with a broken zipper",
+      "Kind of problem: Damaged item",
+      "Urgency: Low",
+      "Ticket number: TKT-7723JG"
     ],
-    "customer_goal": "The customer wanted to report a damaged item and have a ticket created.",
-    "next_action": "The support team should follow up with the customer to confirm the resolution and provide further assistance if needed.",
+    "customer_goal": "The customer wants to report a damaged item and have a ticket created.",
+    "next_action": "The support team should follow up with the customer to provide further assistance or updates on the ticket.",
     "generated_by": "llm"
   },
   "summary_error": null,

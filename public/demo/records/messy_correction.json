@@ -1,14 +1,14 @@
 {
   "schema_version": "1",
-  "conversation_id": "7122356dbbf74d4bbefc11f6fb911698",
+  "conversation_id": "bcc361e765c0450d9db3b8118519ae54",
   "channel": "voice",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-07T14:34:54.923252Z",
-  "ended_at": "2026-12-07T14:35:21.151824Z",
+  "started_at": "2026-12-09T08:58:20.315057Z",
+  "ended_at": "2026-12-09T08:58:38.753401Z",
   "language": "en",
   "ticket": {
-    "ticket_id": "TKT-HGXHG6",
+    "ticket_id": "TKT-UX8V6P",
     "order_number": "NG-123457",
     "description": "My hiking boots came in the wrong size, so it is a wrong item.",
     "category": "damaged_item",
@@ -36,7 +36,7 @@
     {
       "turn": 3,
       "field": "order_number",
-      "proposed": "ng123457",
+      "proposed": "NG123457",
       "accepted": true,
       "reason_code": null
     },
@@ -85,7 +85,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-07T14:34:54.923308Z",
+      "at": "2026-12-09T08:58:20.315894Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -94,7 +94,7 @@
       "index": 1,
       "role": "customer",
       "text": "My order number is NG12345.",
-      "at": "2026-12-07T14:34:57.284044Z",
+      "at": "2026-12-09T08:58:22.090413Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.7016938599326747,
@@ -106,9 +106,9 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "I apologize for the confusion. Could you please provide your order number again, making sure it's in the format NG- followed by 6 digits, like NG-123456?",
-      "at": "2026-12-07T14:35:01.935297Z",
-      "latency_ms": 4651,
+      "text": "I noticed that the order number is missing the sixth digit. Could you please provide the full order number?",
+      "at": "2026-12-09T08:58:25.320119Z",
+      "latency_ms": 3230,
       "stt": null,
       "language": "en"
     },
@@ -116,7 +116,7 @@
       "index": 3,
       "role": "customer",
       "text": "Sorry, it is ng123457. My hiking boots came in the wrong size, so it is a wrong item. High urgency.",
-      "at": "2026-12-07T14:35:05.094625Z",
+      "at": "2026-12-09T08:58:26.503911Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.7716566482242697,
@@ -129,8 +129,8 @@
       "index": 4,
       "role": "agent",
       "text": "Let me read your ticket back. Order NG-123457. What happened: \"My hiking boots came in the wrong size, so it is a wrong item.\" I've put it down as a wrong item, with high urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-07T14:35:09.505864Z",
-      "latency_ms": 4411,
+      "at": "2026-12-09T08:58:30.443413Z",
+      "latency_ms": 3940,
       "stt": null,
       "language": "en"
     },
@@ -138,7 +138,7 @@
       "index": 5,
       "role": "customer",
       "text": "Actually, it's a damaged item, not a wrong item. The urgency is medium, not high.",
-      "at": "2026-12-07T14:35:13.319160Z",
+      "at": "2026-12-09T08:58:33.142785Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.8257449829422069,
@@ -151,8 +151,8 @@
       "index": 6,
       "role": "agent",
       "text": "Let me read your ticket back. Order NG-123457. What happened: \"My hiking boots came in the wrong size, so it is a wrong item.\" I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-07T14:35:16.662659Z",
-      "latency_ms": 3343,
+      "at": "2026-12-09T08:58:35.434585Z",
+      "latency_ms": 2292,
       "stt": null,
       "language": "en"
     },
@@ -160,7 +160,7 @@
       "index": 7,
       "role": "customer",
       "text": "Yes, that is right.",
-      "at": "2026-12-07T14:35:19.846737Z",
+      "at": "2026-12-09T08:58:37.678874Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.6340911394629832,
@@ -172,23 +172,23 @@
     {
       "index": 8,
       "role": "agent",
-      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-HGXHG6, that's T K T, H G X H G 6. Our support team will follow up. Goodbye!",
-      "at": "2026-12-07T14:35:19.847890Z",
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-UX8V6P, that's T K T, U X 8 V 6 P. Our support team will follow up. Goodbye!",
+      "at": "2026-12-09T08:58:37.679889Z",
       "latency_ms": 1,
       "stt": null,
       "language": "en"
     }
   ],
   "summary": {
-    "summary": "The customer reported that their hiking boots arrived in the wrong size, which they considered a wrong item. The conversation ended with the ticket submitted after the customer corrected the issue to a damaged item and adjusted the urgency to medium.",
+    "summary": "The customer reported that their hiking boots arrived in the wrong size, which they initially described as a wrong item but later corrected to a damaged item. The ticket was submitted with the correct details.",
     "key_points": [
       "Order number: NG-123457",
-      "What happened: Hiking boots arrived in the wrong size, initially reported as a wrong item but corrected to a damaged item",
-      "Kind of problem: Damaged item",
-      "Urgency: Medium",
-      "Ticket number: TKT-HGXHG6"
+      "What happened: damaged item",
+      "Kind of problem: damaged item",
+      "Urgency: medium",
+      "Ticket number: TKT-UX8V6P"
     ],
-    "customer_goal": "The customer wanted to report an issue with their hiking boots arriving in the wrong size.",
+    "customer_goal": "The customer wants to report that their hiking boots arrived damaged.",
     "next_action": "The support team should follow up on the submitted ticket to resolve the damaged item issue.",
     "generated_by": "llm"
   },
@@ -196,7 +196,7 @@
   "errors": [],
   "metadata": {
     "app_version": "0.1.0",
-    "prompt_version": "intake-v6",
+    "prompt_version": "intake-v8",
     "models": {
       "chat": "qwen3:8b",
       "summary": "qwen3:8b",

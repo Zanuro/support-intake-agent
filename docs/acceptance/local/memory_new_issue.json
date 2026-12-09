@@ -1,16 +1,16 @@
 [
   {
     "schema_version": "1",
-    "conversation_id": "e6b96ff142884e949e2d2d5c83074ab7",
+    "conversation_id": "8dac5fb432514bb2900ae44db7a3bb89",
     "channel": "text",
     "status": "complete",
     "close_reason": "confirmed",
-    "started_at": "2026-12-08T21:49:35.388404Z",
-    "ended_at": "2026-12-08T21:49:38.181285Z",
+    "started_at": "2026-12-09T09:13:38.189360Z",
+    "ended_at": "2026-12-09T09:13:41.109177Z",
     "language": "en",
     "ticket": {
-      "ticket_id": "TKT-H5XXDX",
-      "order_number": "NG-356491",
+      "ticket_id": "TKT-6MG7DG",
+      "order_number": "NG-231879",
       "description": "my headlamp arrived broken",
       "category": "damaged_item",
       "urgency": "low",
@@ -18,7 +18,7 @@
       "contact_email": null
     },
     "draft": {
-      "order_number": "NG-356491",
+      "order_number": "NG-231879",
       "description": "my headlamp arrived broken",
       "category": "damaged_item",
       "urgency": "low",
@@ -30,7 +30,7 @@
       {
         "turn": 1,
         "field": "order_number",
-        "proposed": "NG-356491",
+        "proposed": "NG-231879",
         "accepted": true,
         "reason_code": null
       },
@@ -65,7 +65,7 @@
         "index": 0,
         "role": "agent",
         "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-        "at": "2026-12-08T21:49:35.388486Z",
+        "at": "2026-12-09T09:13:38.189441Z",
         "latency_ms": null,
         "stt": null,
         "language": "en"
@@ -73,8 +73,8 @@
       {
         "index": 1,
         "role": "customer",
-        "text": "Hi, order NG-356491: my headlamp arrived broken. Damaged item, low urgency.",
-        "at": "2026-12-08T21:49:35.407469Z",
+        "text": "Hi, order NG-231879: my headlamp arrived broken. Damaged item, low urgency.",
+        "at": "2026-12-09T09:13:38.207375Z",
         "latency_ms": null,
         "stt": null,
         "language": "en"
@@ -82,9 +82,9 @@
       {
         "index": 2,
         "role": "agent",
-        "text": "Let me read your ticket back. Order NG-356491. What happened: \"my headlamp arrived broken\". I've put it down as a damaged item, with low urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-        "at": "2026-12-08T21:49:38.154915Z",
-        "latency_ms": 2747,
+        "text": "Let me read your ticket back. Order NG-231879. What happened: \"my headlamp arrived broken\". I've put it down as a damaged item, with low urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+        "at": "2026-12-09T09:13:41.078391Z",
+        "latency_ms": 2871,
         "stt": null,
         "language": "en"
       },
@@ -92,7 +92,7 @@
         "index": 3,
         "role": "customer",
         "text": "yes",
-        "at": "2026-12-08T21:49:38.180810Z",
+        "at": "2026-12-09T09:13:41.108670Z",
         "latency_ms": null,
         "stt": null,
         "language": null
@@ -100,24 +100,24 @@
       {
         "index": 4,
         "role": "agent",
-        "text": "Thank you, your ticket is submitted. Your ticket number is TKT-H5XXDX, that's T K T, H 5 X X D X. Our support team will follow up. Goodbye!",
-        "at": "2026-12-08T21:49:38.181151Z",
+        "text": "Thank you, your ticket is submitted. Your ticket number is TKT-6MG7DG, that's T K T, 6 M G 7 D G. Our support team will follow up. Goodbye!",
+        "at": "2026-12-09T09:13:41.109067Z",
         "latency_ms": 0,
         "stt": null,
         "language": "en"
       }
     ],
     "summary": {
-      "summary": "The customer reported that their headlamp arrived broken and confirmed the ticket submission. The support agent provided the ticket number and assured the customer that the support team will follow up.",
+      "summary": "The customer reported that their headlamp arrived broken, and the ticket was confirmed and submitted.",
       "key_points": [
-        "Order number: NG-356491",
+        "Order number: NG-231879",
         "What happened: headlamp arrived broken",
         "Kind of problem: damaged item",
         "Urgency: low",
-        "Ticket number: TKT-H5XXDX"
+        "Ticket number: TKT-6MG7DG"
       ],
       "customer_goal": "The customer wanted to report a damaged item and have a ticket submitted.",
-      "next_action": "The support team should follow up with the customer regarding the damaged headlamp and provide further assistance as needed.",
+      "next_action": "The support team should follow up on the submitted ticket and provide further assistance as needed.",
       "generated_by": "llm"
     },
     "summary_error": null,
@@ -141,16 +141,16 @@
   },
   {
     "schema_version": "1",
-    "conversation_id": "6aca6a17fe1c463581408389f2408283",
+    "conversation_id": "6bded26788664c71883194cfdca11a31",
     "channel": "text",
     "status": "complete",
     "close_reason": "confirmed",
-    "started_at": "2026-12-08T21:49:45.038357Z",
-    "ended_at": "2026-12-08T21:49:53.937986Z",
+    "started_at": "2026-12-09T09:13:47.452056Z",
+    "ended_at": "2026-12-09T09:13:56.579423Z",
     "language": "en",
     "ticket": {
-      "ticket_id": "TKT-353Y33",
-      "order_number": "NG-356491",
+      "ticket_id": "TKT-6PVYD7",
+      "order_number": "NG-231879",
       "description": "I was charged twice for it.",
       "category": "billing",
       "urgency": "medium",
@@ -158,7 +158,7 @@
       "contact_email": null
     },
     "draft": {
-      "order_number": "NG-356491",
+      "order_number": "NG-231879",
       "description": "I was charged twice for it.",
       "category": "billing",
       "urgency": "medium",
@@ -170,14 +170,14 @@
       {
         "turn": 1,
         "field": "order_number",
-        "proposed": "NG-356491",
+        "proposed": "NG-231879",
         "accepted": true,
         "reason_code": null
       },
       {
         "turn": 3,
         "field": "order_number",
-        "proposed": "NG-356491",
+        "proposed": "NG-231879",
         "accepted": true,
         "reason_code": null
       },
@@ -221,11 +221,11 @@
     "recall": {
       "contacts": [
         {
-          "conversation_id": "e6b96ff142884e949e2d2d5c83074ab7",
-          "closed_at": "2026-12-08T21:49:38.181285Z",
+          "conversation_id": "8dac5fb432514bb2900ae44db7a3bb89",
+          "closed_at": "2026-12-09T09:13:41.109177Z",
           "status": "complete",
           "close_reason": "confirmed",
-          "ticket_id": "TKT-H5XXDX",
+          "ticket_id": "TKT-6MG7DG",
           "category": "damaged_item",
           "urgency": "low",
           "issue": "my headlamp arrived broken",
@@ -245,7 +245,7 @@
         "index": 0,
         "role": "agent",
         "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-        "at": "2026-12-08T21:49:45.038427Z",
+        "at": "2026-12-09T09:13:47.452128Z",
         "latency_ms": null,
         "stt": null,
         "language": "en"
@@ -253,8 +253,8 @@
       {
         "index": 1,
         "role": "customer",
-        "text": "Hello, my order is NG-356491.",
-        "at": "2026-12-08T21:49:45.056552Z",
+        "text": "Hello, my order is NG-231879.",
+        "at": "2026-12-09T09:13:47.468951Z",
         "latency_ms": null,
         "stt": null,
         "language": "en"
@@ -262,9 +262,9 @@
       {
         "index": 2,
         "role": "agent",
-        "text": "I see you contacted us earlier today about a damaged item: ticket TKT-H5XXDX. Is this about the same issue, or something new?",
-        "at": "2026-12-08T21:49:47.804830Z",
-        "latency_ms": 2748,
+        "text": "I see you contacted us earlier today about a damaged item: ticket TKT-6MG7DG. Is this about the same issue, or something new?",
+        "at": "2026-12-09T09:13:50.313352Z",
+        "latency_ms": 2844,
         "stt": null,
         "language": "en"
       },
@@ -272,7 +272,7 @@
         "index": 3,
         "role": "customer",
         "text": "No, it's a new problem: I was charged twice for it.",
-        "at": "2026-12-08T21:49:47.836331Z",
+        "at": "2026-12-09T09:13:50.341372Z",
         "latency_ms": null,
         "stt": null,
         "language": "en"
@@ -280,9 +280,9 @@
       {
         "index": 4,
         "role": "agent",
-        "text": "Could you let me know how urgent this is?",
-        "at": "2026-12-08T21:49:51.790104Z",
-        "latency_ms": 3954,
+        "text": "Could you tell me how urgent this issue is?",
+        "at": "2026-12-09T09:13:54.368515Z",
+        "latency_ms": 4027,
         "stt": null,
         "language": "en"
       },
@@ -290,7 +290,7 @@
         "index": 5,
         "role": "customer",
         "text": "billing, medium urgency",
-        "at": "2026-12-08T21:49:51.817453Z",
+        "at": "2026-12-09T09:13:54.415385Z",
         "latency_ms": null,
         "stt": null,
         "language": "en"
@@ -298,9 +298,9 @@
       {
         "index": 6,
         "role": "agent",
-        "text": "Let me read your ticket back. Order NG-356491. What happened: \"I was charged twice for it.\" I've put it down as a billing problem, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-        "at": "2026-12-08T21:49:53.906110Z",
-        "latency_ms": 2089,
+        "text": "Let me read your ticket back. Order NG-231879. What happened: \"I was charged twice for it.\" I've put it down as a billing problem, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+        "at": "2026-12-09T09:13:56.560247Z",
+        "latency_ms": 2145,
         "stt": null,
         "language": "en"
       },
@@ -308,7 +308,7 @@
         "index": 7,
         "role": "customer",
         "text": "yes",
-        "at": "2026-12-08T21:49:53.936287Z",
+        "at": "2026-12-09T09:13:56.578141Z",
         "latency_ms": null,
         "stt": null,
         "language": null
@@ -316,24 +316,24 @@
       {
         "index": 8,
         "role": "agent",
-        "text": "Thank you, your ticket is submitted. Your ticket number is TKT-353Y33, that's T K T, 3 5 3 Y 3 3. Our support team will follow up. Goodbye!",
-        "at": "2026-12-08T21:49:53.936816Z",
-        "latency_ms": 1,
+        "text": "Thank you, your ticket is submitted. Your ticket number is TKT-6PVYD7, that's T K T, 6 P V Y D 7. Our support team will follow up. Goodbye!",
+        "at": "2026-12-09T09:13:56.578462Z",
+        "latency_ms": 0,
         "stt": null,
         "language": "en"
       }
     ],
     "summary": {
-      "summary": "The customer reported being charged twice for their order and confirmed the ticket submission. The support agent created ticket TKT-353Y33 for the billing issue.",
+      "summary": "The customer reported being charged twice for their order and confirmed the ticket submission. The support agent submitted ticket TKT-6PVYD7 for the billing issue.",
       "key_points": [
-        "Order number: NG-356491",
-        "What happened: I was charged twice for it.",
+        "Order number: NG-231879",
+        "What happened: I was charged twice for it",
         "Kind of problem: billing",
         "Urgency: medium",
-        "Ticket number: TKT-353Y33"
+        "Ticket number: TKT-6PVYD7"
       ],
       "customer_goal": "The customer wants to resolve the issue of being charged twice for their order.",
-      "next_action": "The support team should follow up on the ticket TKT-353Y33 to resolve the billing issue.",
+      "next_action": "The support team should follow up on the submitted ticket to resolve the billing issue.",
       "generated_by": "llm"
     },
     "summary_error": null,

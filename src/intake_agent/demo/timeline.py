@@ -238,6 +238,7 @@ class Segment(BaseModel):
     seconds: float
     audio: Path | None  # None: silence (title card)
     conversation: str  # the conversation's title
+    name: str  # the conversation's name: its own clip, `clips/<name>.mp4` (TASK-070)
     heading: str  # the conversation title, or the speaker
     lines: list[str]  # what the conversation shows, or the wrapped caption
     panel: Panel | None
@@ -251,6 +252,7 @@ def conversation_segments(
     title: str,
     shows: Sequence[str],
     label: str,
+    name: str,
 ) -> list[Segment]:
     """The title card, then each turn timed to its audio (`durations`: seconds per audio file,
     measured at the edge). Raises UnpairedAudioError for audio without a measured length."""
@@ -260,6 +262,7 @@ def conversation_segments(
             seconds=TITLE_SECONDS,
             audio=None,
             conversation=title,
+            name=name,
             heading=title,
             lines=list(shows),
             panel=None,
@@ -275,6 +278,7 @@ def conversation_segments(
                 seconds=beat_seconds(durations[beat.audio], pause_s=PAUSE_S, frame_s=FRAME_S),
                 audio=beat.audio,
                 conversation=title,
+                name=name,
                 heading=beat.speaker,
                 lines=wrap_caption(beat.text, width=CAPTION_CHARS, max_lines=CAPTION_LINES),
                 panel=beat.panel,

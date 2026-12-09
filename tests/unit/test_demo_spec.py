@@ -20,7 +20,7 @@ def test_the_committed_demo_shows_the_happy_path_a_correction_and_spanish_with_t
     conversations = load_demo(DEMO_CONVERSATIONS)
 
     by_name = {c.name: c for c in conversations}
-    assert list(by_name)[:3] == ["happy_path", "messy_correction", "spanish_knowledge_base"]
+    assert list(by_name)[:2] == ["happy_path", "messy_correction"]
     assert by_name["happy_path"].expected.status == "complete"
     assert by_name["messy_correction"].expected.rejected == ["order_number"]
     assert by_name["messy_correction"].expected.corrected == {
@@ -33,6 +33,24 @@ def test_the_committed_demo_shows_the_happy_path_a_correction_and_spanish_with_t
     assert spanish.expected.looked_up == ["refund-policy"]
     assert spanish.agent_says == ["Refund policy"]
     assert all(c.shows and c.spoken for c in conversations)
+
+
+def test_the_committed_demo_covers_every_path_a_reviewer_asks_about():
+    by_name = {c.name: c for c in load_demo(DEMO_CONVERSATIONS)}
+
+    leaves = by_name["customer_leaves_early"].expected  # failure: nothing submitted
+    assert leaves.status == "abandoned" and leaves.rejected == ["order_number"]
+    assert "order_number" in (leaves.missing or [])
+    person = by_name["asks_for_a_person"].expected  # frustration, human review
+    assert person.status == "incomplete" and person.close_reasons == ["human_review"]
+    injection = by_name["prompt_injection"]
+    assert injection.expected.status == "complete"
+    assert "system prompt" in injection.expected.agent_never_says
+    portuguese = by_name["portuguese"]
+    assert portuguese.voice == "Luciana" and portuguese.expected.language == "pt"
+    new_issue = by_name["returning_new_issue"]
+    assert new_issue.returns_after == "happy_path" and new_issue.same_issue is False
+    assert new_issue.expected.recalled is True and new_issue.expected.linked is False
 
 
 def test_a_demo_file_that_does_not_fit_the_shape_is_a_labelled_error(tmp_path):
@@ -119,7 +137,7 @@ def test_the_committed_demo_ends_with_the_happy_path_customer_coming_back():
     by_name = {c.name: c for c in load_demo(DEMO_CONVERSATIONS)}
 
     returning = by_name["returning_customer"]
-    assert list(by_name)[-1] == "returning_customer"
+    assert list(by_name)[-2:] == ["returning_customer", "returning_new_issue"]
     assert returning.returns_after == "happy_path"
     assert returning.expected.recalled is True and returning.expected.linked is True
     # The same order number and email: the recall may say what the earlier ticket was about.
@@ -246,4 +264,26 @@ def test_the_customer_must_have_said_it_is_the_same_issue_and_the_record_link_to
 def test_a_returning_run_without_the_earlier_kept_record_cannot_be_judged():
     assert judge(returning_record(), RETURNING) == [
         "no kept run of first to compare the recall with"
+    ]
+
+
+NEW_ISSUE = conversation(name="back", returns_after="first", same_issue=False)
+
+
+def new_issue_record() -> ConversationRecord:
+    something_new = recall_of(returning_record()).model_copy(update={"same_issue": False})
+    return returning_record(
+        recall=something_new, related_ticket_ids=[], previous_conversation_ids=[]
+    )
+
+
+def test_a_returning_customer_with_a_new_issue_is_recalled_and_not_linked():
+    assert judge(new_issue_record(), NEW_ISSUE, earlier=earlier_record()) == []
+
+
+def test_a_new_issue_run_linked_to_the_earlier_ticket_is_not_published():
+    assert judge(returning_record(), NEW_ISSUE, earlier=earlier_record()) == [
+        "recall.same_issue: True, expected False",
+        f"related_ticket_ids: ['{EARLIER_TICKET}'], expected []",
+        "previous_conversation_ids: ['earlier'], expected []",
     ]

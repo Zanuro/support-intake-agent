@@ -53,7 +53,7 @@ _MARKERS: dict[Language, frozenset[str]] = {
         "fogareiro barraca sim correto cobrado vezes quanto tempo tamanho mandaram "
         # TASK-075: "Oi, vocês enviam…?", "a lanterna chegou quebrada, item danificado"
         "oi voces vcs enviam veio quebrada quebrado quebrou danificado danificada rasgada "
-        "rasgado amassado amassada baixa lanterna mochila"
+        "rasgado amassado amassada baixa lanterna"
     ),
 }
 # Matched with accents: unaccented, these words belong to another language too.
@@ -67,7 +67,9 @@ _ACCENTED_MARKERS: dict[Language, frozenset[str]] = {
 _FOREIGN_MARKERS: frozenset[str] = _words(
     "bonjour merci je j est les une des du ma mon mes commande arrivee pas avec pour vous nous "
     "sont tres oui non endommage endommagee dechiree moyenne urgence aujourd hui demain "
-    "guten tag danke ich bin ist nicht und meine bestellung kaputt dringend"
+    "le et aussi voudrais remboursement sil plait cassee sac "
+    "guten tag danke ich bin ist nicht und meine bestellung kaputt dringend "
+    "buongiorno ciao grazie il mio ordine arrivato rotto ho domanda sul"
 )
 _ACCENT_CUES: dict[Language, str] = {Language.ES: "ñ¿¡", Language.PT: "ãõç"}
 ACCENT_CUE_WEIGHT = 2
@@ -111,7 +113,7 @@ def detect_language(text: str) -> Language | None:
     ranked = sorted(((_score(lowered, lang), lang) for lang in Language), reverse=True)
     (best, language), (runner_up, _) = ranked[0], ranked[1]
     foreign = sum(1 for word in _WORD.findall(lowered) if _plain(word) in _FOREIGN_MARKERS)
-    if foreign > best:
+    if foreign and foreign >= best:
         return None
     threshold = 1 if len(_WORD.findall(lowered)) >= 4 else MIN_SCORE
     if best >= threshold and best - runner_up >= threshold:

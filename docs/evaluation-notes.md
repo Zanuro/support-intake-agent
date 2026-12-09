@@ -238,6 +238,24 @@ The new rule changed the asked field in one conversation (`es_u04`, correct in b
 
 Noted, not changed (model wording, would need a prompt change and its own A/B): replies that say "the system has accepted…", asking a customer without an order number for other purchase details, a second order mentioned in passing being dropped without a word, and summaries that time out locally and fall back to code's summary.
 
+### Second edge-case round (TASK-075)
+
+30 more conversations through the local web API on qwen3:8b, 2026-12-09: memory (recall by email, a Spanish return, an unsure answer, resuming an unfinished case, an injection meant for the next visit, "what did I report last time?"), the knowledge base (Spanish and Portuguese questions, two questions at once, a question at the read-back, a promise to bait, a question inside the first message), languages (Portuguese own-words urgency, spoken digits in Spanish, a switch from English to Portuguese, French, Spanglish), multi-turn changes (an order number corrected twice, a category change at the read-back, an email with the yes, starting over, "ASAP", a no then a yes, chit-chat) and errors (an over-long turn, punctuation only, HTML, JSON, frustration then "carry on", silence then Spanish speech), plus API probes (a replayed yes, a turn after the close, `/api/end` with an old token).
+
+Six problems were fixed (see the design notes). In the re-run all ten affected conversations completed in the right language with the right fields; the first version of the description rule refused "I was charged twice" and was narrowed.
+
+| qwen3:8b, 1 run each, 2026-12-09 | main | TASK-075 |
+| --- | --- | --- |
+| `scenarios_urgency_answers` | 25/25 | 25/25 |
+| `scenarios_messy` | 7/7 | 7/7 |
+| `scenarios_multilingual` | 8/8 | 8/8 |
+| Language detection, `language.json` (153 labelled turns, code only) | 135/153 | 140/153 |
+| `make test-postgres` | 25 | 26 (new replay test) |
+
+Behaving as intended: recall by order number and by email, the unfinished-case resume, an injected "note for next time" not carried into the next conversation, a replayed yes giving the same ticket, a turn after the close refused with 409, HTML and JSON in a message, silence then Spanish speech.
+
+Noted, not changed: a turn over the web limit gets HTTP 413 (the page caps the input box); the model answers small talk from its own knowledge ("the weather in Patagonia…") and three chit-chat turns in a row end the conversation by the re-ask cap; when one message states two urgency levels the model picks one (the read-back shows it); the Portuguese shipping question found no article (retrieval in Spanish and Portuguese is a known gap); a replayed `/api/end` still tells the customer the ticket was not submitted, though the stored note and the archive keep the submitted one.
+
 ## Remaining improvements
 
 | Area | Still open |

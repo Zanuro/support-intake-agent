@@ -109,7 +109,28 @@ def review_answer(text: str) -> bool | None:
         "keep going",
     }:
         return False
+    # A no followed by more words ("no, just finish the ticket", "não, pode continuar"; TASK-075).
+    # A request for a person is read first (`review_intent`), so "no, I want a human" never
+    # reaches this.
+    if phrase_key(re.split(r"[,.!;:]", text, maxsplit=1)[0]) in _DECLINE_OPENERS:
+        return False
     return None
+
+
+_DECLINE_OPENERS = frozenset(
+    {
+        "no",
+        "nope",
+        "nah",
+        "no thanks",
+        "no thank you",
+        "no gracias",
+        "nao",
+        "nao obrigado",
+        "nao obrigada",
+        "no no",
+    }
+)
 
 
 def review_reference(conversation_id: str) -> str:

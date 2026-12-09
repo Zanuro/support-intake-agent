@@ -13,6 +13,7 @@ from intake_agent.domain.fields import (
     SPECS_BY_NAME,
     Category,
     FieldName,
+    InvalidFieldValueError,
     ReasonCode,
     answered_category,
     answered_urgency,
@@ -20,6 +21,7 @@ from intake_agent.domain.fields import (
     declared_urgency,
     manipulates_urgency,
     mentions_urgency,
+    normalise_description,
     phrase_key,
     prefixed_orders,
 )
@@ -34,6 +36,49 @@ from intake_agent.domain.utterances import (
     is_clear_yes,
     is_plain_yes,
     stated_values,
+)
+
+# Words too common to show that two sentences are about the same thing.
+_SMALL_WORDS = frozenset(
+    [
+        "a",
+        "an",
+        "the",
+        "my",
+        "i",
+        "it",
+        "is",
+        "was",
+        "with",
+        "of",
+        "to",
+        "and",
+        "on",
+        "in",
+        "el",
+        "la",
+        "los",
+        "las",
+        "un",
+        "una",
+        "mi",
+        "es",
+        "con",
+        "de",
+        "y",
+        "en",
+        "o",
+        "os",
+        "as",
+        "um",
+        "uma",
+        "meu",
+        "minha",
+        "e",
+        "com",
+        "do",
+        "da",
+    ]
 )
 
 
@@ -292,7 +337,8 @@ class IntakeState(BaseModel):
         A short answer the synonym table reads as exactly one level keeps the table's level.
         At the read-back, a correction that talks about the urgency in the customer's own words
         ("it's not super urgent, the trip is next month") is trusted the same way (TASK-074): the
-        new read-back asks them to confirm it."""
+        new read-back asks them to confirm it. A message that only names a category is no urgency
+        answer (TASK-075)."""
         if not gives_an_answer(self.utterance) or answered_urgency(self.utterance) is not None:
             # A short answer code reads as one level ("puede esperar", "muy alta"): code's
             # reading stands, a different level from the model is refused as before.
@@ -306,6 +352,10 @@ class IntakeState(BaseModel):
         if FieldName.URGENCY not in self.missing:
             return frozenset()
         about_category = bool(category_mentions(phrase_key(self.utterance)))
+        if about_category and not mentions_urgency(self.utterance):
+            # A category given for the urgency question ("item danificado"): no urgency in it,
+            # so the model's level would be a guess (TASK-075).
+            return frozenset()
         asked = self.asked is FieldName.URGENCY or (
             self.missing == [FieldName.CATEGORY, FieldName.URGENCY] and not about_category
         )
@@ -330,6 +380,8 @@ class IntakeState(BaseModel):
             self.draft.urgency is None and (urgency := answered_urgency(self.utterance))
         ):
             candidates[FieldName.URGENCY] = urgency
+        if (description := self._own_words_description()) is not None:
+            candidates[FieldName.DESCRIPTION] = description
         if stated_category := declared_category(self.utterance):
             candidates[FieldName.CATEGORY] = stated_category
         elif self.draft.category in (None, Category.OTHER) and described_damage(self.utterance):
@@ -337,6 +389,27 @@ class IntakeState(BaseModel):
         elif self.draft.category is None and (category := answered_category(self.utterance)):
             candidates[FieldName.CATEGORY] = category
         return candidates
+
+    def _own_words_description(self) -> str | None:
+        """The customer's message as the description, when the model described the problem from
+        it in other words (refused: not the customer's words) and none is saved yet: "llegó con el
+        pole roto" reworded as "el pole está roto" (TASK-075). Not a question, and only when the
+        message itself passes the description check; the read-back shows it for confirmation."""
+        said = set(phrase_key(self.utterance).split())
+        reworded = any(
+            r.field is FieldName.DESCRIPTION
+            and not r.accepted
+            and r.reason_code is ReasonCode.NOT_FROM_CUSTOMER
+            # Reworded from this message, not from an earlier one: they share content words.
+            and len(said & set(phrase_key(r.proposed).split()) - _SMALL_WORDS) >= 2
+            for r in self.turn_results
+        )
+        if not reworded or self.draft.description is not None or "?" in self.utterance:
+            return None
+        try:
+            return normalise_description(self.utterance)
+        except InvalidFieldValueError:
+            return None
 
     def _stated_changes(self) -> dict[FieldName, str]:
         """Stated values that differ from the draft and count as a change: another order number

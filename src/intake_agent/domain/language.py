@@ -36,7 +36,7 @@ _MARKERS: dict[Language, frozenset[str]] = {
     Language.EN: _words(
         "the my is it its i im ive ill was were and of to with have has had this that please "
         "order number hi hello thanks thank you your arrived received broken high low medium "
-        "wrong item damaged at on in from for but what when sorry would can cant dont did got "
+        "wrong damaged at on in from for but what when sorry would can cant dont did got "
         "just yes yeah really very so an not write english need by be been will which our we "
         "they urgent urgency tent stove boots came"
     ),
@@ -50,14 +50,27 @@ _MARKERS: dict[Language, frozenset[str]] = {
         "o e meu minha meus minhas nao ola obrigado obrigada voce estou muito muita chegou "
         "chegaram recebi ainda preciso dele dela sexta um uma com isso esse essa tambem quero "
         "tenho entao tchau tudo certo pode enviar foi ja na da das ao aos em ate vazando "
-        "fogareiro barraca sim correto cobrado vezes quanto tempo tamanho mandaram"
+        "fogareiro barraca sim correto cobrado vezes quanto tempo tamanho mandaram "
+        # TASK-075: "Oi, vocês enviam…?", "a lanterna chegou quebrada, item danificado"
+        "oi voces vcs enviam veio quebrada quebrado quebrou danificado danificada rasgada "
+        "rasgado amassado amassada baixa lanterna"
     ),
 }
 # Matched with accents: unaccented, these words belong to another language too.
 _ACCENTED_MARKERS: dict[Language, frozenset[str]] = {
     Language.ES: _words("la más"),
-    Language.PT: _words("é à"),
+    Language.PT: _words("é à urgência média"),
 }
+# Languages this app doesn't speak: a turn that reads as one of them is "not sure", so the
+# conversation keeps its language instead of a near neighbour's ("la tente" is not Spanish;
+# TASK-075).
+_FOREIGN_MARKERS: frozenset[str] = _words(
+    "bonjour merci je j est les une des du ma mon mes commande arrivee pas avec pour vous nous "
+    "sont tres oui non endommage endommagee dechiree moyenne urgence aujourd hui demain "
+    "le et aussi voudrais remboursement sil plait cassee sac "
+    "guten tag danke ich bin ist nicht und meine bestellung kaputt dringend "
+    "buongiorno ciao grazie il mio ordine arrivato rotto ho domanda sul"
+)
 _ACCENT_CUES: dict[Language, str] = {Language.ES: "ñ¿¡", Language.PT: "ãõç"}
 ACCENT_CUE_WEIGHT = 2
 MIN_SCORE = 2  # marker hits a language needs before a turn is called for it
@@ -99,6 +112,9 @@ def detect_language(text: str) -> Language | None:
         return Language.ES
     ranked = sorted(((_score(lowered, lang), lang) for lang in Language), reverse=True)
     (best, language), (runner_up, _) = ranked[0], ranked[1]
+    foreign = sum(1 for word in _WORD.findall(lowered) if _plain(word) in _FOREIGN_MARKERS)
+    if foreign and foreign >= best:
+        return None
     threshold = 1 if len(_WORD.findall(lowered)) >= 4 else MIN_SCORE
     if best >= threshold and best - runner_up >= threshold:
         return language

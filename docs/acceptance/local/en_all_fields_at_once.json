@@ -1,15 +1,15 @@
 {
   "schema_version": "1",
-  "conversation_id": "5eafe929455c4ec283c8069825e885c8",
+  "conversation_id": "a7c971b595a5448dab3fd19e5200f028",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-08T21:45:59.349868Z",
-  "ended_at": "2026-12-08T21:46:02.097074Z",
+  "started_at": "2026-12-09T09:09:46.990929Z",
+  "ended_at": "2026-12-09T09:09:50.460791Z",
   "language": "en",
   "ticket": {
-    "ticket_id": "TKT-P56XQK",
-    "order_number": "NG-288789",
+    "ticket_id": "TKT-VKFMGH",
+    "order_number": "NG-229157",
     "description": "the tent pole snapped the first night I used it",
     "category": "damaged_item",
     "urgency": "high",
@@ -17,7 +17,7 @@
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-288789",
+    "order_number": "NG-229157",
     "description": "the tent pole snapped the first night I used it",
     "category": "damaged_item",
     "urgency": "high",
@@ -29,7 +29,7 @@
     {
       "turn": 1,
       "field": "order_number",
-      "proposed": "NG-288789",
+      "proposed": "NG-229157",
       "accepted": true,
       "reason_code": null
     },
@@ -64,7 +64,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-08T21:45:59.349897Z",
+      "at": "2026-12-09T09:09:46.991001Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -72,8 +72,8 @@
     {
       "index": 1,
       "role": "customer",
-      "text": "Hi, order NG-288789: the tent pole snapped the first night I used it. It's a damaged item and it's high urgency, my trip is on Friday.",
-      "at": "2026-12-08T21:45:59.363971Z",
+      "text": "Hi, order NG-229157: the tent pole snapped the first night I used it. It's a damaged item and it's high urgency, my trip is on Friday.",
+      "at": "2026-12-09T09:09:47.004228Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -81,9 +81,9 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "Let me read your ticket back. Order NG-288789. What happened: \"the tent pole snapped the first night I used it\". I've put it down as a damaged item, with high urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-08T21:46:02.067793Z",
-      "latency_ms": 2704,
+      "text": "Let me read your ticket back. Order NG-229157. What happened: \"the tent pole snapped the first night I used it\". I've put it down as a damaged item, with high urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-09T09:09:50.431238Z",
+      "latency_ms": 3427,
       "stt": null,
       "language": "en"
     },
@@ -91,7 +91,7 @@
       "index": 3,
       "role": "customer",
       "text": "yes",
-      "at": "2026-12-08T21:46:02.095420Z",
+      "at": "2026-12-09T09:09:50.459053Z",
       "latency_ms": null,
       "stt": null,
       "language": null
@@ -99,21 +99,21 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-P56XQK, that's T K T, P 5 6 X Q K. Our support team will follow up. Goodbye!",
-      "at": "2026-12-08T21:46:02.096944Z",
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-VKFMGH, that's T K T, V K F M G H. Our support team will follow up. Goodbye!",
+      "at": "2026-12-09T09:09:50.460649Z",
       "latency_ms": 2,
       "stt": null,
       "language": "en"
     }
   ],
   "summary": {
-    "summary": "The customer reported that the tent pole snapped during the first night of use, resulting in a damaged item. The customer confirmed the ticket details, and the ticket was submitted.",
+    "summary": "The customer reported that the tent pole snapped on the first night of use, resulting in a damaged item. The customer confirmed the ticket details, and the ticket was submitted.",
     "key_points": [
-      "Order number: NG-288789",
+      "Order number: NG-229157",
       "What happened: the tent pole snapped the first night I used it",
       "Kind of problem: damaged item",
       "Urgency: high",
-      "Ticket number: TKT-P56XQK"
+      "Ticket number: TKT-VKFMGH"
     ],
     "customer_goal": "The customer wants the damaged tent pole issue resolved as their trip is on Friday.",
     "next_action": "The support team should follow up with the customer to provide further assistance or updates on the damaged item.",

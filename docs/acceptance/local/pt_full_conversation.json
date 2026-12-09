@@ -1,24 +1,24 @@
 {
   "schema_version": "1",
-  "conversation_id": "e8ebe331ab6b47d1be18c1e4d4040f18",
+  "conversation_id": "6a3808c5314e4224aab40932d78be3b4",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-08T21:48:57.308545Z",
-  "ended_at": "2026-12-08T21:49:03.942652Z",
+  "started_at": "2026-12-09T09:12:48.235277Z",
+  "ended_at": "2026-12-09T09:12:55.973417Z",
   "language": "pt",
   "ticket": {
-    "ticket_id": "TKT-GFKD9F",
-    "order_number": "NG-788617",
-    "description": "meu pedido NG-788617 chegou com a mochila rasgada",
+    "ticket_id": "TKT-KJTXR6",
+    "order_number": "NG-100347",
+    "description": "meu pedido NG-100347 chegou com a mochila rasgada",
     "category": "damaged_item",
     "urgency": "medium",
     "customer_name": null,
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-788617",
-    "description": "meu pedido NG-788617 chegou com a mochila rasgada",
+    "order_number": "NG-100347",
+    "description": "meu pedido NG-100347 chegou com a mochila rasgada",
     "category": "damaged_item",
     "urgency": "medium",
     "customer_name": null,
@@ -29,7 +29,7 @@
     {
       "turn": 1,
       "field": "description",
-      "proposed": "meu pedido NG-788617 chegou com a mochila rasgada",
+      "proposed": "meu pedido NG-100347 chegou com a mochila rasgada",
       "accepted": true,
       "reason_code": null
     },
@@ -43,14 +43,14 @@
     {
       "turn": 1,
       "field": "urgency",
-      "proposed": "medium",
+      "proposed": "high",
       "accepted": false,
       "reason_code": "not_stated"
     },
     {
       "turn": 1,
       "field": "order_number",
-      "proposed": "NG-788617",
+      "proposed": "NG-100347",
       "accepted": true,
       "reason_code": null
     },
@@ -78,7 +78,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-08T21:48:57.308610Z",
+      "at": "2026-12-09T09:12:48.235354Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -86,8 +86,8 @@
     {
       "index": 1,
       "role": "customer",
-      "text": "Olá, meu pedido NG-788617 chegou com a mochila rasgada.",
-      "at": "2026-12-08T21:48:57.326680Z",
+      "text": "Olá, meu pedido NG-100347 chegou com a mochila rasgada.",
+      "at": "2026-12-09T09:12:48.254591Z",
       "latency_ms": null,
       "stt": null,
       "language": "pt"
@@ -95,9 +95,9 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "Qual é a urgência: baixa, média, alta ou crítica?",
-      "at": "2026-12-08T21:49:01.607730Z",
-      "latency_ms": 4281,
+      "text": "Obrigado por reportar o problema. Preciso do número do seu pedido e da urgência do caso. Qual é a urgência: baixa, média, alta ou crítica?",
+      "at": "2026-12-09T09:12:53.477594Z",
+      "latency_ms": 5223,
       "stt": null,
       "language": "pt"
     },
@@ -105,7 +105,7 @@
       "index": 3,
       "role": "customer",
       "text": "É um item danificado, urgência média.",
-      "at": "2026-12-08T21:49:01.640413Z",
+      "at": "2026-12-09T09:12:53.497478Z",
       "latency_ms": null,
       "stt": null,
       "language": "pt"
@@ -113,9 +113,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "Vou ler o seu ticket. Pedido NG-788617. O que aconteceu: \"meu pedido NG-788617 chegou com a mochila rasgada\". Registrei como um item danificado, com urgência média. Está tudo certo? Diga sim e eu envio, ou me diga o que mudar.",
-      "at": "2026-12-08T21:49:03.911683Z",
-      "latency_ms": 2271,
+      "text": "Vou ler o seu ticket. Pedido NG-100347. O que aconteceu: \"meu pedido NG-100347 chegou com a mochila rasgada\". Registrei como um item danificado, com urgência média. Está tudo certo? Diga sim e eu envio, ou me diga o que mudar.",
+      "at": "2026-12-09T09:12:55.941245Z",
+      "latency_ms": 2444,
       "stt": null,
       "language": "pt"
     },
@@ -123,7 +123,7 @@
       "index": 5,
       "role": "customer",
       "text": "sim",
-      "at": "2026-12-08T21:49:03.942032Z",
+      "at": "2026-12-09T09:12:55.972805Z",
       "latency_ms": null,
       "stt": null,
       "language": null
@@ -131,30 +131,30 @@
     {
       "index": 6,
       "role": "agent",
-      "text": "Obrigado, seu ticket foi enviado. O número do seu ticket é TKT-GFKD9F, ou seja, T K T, G F K D 9 F. Nossa equipe de suporte vai entrar em contato. Tchau!",
-      "at": "2026-12-08T21:49:03.942488Z",
+      "text": "Obrigado, seu ticket foi enviado. O número do seu ticket é TKT-KJTXR6, ou seja, T K T, K J T X R 6. Nossa equipe de suporte vai entrar em contato. Tchau!",
+      "at": "2026-12-09T09:12:55.973245Z",
       "latency_ms": 0,
       "stt": null,
       "language": "pt"
     }
   ],
   "summary": {
-    "summary": "The customer reported that their order NG-788617 arrived with a torn backpack. The conversation concluded with the ticket submitted and the customer confirming it.",
+    "summary": "The customer reported that their order NG-100347 arrived with a torn backpack. The conversation ended with the ticket submitted.",
     "key_points": [
-      "Order number: NG-788617",
+      "Order number: NG-100347",
       "What happened: The backpack arrived torn",
       "Kind of problem: Damaged item",
       "Urgency: Medium",
-      "Ticket number: TKT-GFKD9F"
+      "Ticket number: TKT-KJTXR6"
     ],
     "customer_goal": "The customer wants to report a damaged item in their order.",
-    "next_action": "The support team should follow up with the customer to confirm the resolution and ensure the damaged item is addressed.",
+    "next_action": "The support team should follow up with the customer to confirm the resolution and provide further assistance if needed.",
     "generated_by": "llm"
   },
   "summary_error": null,
   "errors": [
     {
-      "at": "2026-12-08T21:49:01.606503Z",
+      "at": "2026-12-09T09:12:53.476779Z",
       "stage": "llm",
       "kind": "correction_saved_by_code",
       "message": "order_number stated by the customer and not saved by the model"

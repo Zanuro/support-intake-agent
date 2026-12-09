@@ -13,7 +13,8 @@ from intake_agent.domain.record import SCHEMA_VERSION, ConversationRecord
 
 SITE = Path(__file__).parents[2] / "public" / "demo"
 RECORDS = SITE / "records"
-MAX_VIDEO_BYTES = 10_000_000
+MAX_VIDEO_BYTES = 15_000_000  # nine conversations since TASK-070
+MAX_CLIP_BYTES = 3_000_000  # one conversation
 CONVERSATIONS = {c.name: c for c in load_demo(DEMO_CONVERSATIONS)}
 
 
@@ -33,9 +34,14 @@ def test_each_record_is_schema_v1_and_shows_what_its_conversation_is_meant_to(na
     returns_after = CONVERSATIONS[name].returns_after
     earlier = stored(returns_after) if returns_after else None  # the published earlier record
 
-    assert record.schema_version == SCHEMA_VERSION
+    # A human-review request is stored as schema 2 (it adds the review fields).
+    review = record.close_reason == "human_review"
+    assert record.schema_version == ("2" if review else SCHEMA_VERSION)
     assert record.channel == "voice" and record.summary is not None
     assert judge(record, CONVERSATIONS[name], earlier) == []
+    if record.status != "complete":  # the failure and human-review paths submit nothing
+        assert record.ticket is None
+        return
     assert record.ticket is not None
     assert record.ticket.model_dump(exclude={"ticket_id"}) == record.draft.model_dump()
     assert record.metadata.models["chat"] == "qwen3:8b"  # recorded on the local stack
@@ -53,6 +59,7 @@ def test_the_page_links_every_record_the_video_and_the_live_chat():
     page = (SITE / "index.html").read_text(encoding="utf-8")
 
     assert all(f'href="records/{name}.json"' in page for name in CONVERSATIONS)
+    assert all(f'src="clips/{name}.mp4"' in page for name in CONVERSATIONS)
     assert f'src="{VIDEO}"' in page and f'poster="{POSTER}"' in page
     assert '<a href="/">' in page
 
@@ -62,6 +69,11 @@ def test_the_committed_video_and_poster_exist_and_the_video_is_small():
 
     assert (SITE / POSTER).stat().st_size > 0
     assert 0 < video.stat().st_size <= MAX_VIDEO_BYTES
+
+
+@pytest.mark.parametrize("name", sorted(CONVERSATIONS))
+def test_each_conversation_has_its_own_small_clip(name):
+    assert 0 < (SITE / "clips" / f"{name}.mp4").stat().st_size <= MAX_CLIP_BYTES
 
 
 def test_the_live_walkthrough_is_committed_small_and_described_on_the_page():

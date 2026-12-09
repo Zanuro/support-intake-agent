@@ -7,7 +7,7 @@
 | [Local](local/README.md) | `make web` on this machine | qwen3:8b on Ollama, faster-whisper small, file memory | **17 of 17 cases passed** |
 | [Live](live/README.md) | [nimbus-intake-demo.vercel.app](https://nimbus-intake-demo.vercel.app) | qwen/qwen3.8-27b on Groq (fallback openai/gpt-oss-20b), Groq Whisper, Neon memory | **5 of 5 cases passed** |
 
-Both runs are from 2026-12-08, on `main` after TASK-068. Each report lists every case with the requirements it covers, the checks, the stored record (JSON) and the full transcript.
+The local run is from 2026-12-09, after TASK-069 and TASK-070; the live run from 2026-12-08, on `main` after TASK-068. Each report lists every case with the requirements it covers, the checks, the stored record (JSON) and the full transcript.
 
 What the cases cover:
 

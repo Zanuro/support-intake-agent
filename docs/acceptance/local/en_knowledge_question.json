@@ -1,24 +1,24 @@
 {
   "schema_version": "1",
-  "conversation_id": "9751fbf513b642df9048a5b1a2c8313d",
+  "conversation_id": "aa9523c41e0d494ba3f7f05b087ac1d0",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-08T21:47:46.674020Z",
-  "ended_at": "2026-12-08T21:47:58.277458Z",
+  "started_at": "2026-12-09T09:11:34.490017Z",
+  "ended_at": "2026-12-09T09:11:46.448996Z",
   "language": "en",
   "ticket": {
-    "ticket_id": "TKT-FT7X3K",
-    "order_number": "NG-988950",
-    "description": "My order NG-988950 arrived with a dented cooking pot.",
+    "ticket_id": "TKT-8XTMRH",
+    "order_number": "NG-433142",
+    "description": "My order NG-433142 arrived with a dented cooking pot.",
     "category": "damaged_item",
     "urgency": "low",
     "customer_name": null,
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-988950",
-    "description": "My order NG-988950 arrived with a dented cooking pot.",
+    "order_number": "NG-433142",
+    "description": "My order NG-433142 arrived with a dented cooking pot.",
     "category": "damaged_item",
     "urgency": "low",
     "customer_name": null,
@@ -29,14 +29,14 @@
     {
       "turn": 3,
       "field": "order_number",
-      "proposed": "NG-988950",
-      "accepted": true,
-      "reason_code": null
+      "proposed": "NG-4333142",
+      "accepted": false,
+      "reason_code": "wrong_length"
     },
     {
       "turn": 3,
       "field": "description",
-      "proposed": "My order NG-988950 arrived with a dented cooking pot.",
+      "proposed": "My order NG-433142 arrived with a dented cooking pot.",
       "accepted": true,
       "reason_code": null
     },
@@ -53,6 +53,13 @@
       "proposed": "medium",
       "accepted": false,
       "reason_code": "not_stated"
+    },
+    {
+      "turn": 3,
+      "field": "order_number",
+      "proposed": "NG-433142",
+      "accepted": true,
+      "reason_code": null
     },
     {
       "turn": 5,
@@ -85,7 +92,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-08T21:47:46.674098Z",
+      "at": "2026-12-09T09:11:34.490068Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -94,7 +101,7 @@
       "index": 1,
       "role": "customer",
       "text": "Hi, how long do refunds take once you get a return?",
-      "at": "2026-12-08T21:47:46.690975Z",
+      "at": "2026-12-09T09:11:34.506734Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -103,16 +110,16 @@
       "index": 2,
       "role": "agent",
       "text": "Our Refund policy article says that the warehouse inspects a returned item within 3 business days of receiving it, and the refund is sent on the day the inspection passes. Banks usually take 5 to 10 business days to show it on a statement. Could you tell me your order number?",
-      "at": "2026-12-08T21:47:51.583626Z",
-      "latency_ms": 4893,
+      "at": "2026-12-09T09:11:39.345167Z",
+      "latency_ms": 4838,
       "stt": null,
       "language": "en"
     },
     {
       "index": 3,
       "role": "customer",
-      "text": "OK, thanks. My order NG-988950 arrived with a dented cooking pot.",
-      "at": "2026-12-08T21:47:51.606666Z",
+      "text": "OK, thanks. My order NG-433142 arrived with a dented cooking pot.",
+      "at": "2026-12-09T09:11:39.374632Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -120,9 +127,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "The system has noted your damaged item and order number. Could you let me know how urgent this is?",
-      "at": "2026-12-08T21:47:56.567665Z",
-      "latency_ms": 4961,
+      "text": "I see. Could you please provide the correct order number and let me know how urgent this is?",
+      "at": "2026-12-09T09:11:44.511021Z",
+      "latency_ms": 5136,
       "stt": null,
       "language": "en"
     },
@@ -130,7 +137,7 @@
       "index": 5,
       "role": "customer",
       "text": "damaged item, low urgency",
-      "at": "2026-12-08T21:47:56.587042Z",
+      "at": "2026-12-09T09:11:44.534172Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -138,9 +145,9 @@
     {
       "index": 6,
       "role": "agent",
-      "text": "Let me read your ticket back. Order NG-988950. What happened: \"My order NG-988950 arrived with a dented cooking pot.\" I've put it down as a damaged item, with low urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-08T21:47:58.260870Z",
-      "latency_ms": 1674,
+      "text": "Let me read your ticket back. Order NG-433142. What happened: \"My order NG-433142 arrived with a dented cooking pot.\" I've put it down as a damaged item, with low urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-09T09:11:46.424996Z",
+      "latency_ms": 1891,
       "stt": null,
       "language": "en"
     },
@@ -148,7 +155,7 @@
       "index": 7,
       "role": "customer",
       "text": "yes",
-      "at": "2026-12-08T21:47:58.276989Z",
+      "at": "2026-12-09T09:11:46.447840Z",
       "latency_ms": null,
       "stt": null,
       "language": null
@@ -156,28 +163,35 @@
     {
       "index": 8,
       "role": "agent",
-      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-FT7X3K, that's T K T, F T 7 X 3 K. Our support team will follow up. Goodbye!",
-      "at": "2026-12-08T21:47:58.277329Z",
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-8XTMRH, that's T K T, 8 X T M R H. Our support team will follow up. Goodbye!",
+      "at": "2026-12-09T09:11:46.448132Z",
       "latency_ms": 0,
       "stt": null,
       "language": "en"
     }
   ],
   "summary": {
-    "summary": "The customer reported that their order NG-988950 arrived with a dented cooking pot. The support agent confirmed the ticket submission with ticket number TKT-FT7X3K.",
+    "summary": "The customer reported that their order NG-433142 arrived with a dented cooking pot. The ticket was submitted as a damaged item with low urgency.",
     "key_points": [
-      "Order number: NG-988950",
+      "Order number: NG-433142",
       "What happened: arrived with a dented cooking pot",
       "Kind of problem: damaged item",
       "Urgency: low",
-      "Ticket number: TKT-FT7X3K"
+      "Ticket number: TKT-8XTMRH"
     ],
-    "customer_goal": "The customer wants to report a damaged item in their order.",
-    "next_action": "The support team should follow up on the submitted ticket TKT-FT7X3K to resolve the damaged item issue.",
+    "customer_goal": "The customer wanted to report a damaged item in their order.",
+    "next_action": "The support team should follow up with the customer regarding their ticket TKT-8XTMRH.",
     "generated_by": "llm"
   },
   "summary_error": null,
-  "errors": [],
+  "errors": [
+    {
+      "at": "2026-12-09T09:11:44.510186Z",
+      "stage": "llm",
+      "kind": "correction_saved_by_code",
+      "message": "order_number stated by the customer and not saved by the model"
+    }
+  ],
   "metadata": {
     "app_version": "0.1.0",
     "prompt_version": "intake-v8",

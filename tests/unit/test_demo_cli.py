@@ -123,6 +123,7 @@ def test_kept_runs_become_the_timeline_the_committed_record_and_the_page(tmp_pat
     assert [s["kind"] for s in timeline["segments"]] == ["title", "turn", "turn", "turn"]
     assert timeline["segments"][1]["seconds"] == pytest.approx(1.1)  # 0.5 s audio + pause
     assert timeline["contents"] == ["Happy path"]
+    assert {s["name"] for s in timeline["segments"]} == {"happy_path"}
     stored = site / "records" / "happy_path.json"
     assert stored.read_bytes() == accepted.run.record_path.read_bytes()  # copied, not rewritten
     page = (site / "index.html").read_text(encoding="utf-8")

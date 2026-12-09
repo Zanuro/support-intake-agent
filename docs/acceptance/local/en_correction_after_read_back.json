@@ -1,15 +1,15 @@
 {
   "schema_version": "1",
-  "conversation_id": "d46f8a8bdad845daa7b0805853671e79",
+  "conversation_id": "8c098ea343a64e64ab5ddf6c211e75f3",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-08T21:46:52.487438Z",
-  "ended_at": "2026-12-08T21:46:58.053034Z",
+  "started_at": "2026-12-09T09:10:40.464209Z",
+  "ended_at": "2026-12-09T09:10:45.659804Z",
   "language": "en",
   "ticket": {
-    "ticket_id": "TKT-XKH5VG",
-    "order_number": "NG-580956",
+    "ticket_id": "TKT-U769Q3",
+    "order_number": "NG-375222",
     "description": "My stove arrived with a cracked burner.",
     "category": "damaged_item",
     "urgency": "medium",
@@ -17,7 +17,7 @@
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-580956",
+    "order_number": "NG-375222",
     "description": "My stove arrived with a cracked burner.",
     "category": "damaged_item",
     "urgency": "medium",
@@ -29,7 +29,7 @@
     {
       "turn": 1,
       "field": "order_number",
-      "proposed": "NG-769858",
+      "proposed": "NG-482181",
       "accepted": true,
       "reason_code": null
     },
@@ -57,7 +57,7 @@
     {
       "turn": 3,
       "field": "order_number",
-      "proposed": "NG-580956",
+      "proposed": "NG-375222",
       "accepted": true,
       "reason_code": null
     }
@@ -71,7 +71,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-08T21:46:52.487483Z",
+      "at": "2026-12-09T09:10:40.464298Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -79,8 +79,8 @@
     {
       "index": 1,
       "role": "customer",
-      "text": "Hi, order NG-769858. My stove arrived with a cracked burner. Damaged item, medium urgency.",
-      "at": "2026-12-08T21:46:52.500490Z",
+      "text": "Hi, order NG-482181. My stove arrived with a cracked burner. Damaged item, medium urgency.",
+      "at": "2026-12-09T09:10:40.484306Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -88,17 +88,17 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "Let me read your ticket back. Order NG-769858. What happened: \"My stove arrived with a cracked burner.\" I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-08T21:46:55.821090Z",
-      "latency_ms": 3321,
+      "text": "Let me read your ticket back. Order NG-482181. What happened: \"My stove arrived with a cracked burner.\" I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-09T09:10:43.407128Z",
+      "latency_ms": 2923,
       "stt": null,
       "language": "en"
     },
     {
       "index": 3,
       "role": "customer",
-      "text": "Actually, the order number is NG-580956.",
-      "at": "2026-12-08T21:46:55.834097Z",
+      "text": "Actually, the order number is NG-375222.",
+      "at": "2026-12-09T09:10:43.430845Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -106,9 +106,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "Let me read your ticket back. Order NG-580956. What happened: \"My stove arrived with a cracked burner.\" I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-08T21:46:58.038822Z",
-      "latency_ms": 2205,
+      "text": "Let me read your ticket back. Order NG-375222. What happened: \"My stove arrived with a cracked burner.\" I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-09T09:10:45.630805Z",
+      "latency_ms": 2200,
       "stt": null,
       "language": "en"
     },
@@ -116,7 +116,7 @@
       "index": 5,
       "role": "customer",
       "text": "yes",
-      "at": "2026-12-08T21:46:58.052694Z",
+      "at": "2026-12-09T09:10:45.659386Z",
       "latency_ms": null,
       "stt": null,
       "language": null
@@ -124,24 +124,24 @@
     {
       "index": 6,
       "role": "agent",
-      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-XKH5VG, that's T K T, X K H 5 V G. Our support team will follow up. Goodbye!",
-      "at": "2026-12-08T21:46:58.052942Z",
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-U769Q3, that's T K T, U 7 6 9 Q 3. Our support team will follow up. Goodbye!",
+      "at": "2026-12-09T09:10:45.659692Z",
       "latency_ms": 0,
       "stt": null,
       "language": "en"
     }
   ],
   "summary": {
-    "summary": "The customer reported that their stove arrived with a cracked burner, and the ticket was confirmed and submitted.",
+    "summary": "The customer reported that their stove arrived with a cracked burner, and the support team confirmed the ticket submission with the correct order number.",
     "key_points": [
-      "Order number: NG-580956",
-      "What happened: Stove arrived with a cracked burner",
-      "Kind of problem: Damaged item",
-      "Urgency: Medium",
-      "Ticket number: TKT-XKH5VG"
+      "Order number: NG-375222",
+      "What happened: My stove arrived with a cracked burner",
+      "Kind of problem: damaged item",
+      "Urgency: medium",
+      "Ticket number: TKT-U769Q3"
     ],
-    "customer_goal": "The customer wants to report a damaged item and have a ticket submitted for their stove.",
-    "next_action": "The support team should follow up with the customer on the submitted ticket and provide further assistance as needed.",
+    "customer_goal": "The customer wanted to report a damaged item and have a ticket submitted for their stove.",
+    "next_action": "The support team should follow up with the customer regarding the damaged item and the submitted ticket.",
     "generated_by": "llm"
   },
   "summary_error": null,

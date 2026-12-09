@@ -1,14 +1,14 @@
 {
   "schema_version": "1",
-  "conversation_id": "7e4e12a87f79403fb91b352cef836c4c",
+  "conversation_id": "0741dbde65fc41b0b680dcb8985e8ad1",
   "channel": "voice",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-07T14:36:34.805281Z",
-  "ended_at": "2026-12-07T14:37:06.318740Z",
+  "started_at": "2026-12-09T09:02:30.923268Z",
+  "ended_at": "2026-12-09T09:02:53.942308Z",
   "language": "en",
   "ticket": {
-    "ticket_id": "TKT-P2RRF8",
+    "ticket_id": "TKT-3X3U2V",
     "order_number": "NG-482913",
     "description": "The valve on my camping stove still leaks gas, it is a damaged item, it is quite urgent.",
     "category": "damaged_item",
@@ -80,11 +80,11 @@
   "recall": {
     "contacts": [
       {
-        "conversation_id": "21c3a7ea67374f939b271912819fc9ff",
-        "closed_at": "2026-12-07T14:34:38.041391Z",
+        "conversation_id": "3ac2b836c1a64a69bea4c2b4b6d63c5a",
+        "closed_at": "2026-12-09T08:58:05.238319Z",
         "status": "complete",
         "close_reason": "confirmed",
-        "ticket_id": "TKT-Y3U7P3",
+        "ticket_id": "TKT-UDR7YP",
         "category": "damaged_item",
         "urgency": "high",
         "issue": "The camping stove I received leaks gas at the valve, so it is a damaged item",
@@ -98,17 +98,17 @@
     "same_issue": true
   },
   "related_ticket_ids": [
-    "TKT-Y3U7P3"
+    "TKT-UDR7YP"
   ],
   "previous_conversation_ids": [
-    "21c3a7ea67374f939b271912819fc9ff"
+    "3ac2b836c1a64a69bea4c2b4b6d63c5a"
   ],
   "turns": [
     {
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-07T14:36:34.805341Z",
+      "at": "2026-12-09T09:02:30.923324Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -117,7 +117,7 @@
       "index": 1,
       "role": "customer",
       "text": "Hi, it's me again. My order number is NG 482913 and my email is hiker at example.com",
-      "at": "2026-12-07T14:36:38.035859Z",
+      "at": "2026-12-09T09:02:32.686888Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.7746365007062241,
@@ -129,9 +129,9 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "I see you contacted us earlier today about a damaged item: ticket TKT-Y3U7P3, \"The camping stove I received leaks gas at the valve, so it is a damaged item\". Is this about the same issue, or something new?",
-      "at": "2026-12-07T14:36:43.528721Z",
-      "latency_ms": 5493,
+      "text": "I see you contacted us earlier today about a damaged item: ticket TKT-UDR7YP, \"The camping stove I received leaks gas at the valve, so it is a damaged item\". Is this about the same issue, or something new?",
+      "at": "2026-12-09T09:02:36.616842Z",
+      "latency_ms": 3930,
       "stt": null,
       "language": "en"
     },
@@ -139,7 +139,7 @@
       "index": 3,
       "role": "customer",
       "text": "Yes, it's the same stove.",
-      "at": "2026-12-07T14:36:46.612220Z",
+      "at": "2026-12-09T09:02:38.817778Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.7062412000655485,
@@ -151,9 +151,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "I see you mentioned the same issue as before. Could you tell me what went wrong?",
-      "at": "2026-12-07T14:36:55.315171Z",
-      "latency_ms": 8703,
+      "text": "The system has updated the category to \"a damaged item\". Could you please describe what went wrong in one sentence, like which item and what is wrong? Also, let me know how urgent this is.",
+      "at": "2026-12-09T09:02:44.539556Z",
+      "latency_ms": 5722,
       "stt": null,
       "language": "en"
     },
@@ -161,7 +161,7 @@
       "index": 5,
       "role": "customer",
       "text": "The valve on my camping stove still leaks gas, it is a damaged item, it is quite urgent.",
-      "at": "2026-12-07T14:36:57.314517Z",
+      "at": "2026-12-09T09:02:46.478171Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.8393234111873663,
@@ -174,8 +174,8 @@
       "index": 6,
       "role": "agent",
       "text": "Let me read your ticket back. Order NG-482913. What happened: \"The valve on my camping stove still leaks gas, it is a damaged item, it is quite urgent.\" I've put it down as a damaged item, with high urgency. Email: hiker@example.com. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-07T14:37:00.872715Z",
-      "latency_ms": 3558,
+      "at": "2026-12-09T09:02:49.771289Z",
+      "latency_ms": 3293,
       "stt": null,
       "language": "en"
     },
@@ -183,7 +183,7 @@
       "index": 7,
       "role": "customer",
       "text": "Yes, that is correct.",
-      "at": "2026-12-07T14:37:05.010112Z",
+      "at": "2026-12-09T09:02:52.689393Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.6521531344988223,
@@ -195,15 +195,15 @@
     {
       "index": 8,
       "role": "agent",
-      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-P2RRF8, that's T K T, P 2 R R F 8. Our support team will follow up. Goodbye!",
-      "at": "2026-12-07T14:37:05.011396Z",
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-3X3U2V, that's T K T, 3 X 3 U 2 V. Our support team will follow up. Goodbye!",
+      "at": "2026-12-09T09:02:52.690393Z",
       "latency_ms": 1,
       "stt": null,
       "language": "en"
     }
   ],
   "summary": {
-    "summary": "The customer confirmed the ticket for a damaged camping stove valve that still leaks gas. The ticket was submitted with high urgency.",
+    "summary": "The customer reported a damaged camping stove with a leaking valve, and the ticket was confirmed and submitted.",
     "key_points": [
       "Order number: NG-482913",
       "What happened: The valve on the camping stove still leaks gas, it is a damaged item",
@@ -211,15 +211,15 @@
       "Urgency: high",
       "Email address: hiker@example.com"
     ],
-    "customer_goal": "The customer wants the damaged camping stove valve to be fixed or replaced.",
-    "next_action": "The support team should follow up on the submitted ticket TKT-P2RRF8 to address the damaged item and resolve the issue.",
+    "customer_goal": "The customer wants to report a damaged camping stove with a leaking valve.",
+    "next_action": "The support team should follow up on the submitted ticket TKT-3X3U2V.",
     "generated_by": "llm"
   },
   "summary_error": null,
   "errors": [],
   "metadata": {
     "app_version": "0.1.0",
-    "prompt_version": "intake-v6",
+    "prompt_version": "intake-v8",
     "models": {
       "chat": "qwen3:8b",
       "summary": "qwen3:8b",

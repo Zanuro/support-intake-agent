@@ -99,3 +99,9 @@ def test_a_returning_customer_s_section_names_the_earlier_ticket_it_was_linked_t
 
 def test_the_page_says_memory_starts_blank_for_every_recording():
     assert "memory starts blank for every recording" in render_page([entry()])
+
+
+def test_each_conversation_has_its_own_short_video():
+    page = render_page([entry()])
+
+    assert '<source src="clips/happy_path.mp4" type="video/mp4">' in page

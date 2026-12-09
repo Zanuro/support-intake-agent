@@ -33,6 +33,9 @@ class DemoConversation(BaseModel):
     # Memory across sessions (TASK-027): the customer of this earlier conversation (by name)
     # coming back. Its runs start from the memory that conversation's kept run left.
     returns_after: str | None = None
+    # What the returning customer answers to "the same issue, or something new?" (TASK-070):
+    # True links the new ticket to the earlier one; False recalls it but links nothing.
+    same_issue: bool = True
 
 
 class DemoFile(BaseModel):
@@ -96,15 +99,22 @@ def judge(
         if not any(words.casefold() in reply for reply in replies)
     ]
     if conversation.returns_after is not None:
-        found += _return_mismatches(record, conversation.returns_after, earlier)
+        found += _return_mismatches(
+            record, conversation.returns_after, earlier, same_issue=conversation.same_issue
+        )
     return found
 
 
 def _return_mismatches(
-    record: ConversationRecord, returns_after: str, earlier: ConversationRecord | None
+    record: ConversationRecord,
+    returns_after: str,
+    earlier: ConversationRecord | None,
+    *,
+    same_issue: bool,
 ) -> list[str]:
     """The earlier conversation recalled (not a stale note), its ticket said with what it was
-    about, the customer's "same issue" read by code and the record linked to exactly that one."""
+    about, the customer's answer read by code, and the record linked to exactly that one (same
+    issue) or to nothing (something new)."""
     if earlier is None:
         return [f"no kept run of {returns_after} to compare the recall with"]
     contacts = record.recall.contacts if record.recall is not None else []
@@ -121,14 +131,14 @@ def _return_mismatches(
     if not contact.issue or not any(ticket in t and contact.issue in t for t in said):
         found.append(f'recall: no agent turn says ticket {ticket} with "{contact.issue}"')
     same = record.recall.same_issue if record.recall is not None else None
-    if same is not True:
-        found.append(f"recall.same_issue: {same}, expected True")
-    related = [earlier.ticket.ticket_id] if earlier.ticket is not None else []
+    if same is not same_issue:
+        found.append(f"recall.same_issue: {same}, expected {same_issue}")
+    related = [earlier.ticket.ticket_id] if same_issue and earlier.ticket is not None else []
     if record.related_ticket_ids != related:
         found.append(f"related_ticket_ids: {record.related_ticket_ids}, expected {related}")
-    if record.previous_conversation_ids != [earlier.conversation_id]:
+    previous = [earlier.conversation_id] if same_issue else []
+    if record.previous_conversation_ids != previous:
         found.append(
-            f"previous_conversation_ids: {record.previous_conversation_ids}, expected "
-            f"{[earlier.conversation_id]}"
+            f"previous_conversation_ids: {record.previous_conversation_ids}, expected {previous}"
         )
     return found

@@ -203,6 +203,7 @@ def test_a_conversation_opens_with_its_title_card_then_one_segment_per_turn():
         title="Invalid order number, then a correction",
         shows=["A refused order number", "A correction"],
         label="2 / 3",
+        name="messy_correction",
     )
 
     assert title.kind == "title" and title.seconds == TITLE_SECONDS and title.audio is None
@@ -214,6 +215,7 @@ def test_a_conversation_opens_with_its_title_card_then_one_segment_per_turn():
     assert turns[-1].panel is not None and turns[-1].panel.ticket_id == "TKT-2RJQKH"
     assert all(s.label == "2 / 3" for s in [title, *turns])
     assert {s.conversation for s in [title, *turns]} == {"Invalid order number, then a correction"}
+    assert {s.name for s in [title, *turns]} == {"messy_correction"}  # its own clip
 
 
 def test_a_turn_without_a_measured_audio_length_is_a_labelled_error():
@@ -222,7 +224,7 @@ def test_a_turn_without_a_measured_audio_length_is_a_labelled_error():
     beats = pair_audio(record(), CLIPS, REPLIES)
 
     with pytest.raises(UnpairedAudioError, match=r"no audio length for replies/reply-001\.wav"):
-        conversation_segments(beats, {}, title="t", shows=["s"], label="1 / 1")
+        conversation_segments(beats, {}, title="t", shows=["s"], label="1 / 1", name="t")
 
 
 # --- memory on the panel (TASK-027) ------------------------------------------------------------

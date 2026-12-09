@@ -8,9 +8,10 @@
 
 The edge of the demo: Pillow draws one 1280x720 PNG per segment (title card, or a turn's caption
 with the live ticket panel) and the poster; ffmpeg pads each segment's audio to the segment's
-length, joins them and encodes one H.264 (`-tune stillimage`) + AAC MP4. Pairing, panel state,
-caption wrapping and timing were all decided in `intake_agent.demo` (unit-tested); this script
-only draws. Pillow comes from the inline metadata above, not the project's dependencies.
+length, joins them and encodes one H.264 (`-tune stillimage`) + AAC MP4, plus one short MP4 per
+conversation (`clips/<name>.mp4`, its title card and turns) for the page's per-path players.
+Pairing, panel state, caption wrapping and timing were all decided in `intake_agent.demo`
+(unit-tested); this script only draws. Pillow comes from the inline metadata above, not the project's dependencies.
 
 Exit 0 when the video is written, 1 when ffmpeg fails, 2 when ffmpeg or the timeline is missing.
 """
@@ -29,6 +30,7 @@ FPS = 10
 SAMPLE_RATE = 24000  # Kokoro's rate; the 16 kHz customer clips are resampled up
 VIDEO_NAME = "nimbus-demo.mp4"
 POSTER_NAME = "poster.png"
+CLIPS_DIR = "clips"
 EXIT_FFMPEG_FAILED = 1
 EXIT_USAGE = 2
 
@@ -97,13 +99,29 @@ def build(video: dict, site: Path, scratch: Path) -> None:
         sounds.append(sound)
     site.mkdir(parents=True, exist_ok=True)
     poster(video, fonts).save(site / POSTER_NAME)
-    audio = joined_audio(sounds, scratch)
     target = site / VIDEO_NAME
-    encode(frames, audio, sum(s for _, s in frames), scratch, target)
-    total = sum(s for _, s in frames)
+    total = encode_part(frames, sounds, scratch / "all", target)
     size_mb = target.stat().st_size / 1_000_000
     print(f"{target}: {total:.1f} s ({total / 60:.1f} min), {size_mb:.1f} MB, "
           f"{len(segments)} segments; poster {site / POSTER_NAME}")
+    names = list(dict.fromkeys(segment["name"] for segment in segments))
+    for name in names:
+        picked = [i for i, segment in enumerate(segments) if segment["name"] == name]
+        clip = site / CLIPS_DIR / f"{name}.mp4"
+        clip.parent.mkdir(parents=True, exist_ok=True)
+        seconds = encode_part([frames[i] for i in picked], [sounds[i] for i in picked],
+                              scratch / name, clip)
+        print(f"{clip}: {seconds:.1f} s, {clip.stat().st_size / 1_000_000:.1f} MB")
+
+
+def encode_part(frames: list[tuple[Path, float]], sounds: list[Path], scratch: Path,
+                target: Path) -> float:
+    """The given segments as one MP4 at `target`; returns its length in seconds."""
+    scratch.mkdir(parents=True, exist_ok=True)
+    audio = joined_audio(sounds, scratch)
+    total = sum(s for _, s in frames)
+    encode(frames, audio, total, scratch, target)
+    return total
 
 
 # --- drawing ----------------------------------------------------------------------------------
@@ -270,13 +288,15 @@ def poster(video: dict, fonts: Fonts) -> Image.Image:
     count = len(video["contents"])
     draw.text((80, 200), f"{count} real voice conversations, captioned, with the live ticket",
               font=fonts.get(26), fill=MUTED)
-    y = 280
+    y = 260
+    # Up to five conversations in large type; more are listed smaller to stay above the footer.
+    dot, step, size = (44, 72, 30) if count <= 5 else (34, 44, 24)
     for number, title in enumerate(video["contents"], start=1):
-        draw.ellipse((80, y, 124, y + 44), fill=ACCENT)
-        draw.text((102, y + 22), str(number), font=fonts.get(22, bold=True), fill=SURFACE,
-                  anchor="mm")
-        draw.text((144, y + 22), title, font=fonts.get(30), fill=TEXT, anchor="lm")
-        y += 72
+        draw.ellipse((80, y, 80 + dot, y + dot), fill=ACCENT)
+        draw.text((80 + dot // 2, y + dot // 2), str(number), font=fonts.get(size - 8, bold=True),
+                  fill=SURFACE, anchor="mm")
+        draw.text((100 + dot, y + dot // 2), title, font=fonts.get(size), fill=TEXT, anchor="lm")
+        y += step
     draw.regular_polygon((1080, 420, 70), n_sides=3, rotation=30, fill=ACCENT)
     footer(draw, fonts, video["stack"])
     return image

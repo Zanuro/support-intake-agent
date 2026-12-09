@@ -194,6 +194,7 @@ def assemble(conversations: Sequence[DemoConversation], *, work: Path, site: Pat
                 title=conversation.title,
                 shows=conversation.shows,
                 label=f"{number} / {len(conversations)}",
+                name=conversation.name,
             )
         except (InvalidAudioError, UnpairedAudioError) as exc:
             raise MissingRunError(f"{conversation.name}: the kept run's audio: {exc}") from exc

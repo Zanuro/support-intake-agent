@@ -1,15 +1,15 @@
 {
   "schema_version": "1",
-  "conversation_id": "d3ef354575814d6aaca09d7ceac0333e",
+  "conversation_id": "88e28b2572474657801132b499274200",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-08T21:50:19.067062Z",
-  "ended_at": "2026-12-08T21:50:27.905414Z",
+  "started_at": "2026-12-09T09:32:04.579750Z",
+  "ended_at": "2026-12-09T09:32:13.426909Z",
   "language": "en",
   "ticket": {
-    "ticket_id": "TKT-R8YXDG",
-    "order_number": "NG-693673",
+    "ticket_id": "TKT-G72QRG",
+    "order_number": "NG-797499",
     "description": "The tent pole snapped the first time I set it up.",
     "category": "damaged_item",
     "urgency": "medium",
@@ -17,7 +17,7 @@
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-693673",
+    "order_number": "NG-797499",
     "description": "The tent pole snapped the first time I set it up.",
     "category": "damaged_item",
     "urgency": "medium",
@@ -29,28 +29,21 @@
     {
       "turn": 1,
       "field": "order_number",
-      "proposed": "NG-693673",
+      "proposed": "NG-797499",
       "accepted": true,
       "reason_code": null
     },
     {
       "turn": 3,
       "field": "description",
-      "proposed": "The tent pole snapped the first time I set it up.",
-      "accepted": true,
-      "reason_code": null
+      "proposed": "My tent pole snapped the first time I set it up.",
+      "accepted": false,
+      "reason_code": "not_from_customer"
     },
     {
       "turn": 3,
       "field": "category",
       "proposed": "damaged_item",
-      "accepted": true,
-      "reason_code": null
-    },
-    {
-      "turn": 5,
-      "field": "order_number",
-      "proposed": "NG-693673",
       "accepted": true,
       "reason_code": null
     },
@@ -85,7 +78,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-08T21:50:19.067155Z",
+      "at": "2026-12-09T09:32:04.579839Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -93,8 +86,8 @@
     {
       "index": 1,
       "role": "customer",
-      "text": "My order number is NG-693673.",
-      "at": "2026-12-08T21:50:19.334427Z",
+      "text": "My order number is NG-797499.",
+      "at": "2026-12-09T09:32:04.837965Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -102,9 +95,9 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "Got it, NG-693673. Could you tell me what went wrong — which item and the problem?",
-      "at": "2026-12-08T21:50:20.375334Z",
-      "latency_ms": 1041,
+      "text": "Thanks, got it. What item is it and what went wrong?",
+      "at": "2026-12-09T09:32:05.740561Z",
+      "latency_ms": 903,
       "stt": null,
       "language": "en"
     },
@@ -112,7 +105,7 @@
       "index": 3,
       "role": "customer",
       "text": "The tent pole snapped the first time I set it up.",
-      "at": "2026-12-08T21:50:22.569412Z",
+      "at": "2026-12-09T09:32:08.106201Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.7732861405522142,
@@ -124,9 +117,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "Noted: damaged item, tent pole snapped on first setup. How urgent is this — low, medium, high, or critical?",
-      "at": "2026-12-08T21:50:23.555755Z",
-      "latency_ms": 986,
+      "text": "Could you tell me what went wrong?",
+      "at": "2026-12-09T09:32:09.017854Z",
+      "latency_ms": 912,
       "stt": null,
       "language": "en"
     },
@@ -134,7 +127,7 @@
       "index": 5,
       "role": "customer",
       "text": "It's a damaged item. And it's medium urgency.",
-      "at": "2026-12-08T21:50:25.554877Z",
+      "at": "2026-12-09T09:32:11.164854Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.8154257985200932,
@@ -146,9 +139,9 @@
     {
       "index": 6,
       "role": "agent",
-      "text": "Let me read your ticket back. Order NG-693673. What happened: \"The tent pole snapped the first time I set it up.\" I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-08T21:50:26.146260Z",
-      "latency_ms": 591,
+      "text": "Let me read your ticket back. Order NG-797499. What happened: \"The tent pole snapped the first time I set it up.\" I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-09T09:32:11.584304Z",
+      "latency_ms": 419,
       "stt": null,
       "language": "en"
     },
@@ -156,7 +149,7 @@
       "index": 7,
       "role": "customer",
       "text": "Yes, that's correct.",
-      "at": "2026-12-08T21:50:27.842454Z",
+      "at": "2026-12-09T09:32:13.360054Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.8560016459529606,
@@ -168,30 +161,35 @@
     {
       "index": 8,
       "role": "agent",
-      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-R8YXDG, that's T K T, R 8 Y X D G. Our support team will follow up. Goodbye!",
-      "at": "2026-12-08T21:50:27.871211Z",
-      "latency_ms": 29,
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-G72QRG, that's T K T, G 7 2 Q R G. Our support team will follow up. Goodbye!",
+      "at": "2026-12-09T09:32:13.388549Z",
+      "latency_ms": 28,
       "stt": null,
       "language": "en"
     }
   ],
   "summary": {
-    "summary": "The customer reported that a tent pole snapped during the first setup of order NG-693673 and requested support. The issue was logged as a damaged item with medium urgency, and the conversation ended with the submission of ticket TKT-R8YXDG.",
+    "summary": "The customer reported that a tent pole from order NG-797499 snapped on first use. The agent successfully submitted ticket TKT-G72QRG to address the damaged item as a medium-urgency issue.",
     "key_points": [
-      "Order number is NG-693673",
-      "Item issue: Tent pole snapped on the first setup",
-      "Problem type classified as a damaged item",
-      "Urgency level is medium",
-      "Ticket submitted with reference TKT-R8YXDG"
+      "Order number NG-797499",
+      "Tent pole snapped on first use",
+      "Ticket TKT-G72QRG was submitted",
+      "Urgency level is medium"
     ],
-    "customer_goal": "The customer wants their broken tent pole addressed from order NG-693673.",
-    "next_action": "The support team should review ticket TKT-R8YXDG to resolve the damaged tent pole issue for order NG-693673.",
+    "customer_goal": "The customer wants the snapped tent pole from their recent order to be addressed due to being damaged.",
+    "next_action": "The support team should follow up with the customer regarding ticket TKT-G72QRG.",
     "generated_by": "llm"
   },
   "summary_error": null,
   "errors": [
     {
-      "at": "2026-12-08T21:50:26.145652Z",
+      "at": "2026-12-09T09:32:09.017188Z",
+      "stage": "llm",
+      "kind": "model_fallback",
+      "message": "answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: per minute)"
+    },
+    {
+      "at": "2026-12-09T09:32:11.583680Z",
       "stage": "llm",
       "kind": "model_fallback",
       "message": "answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: per minute)"

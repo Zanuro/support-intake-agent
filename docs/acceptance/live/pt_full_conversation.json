@@ -1,24 +1,24 @@
 {
   "schema_version": "1",
-  "conversation_id": "1c1944f26469461994854d5ad52d46c8",
+  "conversation_id": "35f9d04b200f4c788bc0979a11fc5c70",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-08T21:49:15.081572Z",
-  "ended_at": "2026-12-08T21:49:17.781819Z",
+  "started_at": "2026-12-09T09:30:59.120469Z",
+  "ended_at": "2026-12-09T09:31:01.997563Z",
   "language": "pt",
   "ticket": {
-    "ticket_id": "TKT-5KVFK8",
-    "order_number": "NG-368563",
-    "description": "meu pedido chegou com a mochila rasgada",
+    "ticket_id": "TKT-K6TMDQ",
+    "order_number": "NG-881674",
+    "description": "meu pedido NG-881674 chegou com a mochila rasgada",
     "category": "damaged_item",
     "urgency": "medium",
     "customer_name": null,
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-368563",
-    "description": "meu pedido chegou com a mochila rasgada",
+    "order_number": "NG-881674",
+    "description": "meu pedido NG-881674 chegou com a mochila rasgada",
     "category": "damaged_item",
     "urgency": "medium",
     "customer_name": null,
@@ -29,7 +29,21 @@
     {
       "turn": 1,
       "field": "order_number",
-      "proposed": "NG-368563",
+      "proposed": "NG-881674",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 1,
+      "field": "description",
+      "proposed": "acabou de chegar o pedido, com a mochila rasgada",
+      "accepted": false,
+      "reason_code": "not_from_customer"
+    },
+    {
+      "turn": 1,
+      "field": "category",
+      "proposed": "damaged_item",
       "accepted": true,
       "reason_code": null
     },
@@ -41,9 +55,16 @@
       "reason_code": null
     },
     {
-      "turn": 1,
-      "field": "category",
-      "proposed": "damaged_item",
+      "turn": 3,
+      "field": "order_number",
+      "proposed": "NG-881674",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "description",
+      "proposed": "meu pedido NG-881674 chegou com a mochila rasgada",
       "accepted": true,
       "reason_code": null
     },
@@ -71,7 +92,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-08T21:49:15.081670Z",
+      "at": "2026-12-09T09:30:59.120560Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -79,8 +100,8 @@
     {
       "index": 1,
       "role": "customer",
-      "text": "Olá, meu pedido NG-368563 chegou com a mochila rasgada.",
-      "at": "2026-12-08T21:49:15.322825Z",
+      "text": "Olá, meu pedido NG-881674 chegou com a mochila rasgada.",
+      "at": "2026-12-09T09:30:59.364745Z",
       "latency_ms": null,
       "stt": null,
       "language": "pt"
@@ -88,9 +109,9 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "Anotado. Com o item danificado, como você avalia a urgência: baixa, média, alta ou crítica?",
-      "at": "2026-12-08T21:49:16.578578Z",
-      "latency_ms": 1256,
+      "text": "Anotado. Como é urgente resolver essa troca? É de baixa, média, alta ou criticamente importante?",
+      "at": "2026-12-09T09:31:00.771709Z",
+      "latency_ms": 1407,
       "stt": null,
       "language": "pt"
     },
@@ -98,7 +119,7 @@
       "index": 3,
       "role": "customer",
       "text": "É um item danificado, urgência média.",
-      "at": "2026-12-08T21:49:16.849847Z",
+      "at": "2026-12-09T09:31:01.037918Z",
       "latency_ms": null,
       "stt": null,
       "language": "pt"
@@ -106,9 +127,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "Vou ler o seu ticket. Pedido NG-368563. O que aconteceu: \"meu pedido chegou com a mochila rasgada\". Registrei como um item danificado, com urgência média. Está tudo certo? Diga sim e eu envio, ou me diga o que mudar.",
-      "at": "2026-12-08T21:49:17.472007Z",
-      "latency_ms": 622,
+      "text": "Vou ler o seu ticket. Pedido NG-881674. O que aconteceu: \"meu pedido NG-881674 chegou com a mochila rasgada\". Registrei como um item danificado, com urgência média. Está tudo certo? Diga sim e eu envio, ou me diga o que mudar.",
+      "at": "2026-12-09T09:31:01.688325Z",
+      "latency_ms": 650,
       "stt": null,
       "language": "pt"
     },
@@ -116,7 +137,7 @@
       "index": 5,
       "role": "customer",
       "text": "sim",
-      "at": "2026-12-08T21:49:17.730116Z",
+      "at": "2026-12-09T09:31:01.938236Z",
       "latency_ms": null,
       "stt": null,
       "language": null
@@ -124,23 +145,24 @@
     {
       "index": 6,
       "role": "agent",
-      "text": "Obrigado, seu ticket foi enviado. O número do seu ticket é TKT-5KVFK8, ou seja, T K T, 5 K V F K 8. Nossa equipe de suporte vai entrar em contato. Tchau!",
-      "at": "2026-12-08T21:49:17.758902Z",
-      "latency_ms": 29,
+      "text": "Obrigado, seu ticket foi enviado. O número do seu ticket é TKT-K6TMDQ, ou seja, T K T, K 6 T M D Q. Nossa equipe de suporte vai entrar em contato. Tchau!",
+      "at": "2026-12-09T09:31:01.963679Z",
+      "latency_ms": 25,
       "stt": null,
       "language": "pt"
     }
   ],
   "summary": {
-    "summary": "The customer reported that order NG-368563 arrived with a ripped backpack. The support agent and customer confirmed the ticket details, and the ticket TKT-5KVFK8 was successfully submitted.",
+    "summary": "The customer reported that their backpack arrived torn and requested support for a damaged item with medium urgency. The ticket TKT-K6TMDQ was confirmed and submitted successfully.",
     "key_points": [
-      "Order number is NG-368563",
-      "The customer received a damaged item, specifically a ripped backpack",
-      "The customer classified the issue as medium urgency",
-      "Ticket TKT-5KVFK8 was submitted and confirmed"
+      "Order number is NG-881674",
+      "The backpack arrived torn",
+      "Problem type is damaged item",
+      "Priority level is medium",
+      "Ticket number is TKT-K6TMDQ"
     ],
-    "customer_goal": "The customer wants a resolution for the ripped backpack received with order NG-368563.",
-    "next_action": "The support team should contact the customer regarding the damaged item complaint.",
+    "customer_goal": "The customer wants to report a damaged item and get it resolved.",
+    "next_action": "Contact the customer to resolve the damaged item issue.",
     "generated_by": "llm"
   },
   "summary_error": null,

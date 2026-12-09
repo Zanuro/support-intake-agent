@@ -203,6 +203,10 @@ The note fired 7 and 5 times; in all but one, the next call saved a level. `urge
 
 `make acceptance` runs every requirement and bonus feature through the web API, typed and spoken, and checks the stored records ([results](acceptance/README.md)). On `main` after TASK-068, 2026-12-08: 17 of 17 cases passed locally (qwen3:8b, faster-whisper small, file memory) and 5 of 5 on the live app (Groq). A first live attempt without pauses between cases lost two of five to the free tier's per-minute limit, with both models throttled mid-turn; with a minute between cases all five passed, four turns answered by the fallback model.
 
+### A vaguer restatement no longer blocks the read-back (TASK-069)
+
+Found by a fresh local build's acceptance run (16 of 17): in `es_knowledge_question` the model held a valid description, then saved the category and urgency with the description restated as "artículo equivocado". The refusal (`not_specific`) kept the conversation collecting, so the customer got "necesito más detalles sobre el problema" instead of the read-back. Reproduced offline with the model's calls in `tests/unit/test_session_vague_restatement.py`. After the change, on qwen3:8b through the web API, 2026-12-09: `es_knowledge_question`, `en_knowledge_question`, `en_correction_after_read_back` and `en_invalid_order_number` all passed; the refused order number `12345` is still explained and re-asked.
+
 ## Remaining improvements
 
 | Area | Still open |

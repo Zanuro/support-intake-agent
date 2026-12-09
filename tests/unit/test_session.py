@@ -504,7 +504,8 @@ async def test_customer_who_cannot_give_the_order_number_is_closed_incomplete_on
 
 @pytest.mark.parametrize(
     "utterances",
-    [["NG-123456", "bye"], ["NG-123456", *REST_OF_TICKET[:-1], "ok thanks, bye"]],
+    # A goodbye with a clear yes at the read-back ("ok thanks, bye") submits since TASK-072.
+    [["NG-123456", "bye"], ["NG-123456", *REST_OF_TICKET[:-1], "thanks, bye"]],
     ids=["collecting", "confirming"],
 )
 async def test_bye_closes_abandoned_without_asking_the_model(utterances):

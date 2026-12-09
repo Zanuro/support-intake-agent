@@ -145,7 +145,7 @@ These are measured weaknesses of the current release.
 
 - **Free hosted quota.** The live app runs on Groq's free tier, which limits tokens per minute. Several quick conversations in a row hit the limit; the app then answers with the fallback model, retries, or asks the customer to wait a minute. A paid tier or a second provider removes this.
 - **Policy search across languages.** Search matches words and the articles are English with translated tags. On 52 independently written questions the right article comes first for 15 of 26 in Spanish and 15 of 26 in Portuguese. The customer's own words are searched as well as the model's rewording (TASK-064), so a misleading rewording no longer hides the right article.
-- **Urgency in the customer's own words** ("I need it before my trip on Saturday") is read by the model and confirmed at the read-back. On 25 independently written conversations it was saved correctly in 20 (17 before TASK-063, 6 before TASK-056). Code trusts that reading only when the urgency is the field it expects next: when the model skipped the description and asked for the urgency first, the answer was refused (one of two live acceptance attempts, [details](docs/acceptance/README.md)).
+- **Urgency in the customer's own words** ("I need it before my trip on Saturday") is read by the model and confirmed at the read-back. On 25 independently written conversations it was saved correctly in 20 (17 before TASK-063, 6 before TASK-056).
 - **Frustration that never names a person.** The offer of human review caught 45 of 75 independently written requests and complaints, with 3 unwanted offers out of 75.
 - **Spoken details.** Voice struggles with email addresses said naturally, Whisper sometimes drops a digit of an order number or mishears a phrase (the demo's synthetic voice saying "medium urgency" was heard as "media emergency" and saved as critical, which the read-back then shows), and spelled ticket IDs use English letter names in Spanish and Portuguese. Hands-free mode was tested on synthetic audio and with headphones, not in a noisy room.
 - **One run per case.** Most results come from one run per case on the local model; small differences between runs are within the model's variation.
@@ -159,10 +159,9 @@ In priority order; [Remaining improvements](docs/evaluation-notes.md#remaining-i
 2. **Hosted capacity.** A paid tier or a second provider for the live app, then re-measure the hosted model without throttling.
 3. **Repeat the evaluations** with at least three runs per case, and run `make acceptance` in CI against a preview deployment.
 4. **Spoken input.** Email recognition and spelling, localised letter names, fewer dropped digits, a neural voice detector and end-to-end latency measured in the browser.
-5. **Track the question the agent asked.** Read which field the agent's last reply asked for, not only the first missing one, so an answer in the customer's own words counts for the question actually asked.
-6. **Frustration detection.** A small classifier trained on independently written complaints, to catch frustration that never asks for a person.
-7. **Answer checking.** Check that each policy answer ties every fact to the right condition in the cited article.
-8. **Operations.** Per-stage traces and alerts, a web view for the human-review queue (today a command-line tool), and, only if traffic needs them, external record storage, dedicated speech workers and a phone channel.
+5. **Frustration detection.** A small classifier trained on independently written complaints, to catch frustration that never asks for a person.
+6. **Answer checking.** Check that each policy answer ties every fact to the right condition in the cited article.
+7. **Operations.** Per-stage traces and alerts, a web view for the human-review queue (today a command-line tool), and, only if traffic needs them, external record storage, dedicated speech workers and a phone channel.
 
 ## Before handing over
 

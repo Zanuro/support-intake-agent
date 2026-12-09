@@ -24,6 +24,7 @@ from intake_agent.domain.fields import (
 from intake_agent.domain.ticket import FieldResult, ProposedValues, TicketDraft, apply, missing
 from intake_agent.domain.utterances import (
     arrival_category,
+    asks_only_urgency,
     corrects_order,
     declared_category,
     described_damage,
@@ -224,9 +225,16 @@ class IntakeState(BaseModel):
         """The customer was just read this draft; a later clear yes confirms exactly it."""
         return self.model_copy(update={"read_back": self.draft, "awaiting_confirmation": True})
 
-    def begin_turn(self, utterance: str) -> "IntakeState":
-        """A customer message arrived; the turn's tool calls are judged against it."""
-        asked = self.missing[0] if self.missing else None
+    def begin_turn(self, utterance: str, *, last_reply: str = "") -> "IntakeState":
+        """A customer message arrived; the turn's tool calls are judged against it.
+
+        The field asked for is the first missing one, or the urgency when the agent's last reply
+        asked only for that (TASK-071: the model sometimes asks it before the description)."""
+        missing_now = self.missing
+        if FieldName.URGENCY in missing_now and asks_only_urgency(last_reply):
+            asked = FieldName.URGENCY
+        else:
+            asked = missing_now[0] if missing_now else None
         return self.model_copy(
             update={
                 "utterance": utterance,

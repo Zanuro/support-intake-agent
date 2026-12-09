@@ -214,6 +214,18 @@ Found by a fresh local build's acceptance run (16 of 17): in `es_knowledge_quest
 - "I want to talk to a real person" was handed to human review at once, with no offer. That is the designed behaviour for an explicit request; the demo meant to show the offer, so its customer now says "I am really frustrated" instead.
 - Whisper heard Samantha's "It is a billing problem, medium urgency." as "Media emergency." four times out of four, and the model saved `critical`, which the code check allows since an emergency implies it. "The urgency is medium." was heard correctly. The read-back showed the wrong level each time, so a customer would have caught it; it is listed under spoken details in the known limitations.
 
+### The field the agent asked (TASK-071)
+
+Found by the live acceptance run after TASK-070 (`es_own_words_urgency`, first attempt; [record](acceptance/live/first-attempt/es_own_words_urgency.json)). Reproduced offline in `tests/unit/test_session_asked_by_model.py`.
+
+| qwen3:8b, set 2 (25 own-words urgency + 4 with none), 1 run each, 2026-12-09 | main | TASK-071 |
+| --- | --- | --- |
+| Stated urgency saved correctly | 20/25 | 19/25 |
+| Tickets submitted (of 25) | 24/25 | 24/25 |
+| No urgency stated: none saved | 4/4 | 4/4 |
+
+The new rule changed the asked field in one conversation (`es_u04`, correct in both runs). The one difference, `pt_u06` (medium before, high after), is a conversation where it did not fire, so code behaved the same and the model's reading varied between runs. The local model rarely asks out of order; the case comes from the hosted model.
+
 ## Remaining improvements
 
 | Area | Still open |

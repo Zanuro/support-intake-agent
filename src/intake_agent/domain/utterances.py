@@ -483,3 +483,21 @@ def gives_an_answer(utterance: str) -> bool:
         return False
     padded = f" {key} "
     return not any(f" {phrase}" in padded for phrase in _DEFERRALS)
+
+
+# The agent's own questions (TASK-071): which field its last reply asked for, when the model asked
+# for one out of code's order. Only the urgency matters: an own-words answer to it is trusted.
+_URGENCY_WORD = re.compile(r"\burgen(?:t|te|tes|cy|cia|cias)\b")
+_OTHER_FIELD_ASKED = re.compile(
+    r"\b(?:what happened|what went wrong|describe|describ\w*|descrev\w*|"
+    r"que (?:paso|ocurrio|sucedio|problema)|o que (?:aconteceu|houve)|qual (?:foi )?o problema|"
+    r"order number|numero de pedido|numero do pedido)\b"
+)
+
+
+def asks_only_urgency(reply: str) -> bool:
+    """The reply's question asks how urgent the problem is and for no other required field
+    ("¿Con qué urgencia lo necesita?", not "what happened and how urgent is it?")."""
+    questions = [s for s in re.split(r"(?<=[.!?])\s+", reply) if "?" in s]
+    asked = phrase_key(" ".join(questions))
+    return bool(_URGENCY_WORD.search(asked)) and not _OTHER_FIELD_ASKED.search(asked)

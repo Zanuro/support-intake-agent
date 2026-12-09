@@ -1,24 +1,24 @@
 {
   "schema_version": "1",
-  "conversation_id": "847eb54491af4150a3a8da09951af481",
+  "conversation_id": "6dd132d797e34955a7079e35e7f2aea4",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-09T09:12:17.791541Z",
-  "ended_at": "2026-12-09T09:12:32.217100Z",
+  "started_at": "2026-12-09T10:25:10.887671Z",
+  "ended_at": "2026-12-09T10:25:30.087480Z",
   "language": "es",
   "ticket": {
-    "ticket_id": "TKT-RMHJX7",
-    "order_number": "NG-347757",
-    "description": "Mi pedido NG-347757 llegó con la mochila equivocada.",
+    "ticket_id": "TKT-DUPM3P",
+    "order_number": "NG-182909",
+    "description": "Mi pedido NG-182909 llegó con la mochila equivocada.",
     "category": "wrong_item",
     "urgency": "low",
     "customer_name": null,
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-347757",
-    "description": "Mi pedido NG-347757 llegó con la mochila equivocada.",
+    "order_number": "NG-182909",
+    "description": "Mi pedido NG-182909 llegó con la mochila equivocada.",
     "category": "wrong_item",
     "urgency": "low",
     "customer_name": null,
@@ -28,8 +28,15 @@
   "field_events": [
     {
       "turn": 3,
+      "field": "order_number",
+      "proposed": "NG-182909",
+      "accepted": true,
+      "reason_code": null
+    },
+    {
+      "turn": 3,
       "field": "description",
-      "proposed": "Mi pedido NG-347757 llegó con la mochila equivocada.",
+      "proposed": "Mi pedido NG-182909 llegó con la mochila equivocada.",
       "accepted": true,
       "reason_code": null
     },
@@ -48,23 +55,9 @@
       "reason_code": "not_stated"
     },
     {
-      "turn": 3,
-      "field": "order_number",
-      "proposed": "NG-347757",
-      "accepted": true,
-      "reason_code": null
-    },
-    {
-      "turn": 5,
-      "field": "order_number",
-      "proposed": "NG-347757",
-      "accepted": true,
-      "reason_code": null
-    },
-    {
       "turn": 5,
       "field": "description",
-      "proposed": "Mi pedido NG-347757 llegó con la mochila equivocada.",
+      "proposed": "Mi pedido NG-182909 llegó con la mochila equivocada.",
       "accepted": true,
       "reason_code": null
     },
@@ -106,7 +99,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-09T09:12:17.791589Z",
+      "at": "2026-12-09T10:25:10.887732Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -115,7 +108,7 @@
       "index": 1,
       "role": "customer",
       "text": "¿Cuántos días tengo para devolver un producto?",
-      "at": "2026-12-09T09:12:17.810297Z",
+      "at": "2026-12-09T10:25:10.906137Z",
       "latency_ms": null,
       "stt": null,
       "language": "es"
@@ -123,17 +116,17 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "Según nuestro artículo \"Refund policy\", el depósito se procesa el día en que se aprueba la inspección del artículo devuelto, y los bancos generalmente tardan entre 5 y 10 días hábiles en reflejar el reembolso en la cuenta. ¿Me puede decir su número de pedido?",
-      "at": "2026-12-09T09:12:23.958977Z",
-      "latency_ms": 6149,
+      "text": "Nuestra política de reembolso indica que el almacén inspecciona un artículo devuelto dentro de 3 días hábiles de recibirlo, y el reembolso se envía el día en que la inspección se aprueba. Los bancos suelen tardar entre 5 y 10 días hábiles en mostrarlo en un estado. ¿Me puede decir su número de pedido?",
+      "at": "2026-12-09T10:25:21.087388Z",
+      "latency_ms": 10181,
       "stt": null,
       "language": "es"
     },
     {
       "index": 3,
       "role": "customer",
-      "text": "Vale. Mi pedido NG-347757 llegó con la mochila equivocada.",
-      "at": "2026-12-09T09:12:23.996382Z",
+      "text": "Vale. Mi pedido NG-182909 llegó con la mochila equivocada.",
+      "at": "2026-12-09T10:25:21.117080Z",
       "latency_ms": null,
       "stt": null,
       "language": "es"
@@ -141,9 +134,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "¿Qué tan urgente es: baja, media, alta o crítica?",
-      "at": "2026-12-09T09:12:28.225893Z",
-      "latency_ms": 4230,
+      "text": "¿Cómo de urgente es este problema? Por ejemplo, ¿necesita un reemplazo urgente o puede esperar?",
+      "at": "2026-12-09T10:25:26.669554Z",
+      "latency_ms": 5552,
       "stt": null,
       "language": "es"
     },
@@ -151,7 +144,7 @@
       "index": 5,
       "role": "customer",
       "text": "artículo equivocado, urgencia baja",
-      "at": "2026-12-09T09:12:28.249754Z",
+      "at": "2026-12-09T10:25:26.699671Z",
       "latency_ms": null,
       "stt": null,
       "language": null
@@ -159,9 +152,9 @@
     {
       "index": 6,
       "role": "agent",
-      "text": "Le leo su ticket. Pedido NG-347757. Lo que pasó: \"Mi pedido NG-347757 llegó con la mochila equivocada.\" Lo he registrado como un artículo equivocado, con urgencia baja. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.",
-      "at": "2026-12-09T09:12:32.189866Z",
-      "latency_ms": 3940,
+      "text": "Le leo su ticket. Pedido NG-182909. Lo que pasó: \"Mi pedido NG-182909 llegó con la mochila equivocada.\" Lo he registrado como un artículo equivocado, con urgencia baja. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.",
+      "at": "2026-12-09T10:25:30.072748Z",
+      "latency_ms": 3373,
       "stt": null,
       "language": "es"
     },
@@ -169,7 +162,7 @@
       "index": 7,
       "role": "customer",
       "text": "sí",
-      "at": "2026-12-09T09:12:32.216002Z",
+      "at": "2026-12-09T10:25:30.086537Z",
       "latency_ms": null,
       "stt": null,
       "language": null
@@ -177,33 +170,33 @@
     {
       "index": 8,
       "role": "agent",
-      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-RMHJX7, es decir, T K T, R M H J X 7. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
-      "at": "2026-12-09T09:12:32.216322Z",
+      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-DUPM3P, es decir, T K T, D U P M 3 P. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
+      "at": "2026-12-09T10:25:30.086832Z",
       "latency_ms": 0,
       "stt": null,
       "language": "es"
     }
   ],
   "summary": {
-    "summary": "The customer reported that their order NG-347757 arrived with the wrong backpack. The support agent confirmed the ticket submission and provided the ticket number TKT-RMHJX7.",
+    "summary": "The customer reported that their order NG-182909 arrived with the wrong backpack. The support team confirmed the ticket and submitted it as a wrong item issue with low urgency.",
     "key_points": [
-      "Order number: NG-347757",
+      "Order number: NG-182909",
       "What happened: The customer received the wrong backpack",
       "Kind of problem: Wrong item",
       "Urgency: Low",
-      "Ticket number: TKT-RMHJX7"
+      "Ticket number: TKT-DUPM3P"
     ],
-    "customer_goal": "The customer wanted to report that they received the wrong item in their order.",
-    "next_action": "The support team should follow up with the customer to confirm the resolution and ensure the correct item is sent.",
+    "customer_goal": "The customer wanted to report that the wrong item was received in their order.",
+    "next_action": "The support team should follow up with the customer to confirm the resolution and provide further assistance if needed.",
     "generated_by": "llm"
   },
   "summary_error": null,
   "errors": [
     {
-      "at": "2026-12-09T09:12:28.225076Z",
+      "at": "2026-12-09T10:25:21.087166Z",
       "stage": "llm",
-      "kind": "correction_saved_by_code",
-      "message": "order_number stated by the customer and not saved by the model"
+      "kind": "wrong_reply_language",
+      "message": "Model replied in English; asked again in Spanish."
     }
   ],
   "metadata": {

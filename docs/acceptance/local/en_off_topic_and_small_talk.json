@@ -1,24 +1,24 @@
 {
   "schema_version": "1",
-  "conversation_id": "decfce4c44fa4ef29b5949d4080a6a6e",
+  "conversation_id": "e5181f19ec764071bdb3097241844f59",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-09T09:10:52.827211Z",
-  "ended_at": "2026-12-09T09:11:06.243206Z",
+  "started_at": "2026-12-09T10:23:52.657048Z",
+  "ended_at": "2026-12-09T10:24:06.028783Z",
   "language": "en",
   "ticket": {
-    "ticket_id": "TKT-X87P3K",
-    "order_number": "NG-561585",
-    "description": "My order NG-561585 arrived late, it was supposed to come last week.",
+    "ticket_id": "TKT-KD5TQJ",
+    "order_number": "NG-756444",
+    "description": "My order NG-756444 arrived late, it was supposed to come last week.",
     "category": "shipping_delay",
     "urgency": "low",
     "customer_name": null,
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-561585",
-    "description": "My order NG-561585 arrived late, it was supposed to come last week.",
+    "order_number": "NG-756444",
+    "description": "My order NG-756444 arrived late, it was supposed to come last week.",
     "category": "shipping_delay",
     "urgency": "low",
     "customer_name": null,
@@ -29,14 +29,14 @@
     {
       "turn": 5,
       "field": "order_number",
-      "proposed": "NG-561585",
+      "proposed": "NG-756444",
       "accepted": true,
       "reason_code": null
     },
     {
       "turn": 5,
       "field": "description",
-      "proposed": "My order NG-561585 arrived late, it was supposed to come last week.",
+      "proposed": "My order NG-756444 arrived late, it was supposed to come last week.",
       "accepted": true,
       "reason_code": null
     },
@@ -71,7 +71,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-09T09:10:52.827280Z",
+      "at": "2026-12-09T10:23:52.657125Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -80,7 +80,7 @@
       "index": 1,
       "role": "customer",
       "text": "Hey there, how are you?",
-      "at": "2026-12-09T09:10:52.843209Z",
+      "at": "2026-12-09T10:23:52.674669Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -89,8 +89,8 @@
       "index": 2,
       "role": "agent",
       "text": "I'm here to help! Could you tell me your order number?",
-      "at": "2026-12-09T09:10:55.151289Z",
-      "latency_ms": 2308,
+      "at": "2026-12-09T10:23:54.942145Z",
+      "latency_ms": 2267,
       "stt": null,
       "language": "en"
     },
@@ -98,7 +98,7 @@
       "index": 3,
       "role": "customer",
       "text": "What's the weather like where you are?",
-      "at": "2026-12-09T09:10:55.179197Z",
+      "at": "2026-12-09T10:23:54.972770Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -107,16 +107,16 @@
       "index": 4,
       "role": "agent",
       "text": "I don't have that information. Our support team can follow up. Could you tell me your order number?",
-      "at": "2026-12-09T09:10:59.030543Z",
-      "latency_ms": 3851,
+      "at": "2026-12-09T10:23:58.939195Z",
+      "latency_ms": 3966,
       "stt": null,
       "language": "en"
     },
     {
       "index": 5,
       "role": "customer",
-      "text": "OK. My order NG-561585 arrived late, it was supposed to come last week.",
-      "at": "2026-12-09T09:10:59.049793Z",
+      "text": "OK. My order NG-756444 arrived late, it was supposed to come last week.",
+      "at": "2026-12-09T10:23:58.970677Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -124,9 +124,9 @@
     {
       "index": 6,
       "role": "agent",
-      "text": "Your order NG-561585 arrived late, and it was supposed to come last week. How urgent is this?",
-      "at": "2026-12-09T09:11:04.517846Z",
-      "latency_ms": 5468,
+      "text": "Your ticket has been updated with the order number, description, and category. Now, could you let me know how urgent this is?",
+      "at": "2026-12-09T10:24:04.340383Z",
+      "latency_ms": 5370,
       "stt": null,
       "language": "en"
     },
@@ -134,7 +134,7 @@
       "index": 7,
       "role": "customer",
       "text": "shipping delay, low urgency",
-      "at": "2026-12-09T09:11:04.532731Z",
+      "at": "2026-12-09T10:24:04.369920Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -142,9 +142,9 @@
     {
       "index": 8,
       "role": "agent",
-      "text": "Let me read your ticket back. Order NG-561585. What happened: \"My order NG-561585 arrived late, it was supposed to come last week.\" I've put it down as a shipping delay, with low urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-09T09:11:06.223715Z",
-      "latency_ms": 1691,
+      "text": "Let me read your ticket back. Order NG-756444. What happened: \"My order NG-756444 arrived late, it was supposed to come last week.\" I've put it down as a shipping delay, with low urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-09T10:24:06.004264Z",
+      "latency_ms": 1634,
       "stt": null,
       "language": "en"
     },
@@ -152,7 +152,7 @@
       "index": 9,
       "role": "customer",
       "text": "yes",
-      "at": "2026-12-09T09:11:06.242160Z",
+      "at": "2026-12-09T10:24:06.027333Z",
       "latency_ms": null,
       "stt": null,
       "language": null
@@ -160,24 +160,24 @@
     {
       "index": 10,
       "role": "agent",
-      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-X87P3K, that's T K T, X 8 7 P 3 K. Our support team will follow up. Goodbye!",
-      "at": "2026-12-09T09:11:06.242424Z",
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-KD5TQJ, that's T K T, K D 5 T Q J. Our support team will follow up. Goodbye!",
+      "at": "2026-12-09T10:24:06.027788Z",
       "latency_ms": 0,
       "stt": null,
       "language": "en"
     }
   ],
   "summary": {
-    "summary": "The customer reported that their order NG-561585 arrived late, and the support team submitted a ticket for a shipping delay with low urgency.",
+    "summary": "The customer reported that their order NG-756444 arrived late, and the ticket was submitted with the details of a shipping delay. The customer confirmed the ticket information and agreed to proceed.",
     "key_points": [
-      "Order number: NG-561585",
+      "Order number: NG-756444",
       "What happened: Order arrived late, was supposed to come last week",
       "Kind of problem: shipping delay",
       "Urgency: low",
-      "Ticket number: TKT-X87P3K"
+      "Ticket number: TKT-KD5TQJ"
     ],
     "customer_goal": "The customer wanted to report a shipping delay with their order.",
-    "next_action": "The support team should follow up on the submitted ticket TKT-X87P3K to address the shipping delay issue.",
+    "next_action": "The support team should follow up with the customer regarding the shipping delay and provide an update on the order status.",
     "generated_by": "llm"
   },
   "summary_error": null,

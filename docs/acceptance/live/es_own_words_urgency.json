@@ -1,24 +1,24 @@
 {
   "schema_version": "1",
-  "conversation_id": "426660883c91487a8c75c15d3df1b57b",
+  "conversation_id": "e502761874f547e287fdf795743531b4",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-09T09:29:54.049512Z",
-  "ended_at": "2026-12-09T09:29:58.187244Z",
+  "started_at": "2026-12-09T10:30:00.904903Z",
+  "ended_at": "2026-12-09T10:30:03.420723Z",
   "language": "es",
   "ticket": {
-    "ticket_id": "TKT-2U3Q53",
-    "order_number": "NG-291677",
-    "description": "Mi pedido NG-291677 llegó con la linterna rota",
+    "ticket_id": "TKT-YGMRGG",
+    "order_number": "NG-228492",
+    "description": "llegó con la linterna rota",
     "category": "damaged_item",
     "urgency": "high",
     "customer_name": null,
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-291677",
-    "description": "Mi pedido NG-291677 llegó con la linterna rota",
+    "order_number": "NG-228492",
+    "description": "llegó con la linterna rota",
     "category": "damaged_item",
     "urgency": "high",
     "customer_name": null,
@@ -29,40 +29,19 @@
     {
       "turn": 1,
       "field": "order_number",
-      "proposed": "NG-291677",
+      "proposed": "NG-228492",
       "accepted": true,
       "reason_code": null
     },
     {
       "turn": 1,
       "field": "description",
-      "proposed": "Mi pedido NG-291677 llegó con la linterna rota",
+      "proposed": "llegó con la linterna rota",
       "accepted": true,
       "reason_code": null
     },
     {
       "turn": 1,
-      "field": "category",
-      "proposed": "damaged_item",
-      "accepted": true,
-      "reason_code": null
-    },
-    {
-      "turn": 3,
-      "field": "order_number",
-      "proposed": "NG-291677",
-      "accepted": true,
-      "reason_code": null
-    },
-    {
-      "turn": 3,
-      "field": "description",
-      "proposed": "Mi pedido NG-291677 llegó con la linterna rota",
-      "accepted": true,
-      "reason_code": null
-    },
-    {
-      "turn": 3,
       "field": "category",
       "proposed": "damaged_item",
       "accepted": true,
@@ -85,7 +64,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-09T09:29:54.049603Z",
+      "at": "2026-12-09T10:30:00.904988Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -93,8 +72,8 @@
     {
       "index": 1,
       "role": "customer",
-      "text": "Hola, mi pedido NG-291677 llegó con la linterna rota.",
-      "at": "2026-12-09T09:29:54.338991Z",
+      "text": "Hola, mi pedido NG-228492 llegó con la linterna rota.",
+      "at": "2026-12-09T10:30:01.186735Z",
       "latency_ms": null,
       "stt": null,
       "language": "es"
@@ -102,9 +81,9 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "Gracias. ¿Qué tan urgente es para usted? Puede elegir: baja, media, alta o crítica.",
-      "at": "2026-12-09T09:29:55.634588Z",
-      "latency_ms": 1296,
+      "text": "Gracias. ¿Qué tan urgente es el problema para usted: baja, media, alta o crítica?",
+      "at": "2026-12-09T10:30:02.251306Z",
+      "latency_ms": 1065,
       "stt": null,
       "language": "es"
     },
@@ -112,7 +91,7 @@
       "index": 3,
       "role": "customer",
       "text": "la necesito para el sábado que me voy de acampada",
-      "at": "2026-12-09T09:29:55.893920Z",
+      "at": "2026-12-09T10:30:02.508065Z",
       "latency_ms": null,
       "stt": null,
       "language": "es"
@@ -120,9 +99,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "Le leo su ticket. Pedido NG-291677. Lo que pasó: \"Mi pedido NG-291677 llegó con la linterna rota\". Lo he registrado como un artículo dañado, con urgencia alta. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.",
-      "at": "2026-12-09T09:29:57.830367Z",
-      "latency_ms": 1936,
+      "text": "Le leo su ticket. Pedido NG-228492. Lo que pasó: \"llegó con la linterna rota\". Lo he registrado como un artículo dañado, con urgencia alta. ¿Es todo correcto? Diga sí y lo envío, o dígame qué cambiar.",
+      "at": "2026-12-09T10:30:03.113998Z",
+      "latency_ms": 606,
       "stt": null,
       "language": "es"
     },
@@ -130,7 +109,7 @@
       "index": 5,
       "role": "customer",
       "text": "sí, correcto",
-      "at": "2026-12-09T09:29:58.123356Z",
+      "at": "2026-12-09T10:30:03.367400Z",
       "latency_ms": null,
       "stt": null,
       "language": "es"
@@ -138,44 +117,33 @@
     {
       "index": 6,
       "role": "agent",
-      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-2U3Q53, es decir, T K T, 2 U 3 Q 5 3. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
-      "at": "2026-12-09T09:29:58.151825Z",
-      "latency_ms": 28,
+      "text": "Gracias, su ticket está enviado. Su número de ticket es TKT-YGMRGG, es decir, T K T, Y G M R G G. Nuestro equipo de soporte se pondrá en contacto. ¡Adiós!",
+      "at": "2026-12-09T10:30:03.394385Z",
+      "latency_ms": 27,
       "stt": null,
       "language": "es"
     }
   ],
   "summary": {
-    "summary": "Ticket TKT-2U3Q53 was submitted for order NG-291677.",
+    "summary": "The customer reported that their order NG-228492 arrived with a broken flashlight and flagged the issue as high urgency. The support agent confirmed the details and submitted ticket TKT-YGMRGG, after which the conversation ended.",
     "key_points": [
-      "Order number: NG-291677",
-      "What happened: \"Mi pedido NG-291677 llegó con la linterna rota\"",
-      "Kind of problem: damaged item",
-      "Urgency: high"
+      "Order number NG-228492",
+      "Item arrived damaged (flashlight broken)",
+      "High urgency – needed for a Saturday camping trip",
+      "Ticket TKT-YGMRGG submitted",
+      "Conversation concluded with agent confirming ticket"
     ],
-    "customer_goal": "Get help with: \"Mi pedido NG-291677 llegó con la linterna rota\"",
-    "next_action": "Follow up on ticket TKT-2U3Q53.",
-    "generated_by": "fallback"
+    "customer_goal": "The customer wants the damaged flashlight replaced or repaired so they can use it for their upcoming camping trip.",
+    "next_action": "The support team should process the replacement or repair of the flashlight as per company policy and follow up with the customer regarding shipping details and confirmation.",
+    "generated_by": "llm"
   },
-  "summary_error": "summary_ungrounded: the summary names TKT-291677, which the conversation never does",
+  "summary_error": null,
   "errors": [
     {
-      "at": "2026-12-09T09:29:57.829590Z",
-      "stage": "llm",
-      "kind": "missing_urgency",
-      "message": "Own-words urgency answer left unsaved."
-    },
-    {
-      "at": "2026-12-09T09:29:57.829737Z",
+      "at": "2026-12-09T10:30:03.838756Z",
       "stage": "llm",
       "kind": "model_fallback",
-      "message": "answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: per minute)"
-    },
-    {
-      "at": "2026-12-09T09:29:58.729321Z",
-      "stage": "llm",
-      "kind": "summary_ungrounded",
-      "message": "the summary names TKT-291677, which the conversation never does"
+      "message": "summary answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: per minute)"
     }
   ],
   "metadata": {

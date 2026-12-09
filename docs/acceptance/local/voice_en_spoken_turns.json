@@ -1,15 +1,15 @@
 {
   "schema_version": "1",
-  "conversation_id": "522b7189c21b40bcbeceed8acfe00929",
+  "conversation_id": "37d6b25be6204ccbbeb49fa2823f4865",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-09T09:14:03.786104Z",
-  "ended_at": "2026-12-09T09:14:21.905570Z",
+  "started_at": "2026-12-09T10:26:43.305975Z",
+  "ended_at": "2026-12-09T10:26:59.484809Z",
   "language": "en",
   "ticket": {
-    "ticket_id": "TKT-62KY37",
-    "order_number": "NG-928605",
+    "ticket_id": "TKT-JF3RUP",
+    "order_number": "NG-762426",
     "description": "The tent pole snapped the first time I set it up.",
     "category": "damaged_item",
     "urgency": "medium",
@@ -17,7 +17,7 @@
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-928605",
+    "order_number": "NG-762426",
     "description": "The tent pole snapped the first time I set it up.",
     "category": "damaged_item",
     "urgency": "medium",
@@ -29,7 +29,7 @@
     {
       "turn": 1,
       "field": "order_number",
-      "proposed": "NG-928605",
+      "proposed": "NG-762426",
       "accepted": true,
       "reason_code": null
     },
@@ -56,13 +56,6 @@
     },
     {
       "turn": 5,
-      "field": "category",
-      "proposed": "damaged_item",
-      "accepted": true,
-      "reason_code": null
-    },
-    {
-      "turn": 5,
       "field": "urgency",
       "proposed": "medium",
       "accepted": true,
@@ -78,7 +71,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-09T09:14:03.786150Z",
+      "at": "2026-12-09T10:26:43.306027Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -86,8 +79,8 @@
     {
       "index": 1,
       "role": "customer",
-      "text": "My order number is NG-928605.",
-      "at": "2026-12-09T09:14:03.800216Z",
+      "text": "My order number is NG-762426.",
+      "at": "2026-12-09T10:26:43.323512Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -96,8 +89,8 @@
       "index": 2,
       "role": "agent",
       "text": "Could you please describe what happened with your order? For example, which item and what is wrong.",
-      "at": "2026-12-09T09:14:06.768123Z",
-      "latency_ms": 2968,
+      "at": "2026-12-09T10:26:46.102151Z",
+      "latency_ms": 2779,
       "stt": null,
       "language": "en"
     },
@@ -105,7 +98,7 @@
       "index": 3,
       "role": "customer",
       "text": "The tent pole snapped the first time I set it up.",
-      "at": "2026-12-09T09:14:11.336881Z",
+      "at": "2026-12-09T10:26:50.415527Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.822311900916581,
@@ -118,8 +111,8 @@
       "index": 4,
       "role": "agent",
       "text": "Could you let me know how urgent this issue is? For example, is it low, medium, high, or critical?",
-      "at": "2026-12-09T09:14:15.615112Z",
-      "latency_ms": 4278,
+      "at": "2026-12-09T10:26:54.435806Z",
+      "latency_ms": 4020,
       "stt": null,
       "language": "en"
     },
@@ -127,7 +120,7 @@
       "index": 5,
       "role": "customer",
       "text": "It's a damaged item, and it's a medium urgency.",
-      "at": "2026-12-09T09:14:18.050792Z",
+      "at": "2026-12-09T10:26:56.219705Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.683901150480435,
@@ -139,9 +132,9 @@
     {
       "index": 6,
       "role": "agent",
-      "text": "Let me read your ticket back. Order NG-928605. What happened: \"The tent pole snapped the first time I set it up.\" I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-09T09:14:20.143141Z",
-      "latency_ms": 2092,
+      "text": "Let me read your ticket back. Order NG-762426. What happened: \"The tent pole snapped the first time I set it up.\" I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-09T10:26:57.876428Z",
+      "latency_ms": 1657,
       "stt": null,
       "language": "en"
     },
@@ -149,7 +142,7 @@
       "index": 7,
       "role": "customer",
       "text": "Yes, that's correct.",
-      "at": "2026-12-09T09:14:21.904242Z",
+      "at": "2026-12-09T10:26:59.483596Z",
       "latency_ms": null,
       "stt": {
         "confidence": 0.6521020709498023,
@@ -161,24 +154,24 @@
     {
       "index": 8,
       "role": "agent",
-      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-62KY37, that's T K T, 6 2 K Y 3 7. Our support team will follow up. Goodbye!",
-      "at": "2026-12-09T09:14:21.905450Z",
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-JF3RUP, that's T K T, J F 3 R U P. Our support team will follow up. Goodbye!",
+      "at": "2026-12-09T10:26:59.484696Z",
       "latency_ms": 1,
       "stt": null,
       "language": "en"
     }
   ],
   "summary": {
-    "summary": "The customer reported that the tent pole snapped during setup, and the ticket was confirmed and submitted.",
+    "summary": "The customer reported that the tent pole snapped during setup. The conversation concluded with the ticket submitted and confirmed by the customer.",
     "key_points": [
-      "Order number: NG-928605",
+      "Order number: NG-762426",
       "What happened: The tent pole snapped the first time it was set up",
       "Kind of problem: damaged item",
       "Urgency: medium",
-      "Ticket number: TKT-62KY37"
+      "Ticket number: TKT-JF3RUP"
     ],
     "customer_goal": "The customer wants to report a damaged item and have it resolved.",
-    "next_action": "The support team should follow up on the submitted ticket and provide further assistance as needed.",
+    "next_action": "The support team should follow up on the submitted ticket TKT-JF3RUP to resolve the damaged item issue.",
     "generated_by": "llm"
   },
   "summary_error": null,

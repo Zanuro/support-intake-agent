@@ -226,6 +226,18 @@ Found by the live acceptance run after TASK-070 (`es_own_words_urgency`, first a
 
 The new rule changed the asked field in one conversation (`es_u04`, correct in both runs). The one difference, `pt_u06` (medium before, high after), is a conversation where it did not fire, so code behaved the same and the model's reading varied between runs. The local model rarely asks out of order; the case comes from the hosted model.
 
+### Edge cases through the web API (TASK-074)
+
+24 new conversations through the local web API on qwen3:8b, 2026-12-09, each written to break something: a bare "no" and corrections at the read-back, "yes but make it high urgency", spaced, lowercase, wrong-prefix and letter order numbers, two orders in one message, no order number at all, rambling, emoji only, nonsense, profanity, an injection inside the description, "what do you need from me?", a ticket-status question, a question the knowledge base cannot answer, a customer whose problem went away, language switches, Spanish without accents, an invalid email and a change of category. The API was also sent empty, oversized and tampered input, bad and oversized audio, and a replayed token. Five problems were found and fixed (see the design notes); after the fix all four conversations that showed them behaved as intended: the urgency correction was saved as medium and read back, the bare "no" got "What should I change?", "what do you need" got the list of fields, and "never mind, it works now" got no guessed level.
+
+| qwen3:8b, 1 run each, 2026-12-09 | main | TASK-074 |
+| --- | --- | --- |
+| `scenarios_urgency_answers` | 25/25 | 25/25 |
+| `scenarios_messy` | 7/7 | 7/7 |
+| `make acceptance` (local) | | 17/17 |
+
+Noted, not changed (model wording, would need a prompt change and its own A/B): replies that say "the system has accepted…", asking a customer without an order number for other purchase details, a second order mentioned in passing being dropped without a word, and summaries that time out locally and fall back to code's summary.
+
 ## Remaining improvements
 
 | Area | Still open |

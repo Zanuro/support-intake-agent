@@ -139,11 +139,11 @@ class IntakeState(BaseModel):
     heard: tuple[str, ...] = ()  # every customer message so far: proposed values must be in it
     turn_results: tuple[FieldResult, ...] = ()  # field results of the current turn
     read_back: TicketDraft | None = None  # the draft the customer was last asked to confirm
+    review_offered: bool = False
+    review_declined: bool = False  # the customer said no to an offer: the model can't re-offer
     # The read-back was the last thing the customer heard (set when it is given, cleared when
     # the customer answers). Only the turn that answers it may confirm: a yes after any other
     # agent reply (say, the model claiming a change it never saved) confirms nothing.
-    review_offered: bool = False
-    review_declined: bool = False  # the customer said no to an offer: the model can't re-offer
     awaiting_confirmation: bool = False
     answers_read_back: bool = False  # the current customer turn is the answer to the read-back
     close_reason: CloseReason | None = None

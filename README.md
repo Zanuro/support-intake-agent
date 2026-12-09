@@ -4,6 +4,8 @@ Nimbus Gear is a fictional outdoor shop. Its support agent interviews a customer
 
 **[Watch the demos](https://nimbus-intake-demo.vercel.app/demo/) (no password) · [Try the live app](https://nimbus-intake-demo.vercel.app) (password: ask the owner) · [Acceptance results](docs/acceptance/README.md) · [Sample ticket](docs/samples/complete_all_fields.json)**
 
+**Short on time?** Watch the [demo gallery](https://nimbus-intake-demo.vercel.app/demo/), then read the core: [`domain/intake_state.py`](src/intake_agent/domain/intake_state.py) (the conversation's rules: phase, confirmation, caps), [`session.py`](src/intake_agent/session.py) (one turn in three stages), [`agent/intake_agent.py`](src/intake_agent/agent/intake_agent.py) and [`agent/tools.py`](src/intake_agent/agent/tools.py) (the model's bounded tool loop and the tools it may call).
+
 ## Demos
 
 **[Demo gallery](https://nimbus-intake-demo.vercel.app/demo/)** (no password): nine real voice conversations on the local open-weight stack (qwen3:8b on Ollama, faster-whisper, Kokoro), as one [11-minute captioned video](https://nimbus-intake-demo.vercel.app/demo/nimbus-demo.mp4) and as one short clip per path below. Each frame shows what was said and the live ticket as code filled it. The customer is a synthetic macOS voice reading a script; everything after that is the product as it runs, unedited. The gallery also has a [browser walkthrough](https://nimbus-intake-demo.vercel.app/demo/web-walkthrough.mp4) of the live app.
@@ -33,31 +35,31 @@ Try the live app with "My order is NG-482913. The zipper on my sleeping bag brok
 
 | Brief | How | Shown in |
 | --- | --- | --- |
-| Natural conversation, one question at a time | The model leads the dialogue with the ticket state in its prompt; several fields in one message, out of order, small talk and questions are handled | `en_all_fields_at_once`, `en_one_field_at_a_time`, `en_off_topic_and_small_talk` |
+| Natural conversation, one question at a time | The model leads the dialogue with the ticket state in its prompt; several fields in one message, out of order, small talk and questions are handled | [`en_all_fields_at_once`](docs/acceptance/local/en_all_fields_at_once.json), [`en_one_field_at_a_time`](docs/acceptance/local/en_one_field_at_a_time.json), [`en_off_topic_and_small_talk`](docs/acceptance/local/en_off_topic_and_small_talk.json) |
 | Collect order number, category, description, urgency | Required fields in the ticket domain; code decides when the ticket is complete and asks for what is missing | every complete case |
-| Extract and validate into a structured format | The model proposes values only through strict tool calls; Python normalises and validates each one and returns a reason when it refuses | `en_invalid_order_number` (`12345` refused, reason recorded) |
-| Handle errors and invalid input | Reasons the agent can say back, re-ask caps, retries and a fallback model, guards on model replies, a silent recording, prompt injection | `en_invalid_order_number`, `voice_silence`, `en_prompt_injection` |
-| Maintain context | The whole conversation and a ticket-state brief each turn; corrections overwrite earlier values and are read back again | `en_correction_after_read_back` |
+| Extract and validate into a structured format | The model proposes values only through strict tool calls; Python normalises and validates each one and returns a reason when it refuses | [`en_invalid_order_number`](docs/acceptance/local/en_invalid_order_number.json) (`12345` refused, reason recorded) |
+| Handle errors and invalid input | Reasons the agent can say back, re-ask caps, retries and a fallback model, guards on model replies, a silent recording, prompt injection | [`en_invalid_order_number`](docs/acceptance/local/en_invalid_order_number.json), [`voice_silence`](docs/acceptance/local/voice_silence.json), [`en_prompt_injection`](docs/acceptance/local/en_prompt_injection.json) |
+| Maintain context | The whole conversation and a ticket-state brief each turn; corrections overwrite earlier values and are read back again | [`en_correction_after_read_back`](docs/acceptance/local/en_correction_after_read_back.json) |
 | Store conversations and data as JSON | One record per conversation: transcript with timestamps, ticket, every field event, status, errors, models used | each case's `.json` |
-| Data validation | The ticket is built only from a validated draft; an unfinished conversation is stored with its missing fields | `en_customer_leaves_early` |
+| Data validation | The ticket is built only from a validated draft; an unfinished conversation is stored with its missing fields | [`en_customer_leaves_early`](docs/acceptance/local/en_customer_leaves_early.json) |
 | Summary with key points | A schema-constrained summary call (summary, key points, customer goal, next action), with a deterministic fallback | every record |
-| Python, error handling, LLM and speech of choice | Python 3.12, typed, 2,200+ tests. Chat: Qwen3 8B on Ollama locally, Qwen 3.8 27B on Groq for the web. Speech: faster-whisper and Kokoro locally; Groq Whisper and the browser's voice on the web | `voice_en_spoken_turns`, `voice_es_spoken_turns` |
-| Bonus: knowledge base (RAG) | 15 shop articles, BM25 search as a tool, answers cite the article | `en_knowledge_question`, `es_knowledge_question` |
-| Bonus: frustration | Phrase detection plus a model tool; code offers human review and records the request | `en_asks_for_a_person` |
-| Bonus: multi-turn memory | Memory across conversations, keyed by an HMAC of the order number or email; a returning customer's same issue is linked to the earlier ticket | `memory_same_issue`, `memory_new_issue` |
-| Bonus: multiple languages | English, Spanish and Portuguese, decided per turn; every line code writes exists in all three | `es_own_words_urgency`, `pt_full_conversation` |
+| Python, error handling, LLM and speech of choice | Python 3.12, typed, 2,200+ tests. Chat: Qwen3 8B on Ollama locally, Qwen 3.8 27B on Groq for the web. Speech: faster-whisper and Kokoro locally; Groq Whisper and the browser's voice on the web | [`voice_en_spoken_turns`](docs/acceptance/local/voice_en_spoken_turns.json), [`voice_es_spoken_turns`](docs/acceptance/local/voice_es_spoken_turns.json) |
+| Bonus: knowledge base (RAG) | 15 shop articles, BM25 search as a tool, answers cite the article | [`en_knowledge_question`](docs/acceptance/local/en_knowledge_question.json), [`es_knowledge_question`](docs/acceptance/local/es_knowledge_question.json) |
+| Bonus: frustration | Phrase detection plus a model tool; code offers human review and records the request | [`en_asks_for_a_person`](docs/acceptance/local/en_asks_for_a_person.json) |
+| Bonus: multi-turn memory | Memory across conversations, keyed by an HMAC of the order number or email; a returning customer's same issue is linked to the earlier ticket | [`memory_same_issue`](docs/acceptance/local/memory_same_issue.json), [`memory_new_issue`](docs/acceptance/local/memory_new_issue.json) |
+| Bonus: multiple languages | English, Spanish and Portuguese, decided per turn; every line code writes exists in all three | [`es_own_words_urgency`](docs/acceptance/local/es_own_words_urgency.json), [`pt_full_conversation`](docs/acceptance/local/pt_full_conversation.json) |
 
-The case names are rows in the [acceptance results](docs/acceptance/README.md). The [requirements coverage](docs/evaluation-notes.md#requirements-coverage) table maps each requirement to code and to measured evidence.
+Each case name links to its stored record; the [acceptance results](docs/acceptance/local/README.md) have every transcript and check. The [requirements coverage](docs/evaluation-notes.md#requirements-coverage) table maps each requirement to code and to measured evidence.
 
 ## Run locally
 
-Install [uv](https://docs.astral.sh/uv/), then open the web app with its offline test model:
+Install [uv](https://docs.astral.sh/uv/). `make web` opens the app on an offline scripted stand-in model, with no download: it checks that everything starts, but it only understands one detail per message, so it is not a fair test of the conversation. For that, use Ollama below (or watch the demos).
 
 ```bash
 git clone https://github.com/Zanuro/support-intake-agent.git
 cd support-intake-agent
 uv sync
-make web            # http://localhost:8000, offline Fakes, no model needed
+make web            # http://localhost:8000, offline stand-in model (a startup check)
 ```
 
 For real conversations, install and start [Ollama](https://ollama.com):
@@ -116,14 +118,14 @@ Built for a demo, shaped for more ([scaling path](docs/architecture.md#9-scaling
 - **Validation in code, not in the prompt.** Order numbers, categories and urgencies are normalised and checked by Python; a refused value comes back to the model with a reason it can say to the customer. A value must be grounded in what the customer said, so the model can't invent one.
 - **Code owns the read-back and the submit.** Code reads the ticket back in fixed words and only a clear yes to that read-back submits it; the model can't claim a ticket is submitted.
 - **Code answers what it can decide alone.** Goodbyes, a plain yes to the read-back and requests for a person never reach the model, and code reads the answer to "same issue or new?" itself.
-- **No agent framework.** The agent loop (`IntakeAgent.respond`) is plain Python over a small `ChatModel` port (the `ollama` SDK locally, `httpx` to an OpenAI-compatible API for Groq), not LangChain or LangGraph. The brief asks for a model of our choice, not a framework, and the hard part here is the domain: which values are valid, when the ticket is complete, what a yes confirms. That lives in plain Python that tests run without a model. A framework would mostly replace the model adapters and add a fast-moving dependency, its own abstractions over tool calls and harder-to-read failures. If the flow grew into many branching agents or needed durable pauses, LangGraph would be the first thing to try.
+- **No agent framework.** The agent loop (`IntakeAgent.respond`) is plain Python over a small `ChatModel` port (the `ollama` SDK locally, `httpx` to an OpenAI-compatible API for Groq), not LangChain or LangGraph. The brief asks for a model of our choice, not a framework, and the hard part here is the domain: which values are valid, when the ticket is complete, what a yes confirms. That lives in plain Python that tests run without a model. A framework would mostly replace the model adapters and add a fast-moving dependency, its own abstractions over tool calls and harder-to-read failures. If the flow grew into many branching agents or needed durable pauses, LangGraph would be the first thing to try ([ADR-F](.prds/001-intake-agent-foundation.md#adr-f-no-agent-framework--plain-asyncio--the-chatmodel-port)).
 - **A bounded, checked model turn.** At most three model calls per turn. A reply that is cut off, gives a number for the wrong case, skips a needed tool call, leaves an own-words urgency unsaved or is in the wrong language goes back to the model once.
 - **Open-weight models, local first.** Qwen3 8B on Ollama runs the whole agent offline, with tool calling; the web uses an OpenAI-compatible endpoint (Groq) with a fallback model when rate limited. Speech is local (faster-whisper, Kokoro) or hosted (Groq Whisper) behind the same ports.
 - **Ports and Fakes everywhere.** 2,200+ hermetic tests run every flow without a model or network; separate lanes run the real local models, Postgres and the live site.
 - **Measured, not assumed.** Model-affecting changes were compared on the local model against held-out conversations written by someone else; the numbers are in [Evaluation notes](docs/evaluation-notes.md).
 - **Privacy by default.** Raw identifiers never reach logs; memory keys are HMACs; the live archive keeps structured events without free text for 90 days; the page password lives only in Vercel.
 
-The full list with the reasoning and the alternatives considered is in [Design notes](docs/design-notes.md), and the [ADRs](docs/adr/) record the main decisions.
+The full list with the reasoning and the alternatives considered is in [Design notes](docs/design-notes.md), and the main architecture decisions (ADR-A to ADR-J) are in [PRD 001](.prds/001-intake-agent-foundation.md#architecture-decision-notes).
 
 ## Testing and evaluation
 
@@ -144,8 +146,8 @@ make acceptance                # every requirement through the web API -> docs/a
 These are measured weaknesses of the current release.
 
 - **Free hosted quota.** The live app runs on Groq's free tier, which limits tokens per minute. Several quick conversations in a row hit the limit; the app then answers with the fallback model, retries, or asks the customer to wait a minute. A paid tier or a second provider removes this.
-- **Policy search across languages.** Search matches words and the articles are English with translated tags. On 52 independently written questions the right article comes first for 15 of 26 in Spanish and 15 of 26 in Portuguese. The customer's own words are searched as well as the model's rewording (TASK-064), so a misleading rewording no longer hides the right article.
-- **Urgency in the customer's own words** ("I need it before my trip on Saturday") is read by the model and confirmed at the read-back. On 25 independently written conversations it was saved correctly in 20 (17 before TASK-063, 6 before TASK-056).
+- **Policy search across languages.** Search matches words and the articles are English with translated tags. On 52 independently written questions the right article comes first for 15 of 26 in Spanish and 15 of 26 in Portuguese. The customer's own words are searched as well as the model's rewording, so a misleading rewording no longer hides the right article.
+- **Urgency in the customer's own words** ("I need it before my trip on Saturday") is read by the model and confirmed at the read-back. On 25 independently written conversations it was saved correctly in 20 (6 before the last two changes to how it is read).
 - **Frustration that never names a person.** The offer of human review caught 45 of 75 independently written requests and complaints, with 3 unwanted offers out of 75.
 - **Spoken details.** Voice struggles with email addresses said naturally, Whisper sometimes drops a digit of an order number or mishears a phrase (the demo's synthetic voice saying "medium urgency" was heard as "media emergency" and saved as critical, which the read-back then shows), and spelled ticket IDs use English letter names in Spanish and Portuguese. Hands-free mode was tested on synthetic audio and with headphones, not in a noisy room.
 - **One run per case.** Most results come from one run per case on the local model; small differences between runs are within the model's variation.
@@ -162,11 +164,6 @@ In priority order; [Remaining improvements](docs/evaluation-notes.md#remaining-i
 5. **Frustration detection.** A small classifier trained on independently written complaints, to catch frustration that never asks for a person.
 6. **Answer checking.** Check that each policy answer ties every fact to the right condition in the cited article.
 7. **Operations.** Per-stage traces and alerts, a web view for the human-review queue (today a command-line tool), and, only if traffic needs them, external record storage, dedicated speech workers and a phone channel.
-
-## Before handing over
-
-- The repository is private until the owner makes it public; until then reviewers need access or an archive.
-- The live app's password is set in the Vercel project only. The Turnstile bot check and Sentry reporting are built but off until their keys are added (see the [hosting guide](docs/running.md)).
 
 ## Repository map
 

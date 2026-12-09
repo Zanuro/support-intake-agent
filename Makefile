@@ -17,10 +17,10 @@ voice: ## Voice conversation (real local models: Ollama, Whisper, Kokoro); push-
 
 PORT ?= 8000
 STARTS ?= 1000
-web: ## Web demo on http://localhost:8000 (offline Fakes by default; STARTS=1000 conversations/day; hosted: see README Hosting)
+web: ## Web demo on http://localhost:8000 (offline Fakes by default; STARTS=1000 conversations/day; hosted: see docs/running.md)
 	INTAKE_WEB_STARTS_PER_DAY=$(STARTS) uv run uvicorn --factory intake_agent.web.composition:local_app --port $(PORT) --reload --reload-dir src
 
-deploy: ## Deploy the committed HEAD to Vercel production (git-free export; see README Hosting)
+deploy: ## Deploy the committed HEAD to Vercel production (git-free export; see docs/running.md)
 	./scripts/deploy.sh
 
 ONLY ?=

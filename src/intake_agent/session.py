@@ -364,14 +364,17 @@ class SessionRunner:
     ) -> tuple[Turn, IntakeState]:
         """The customer's words go into the transcript (with the conversation language, which an
         unclear turn keeps), and the intake state starts a turn on them, a spoken order number
-        repaired ("N G 4 8 2…")."""
+        repaired ("N G 4 8 2…"), and the agent's last reply known (the question it answers)."""
+        agent_turns = [t for t in record.turns if t.role is Speaker.AGENT]
+        last_reply = agent_turns[-1].text if agent_turns else ""
         heard_as = said.stt.language if said.stt is not None else None
         shown = turn_language(said.text, heard_as=heard_as)  # None when the turn isn't clear
         record.language = shown or record.language  # sticky: an unclear turn keeps it
         customer_turn = await self._append(
             record, Speaker.CUSTOMER, said.text, stt=said.stt, language=shown
         )
-        return customer_turn, state.begin_turn(repair_spoken_order(said.text, heard_as))
+        started = state.begin_turn(repair_spoken_order(said.text, heard_as), last_reply=last_reply)
+        return customer_turn, started
 
     async def _answer_without_model(
         self, channel: _ReplySink, record: ConversationRecord, state: IntakeState, customer: Turn

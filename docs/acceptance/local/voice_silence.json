@@ -1,16 +1,16 @@
 {
   "schema_version": "1",
-  "conversation_id": "13db262eae7a48a89b93b26673587a03",
+  "conversation_id": "3fb4a17f7e7c4f25bacffa878d4e6c9f",
   "channel": "text",
   "status": "abandoned",
   "close_reason": "input_ended",
-  "started_at": "2026-12-09T09:15:00.654321Z",
-  "ended_at": "2026-12-09T09:15:05.454391Z",
+  "started_at": "2026-12-09T10:27:35.859600Z",
+  "ended_at": "2026-12-09T10:27:39.925790Z",
   "language": "en",
   "ticket": null,
   "draft": {
-    "order_number": "NG-389964",
-    "description": "my order NG-389964 never arrived",
+    "order_number": "NG-670355",
+    "description": "Hi, my order NG-670355 never arrived.",
     "category": "shipping_delay",
     "urgency": null,
     "customer_name": null,
@@ -23,14 +23,14 @@
     {
       "turn": 1,
       "field": "order_number",
-      "proposed": "NG-389964",
+      "proposed": "NG-670355",
       "accepted": true,
       "reason_code": null
     },
     {
       "turn": 1,
       "field": "description",
-      "proposed": "my order NG-389964 never arrived",
+      "proposed": "Hi, my order NG-670355 never arrived.",
       "accepted": true,
       "reason_code": null
     },
@@ -58,7 +58,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-09T09:15:00.654399Z",
+      "at": "2026-12-09T10:27:35.859667Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -66,8 +66,8 @@
     {
       "index": 1,
       "role": "customer",
-      "text": "Hi, my order NG-389964 never arrived.",
-      "at": "2026-12-09T09:15:00.686971Z",
+      "text": "Hi, my order NG-670355 never arrived.",
+      "at": "2026-12-09T10:27:35.885681Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -75,9 +75,9 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "I understand that your order NG-389964 never arrived. Could you let me know how urgent this is?",
-      "at": "2026-12-09T09:15:05.440962Z",
-      "latency_ms": 4754,
+      "text": "Could you let me know how urgent this is?",
+      "at": "2026-12-09T10:27:39.906183Z",
+      "latency_ms": 4021,
       "stt": null,
       "language": "en"
     },
@@ -85,20 +85,20 @@
       "index": 3,
       "role": "agent",
       "text": "Okay, we'll stop here. What you've told me so far is saved, but it is not submitted yet. The ticket still needs: urgency. Please contact us again when you have it. Goodbye!",
-      "at": "2026-12-09T09:15:05.454311Z",
+      "at": "2026-12-09T10:27:39.925695Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
     }
   ],
   "summary": {
-    "summary": "The customer reported that their order NG-389964 never arrived, but the ticket was not submitted because the urgency level was missing.",
+    "summary": "The customer reported that their order NG-670355 never arrived, but the ticket was not submitted because the urgency level was missing.",
     "key_points": [
-      "Customer mentioned order NG-389964 never arrived",
-      "Kind of problem is shipping delay",
-      "Urgency level is still missing",
-      "Agent asked for urgency but customer did not provide it",
-      "Customer closed the chat without submitting the ticket"
+      "Customer mentioned order number NG-670355",
+      "Issue is a shipping delay",
+      "Urgency level was not provided",
+      "Agent informed customer that the ticket is not submitted yet",
+      "Customer closed the chat without providing urgency"
     ],
     "customer_goal": "The customer wants to report that their order never arrived.",
     "next_action": "Follow up with the customer to obtain the urgency level and submit the ticket.",
@@ -107,7 +107,7 @@
   "summary_error": null,
   "errors": [
     {
-      "at": "2026-12-09T09:15:00.673152Z",
+      "at": "2026-12-09T10:27:35.873552Z",
       "stage": "stt",
       "kind": "empty_transcript",
       "message": "no words heard in 2.0 s of audio"

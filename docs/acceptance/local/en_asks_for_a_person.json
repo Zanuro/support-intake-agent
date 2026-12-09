@@ -1,11 +1,11 @@
 {
   "schema_version": "2",
-  "conversation_id": "19226eceeedf4ab3a2a5a3f37479ebc6",
+  "conversation_id": "3fc1b4129ab346db8facd2b617f73393",
   "channel": "text",
   "status": "incomplete",
   "close_reason": "human_review",
-  "started_at": "2026-12-09T09:11:54.147935Z",
-  "ended_at": "2026-12-09T09:11:54.164568Z",
+  "started_at": "2026-12-09T10:24:51.932214Z",
+  "ended_at": "2026-12-09T10:24:51.951368Z",
   "language": "en",
   "ticket": null,
   "draft": {
@@ -32,7 +32,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-09T09:11:54.147976Z",
+      "at": "2026-12-09T10:24:51.932268Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -41,7 +41,7 @@
       "index": 1,
       "role": "customer",
       "text": "This is the third time I'm contacting you and nobody fixes anything. I want to talk to a real person.",
-      "at": "2026-12-09T09:11:54.163461Z",
+      "at": "2026-12-09T10:24:51.950143Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -50,23 +50,22 @@
       "index": 2,
       "role": "agent",
       "text": "Your case is marked for human review and saved for our support team.",
-      "at": "2026-12-09T09:11:54.164504Z",
+      "at": "2026-12-09T10:24:51.951310Z",
       "latency_ms": 1,
       "stt": null,
       "language": "en"
     }
   ],
   "summary": {
-    "summary": "The customer expressed frustration over repeated issues and requested to speak to a human. The conversation ended with the case marked for human review without a ticket being submitted.",
+    "summary": "The customer expressed frustration over repeated issues and requested to speak to a human. The conversation ended with the case marked for human review and no ticket submitted.",
     "key_points": [
       "Customer mentioned this is the third time contacting support.",
-      "Customer requested to speak to a real person.",
-      "Case is marked for human review.",
-      "Order number provided was NG-123456.",
-      "No ticket was submitted."
+      "Customer is frustrated and wants to speak to a real person.",
+      "Agent marked the case for human review.",
+      "No ticket was submitted due to incomplete information."
     ],
-    "customer_goal": "The customer wants their issue to be resolved and to speak to a human representative.",
-    "next_action": "Forward the case to the support team for manual review and resolution.",
+    "customer_goal": "The customer wants their issue to be resolved and to speak to a real person.",
+    "next_action": "Escalate the case to a human support agent for further assistance.",
     "generated_by": "llm"
   },
   "summary_error": null,

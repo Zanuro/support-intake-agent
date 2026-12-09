@@ -1,15 +1,15 @@
 {
   "schema_version": "1",
-  "conversation_id": "e51f7fd864214a4e86496154c8dc8525",
+  "conversation_id": "ef4654cd15374fe48fe4d1bc9492c101",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-09T09:09:57.792638Z",
-  "ended_at": "2026-12-09T09:10:13.520889Z",
+  "started_at": "2026-12-09T10:23:01.762463Z",
+  "ended_at": "2026-12-09T10:23:14.280147Z",
   "language": "en",
   "ticket": {
-    "ticket_id": "TKT-9FFF89",
-    "order_number": "NG-749145",
+    "ticket_id": "TKT-782R67",
+    "order_number": "NG-239132",
     "description": "The zipper on my sleeping bag broke after two nights.",
     "category": "damaged_item",
     "urgency": "medium",
@@ -17,7 +17,7 @@
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-749145",
+    "order_number": "NG-239132",
     "description": "The zipper on my sleeping bag broke after two nights.",
     "category": "damaged_item",
     "urgency": "medium",
@@ -29,7 +29,7 @@
     {
       "turn": 3,
       "field": "order_number",
-      "proposed": "NG-749145",
+      "proposed": "NG-239132",
       "accepted": true,
       "reason_code": null
     },
@@ -49,13 +49,6 @@
     },
     {
       "turn": 5,
-      "field": "urgency",
-      "proposed": "high",
-      "accepted": false,
-      "reason_code": "not_stated"
-    },
-    {
-      "turn": 7,
       "field": "urgency",
       "proposed": "high",
       "accepted": true,
@@ -78,7 +71,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-09T09:09:57.792733Z",
+      "at": "2026-12-09T10:23:01.762538Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -87,7 +80,7 @@
       "index": 1,
       "role": "customer",
       "text": "Hi, I need some help with an order.",
-      "at": "2026-12-09T09:09:57.811524Z",
+      "at": "2026-12-09T10:23:01.780523Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -96,16 +89,16 @@
       "index": 2,
       "role": "agent",
       "text": "Could you tell me your order number?",
-      "at": "2026-12-09T09:09:59.217920Z",
-      "latency_ms": 1406,
+      "at": "2026-12-09T10:23:03.161730Z",
+      "latency_ms": 1381,
       "stt": null,
       "language": "en"
     },
     {
       "index": 3,
       "role": "customer",
-      "text": "NG-749145",
-      "at": "2026-12-09T09:09:59.246543Z",
+      "text": "NG-239132",
+      "at": "2026-12-09T10:23:03.191719Z",
       "latency_ms": null,
       "stt": null,
       "language": null
@@ -113,9 +106,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "Could you please describe what happened with your order?",
-      "at": "2026-12-09T09:10:02.045057Z",
-      "latency_ms": 2799,
+      "text": "Could you tell me what the issue is with your order and how urgent it is?",
+      "at": "2026-12-09T10:23:06.215919Z",
+      "latency_ms": 3024,
       "stt": null,
       "language": "en"
     },
@@ -123,7 +116,7 @@
       "index": 5,
       "role": "customer",
       "text": "The zipper on my sleeping bag broke after two nights.",
-      "at": "2026-12-09T09:10:02.076904Z",
+      "at": "2026-12-09T10:23:06.245864Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -131,9 +124,9 @@
     {
       "index": 6,
       "role": "agent",
-      "text": "Could you tell me how urgent this is?",
-      "at": "2026-12-09T09:10:05.315503Z",
-      "latency_ms": 3239,
+      "text": "Let me read your ticket back. Order NG-239132. What happened: \"The zipper on my sleeping bag broke after two nights.\" I've put it down as a damaged item, with high urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-09T10:23:08.717754Z",
+      "latency_ms": 2472,
       "stt": null,
       "language": "en"
     },
@@ -141,7 +134,7 @@
       "index": 7,
       "role": "customer",
       "text": "It's damaged.",
-      "at": "2026-12-09T09:10:05.346487Z",
+      "at": "2026-12-09T10:23:08.746028Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -149,9 +142,9 @@
     {
       "index": 8,
       "role": "agent",
-      "text": "Let me read your ticket back. Order NG-749145. What happened: \"The zipper on my sleeping bag broke after two nights.\" I've put it down as a damaged item, with high urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-09T09:10:07.970870Z",
-      "latency_ms": 2624,
+      "text": "Let me read your ticket back. Order NG-239132. What happened: \"The zipper on my sleeping bag broke after two nights.\" I've put it down as a damaged item, with high urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-09T10:23:12.489493Z",
+      "latency_ms": 3743,
       "stt": null,
       "language": "en"
     },
@@ -159,7 +152,7 @@
       "index": 9,
       "role": "customer",
       "text": "medium",
-      "at": "2026-12-09T09:10:07.990758Z",
+      "at": "2026-12-09T10:23:12.520221Z",
       "latency_ms": null,
       "stt": null,
       "language": null
@@ -167,9 +160,9 @@
     {
       "index": 10,
       "role": "agent",
-      "text": "Let me read your ticket back. Order NG-749145. What happened: \"The zipper on my sleeping bag broke after two nights.\" I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-09T09:10:13.492149Z",
-      "latency_ms": 5501,
+      "text": "Let me read your ticket back. Order NG-239132. What happened: \"The zipper on my sleeping bag broke after two nights.\" I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-09T10:23:14.255076Z",
+      "latency_ms": 1735,
       "stt": null,
       "language": "en"
     },
@@ -177,7 +170,7 @@
       "index": 11,
       "role": "customer",
       "text": "yes, that's right",
-      "at": "2026-12-09T09:10:13.519305Z",
+      "at": "2026-12-09T10:23:14.278676Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -185,39 +178,33 @@
     {
       "index": 12,
       "role": "agent",
-      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-9FFF89, that's T K T, 9 F F F 8 9. Our support team will follow up. Goodbye!",
-      "at": "2026-12-09T09:10:13.519876Z",
-      "latency_ms": 1,
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-782R67, that's T K T, 7 8 2 R 6 7. Our support team will follow up. Goodbye!",
+      "at": "2026-12-09T10:23:14.279136Z",
+      "latency_ms": 0,
       "stt": null,
       "language": "en"
     }
   ],
   "summary": {
-    "summary": "The customer reported that the zipper on their sleeping bag broke after two nights. The support agent confirmed the ticket details and submitted it with medium urgency.",
+    "summary": "The customer reported that the zipper on their sleeping bag broke after two nights. The support team confirmed the ticket details and submitted it as a damaged item with medium urgency.",
     "key_points": [
-      "Order number: NG-749145",
+      "Order number: NG-239132",
       "What happened: The zipper on the sleeping bag broke after two nights",
       "Kind of problem: damaged item",
       "Urgency: medium",
-      "Ticket number: TKT-9FFF89"
+      "Ticket number: TKT-782R67"
     ],
     "customer_goal": "The customer wants to report a damaged item and get assistance.",
-    "next_action": "The support team should follow up with the customer to provide further assistance and update them on the status of their ticket.",
+    "next_action": "The support team should follow up with the customer regarding the submitted ticket and provide further assistance as needed.",
     "generated_by": "llm"
   },
   "summary_error": null,
   "errors": [
     {
-      "at": "2026-12-09T09:10:07.970500Z",
+      "at": "2026-12-09T10:23:12.488875Z",
       "stage": "llm",
-      "kind": "missing_tool_call",
-      "message": "Model answered in prose before the nudge."
-    },
-    {
-      "at": "2026-12-09T09:10:13.491900Z",
-      "stage": "llm",
-      "kind": "missing_tool_call",
-      "message": "Model answered in prose before the nudge."
+      "kind": "submit_refused",
+      "message": "no_clear_yes: the customer's last message is not a clear yes to the read-back"
     }
   ],
   "metadata": {

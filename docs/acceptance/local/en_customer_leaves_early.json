@@ -1,11 +1,11 @@
 {
   "schema_version": "1",
-  "conversation_id": "35c443a0df854fc19a40e51f150444b0",
+  "conversation_id": "4a447c43368b49729d71028076678065",
   "channel": "text",
   "status": "abandoned",
   "close_reason": "input_ended",
-  "started_at": "2026-12-09T09:11:14.013016Z",
-  "ended_at": "2026-12-09T09:11:17.834309Z",
+  "started_at": "2026-12-09T10:24:13.779563Z",
+  "ended_at": "2026-12-09T10:24:17.481262Z",
   "language": "en",
   "ticket": null,
   "draft": {
@@ -52,7 +52,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-09T09:11:14.013129Z",
+      "at": "2026-12-09T10:24:13.779639Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -61,7 +61,7 @@
       "index": 1,
       "role": "customer",
       "text": "Hi, my hiking boots arrived with a torn sole.",
-      "at": "2026-12-09T09:11:14.030748Z",
+      "at": "2026-12-09T10:24:13.798415Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -69,9 +69,9 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "I understand the issue with your hiking boots. Could you please let me know your order number and how urgent this is?",
-      "at": "2026-12-09T09:11:17.804361Z",
-      "latency_ms": 3774,
+      "text": "I understand the issue with your hiking boots. Could you please provide your order number and let me know how urgent this is?",
+      "at": "2026-12-09T10:24:17.467181Z",
+      "latency_ms": 3669,
       "stt": null,
       "language": "en"
     },
@@ -79,7 +79,7 @@
       "index": 3,
       "role": "agent",
       "text": "Okay, we'll stop here. What you've told me so far is saved, but it is not submitted yet. The ticket still needs: order number and urgency. Please contact us again when you have it. Goodbye!",
-      "at": "2026-12-09T09:11:17.834184Z",
+      "at": "2026-12-09T10:24:17.481185Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -88,14 +88,13 @@
   "summary": {
     "summary": "The customer reported that their hiking boots arrived with a torn sole, but the conversation was abandoned before submitting a ticket. The ticket was not submitted because the order number and urgency were still missing.",
     "key_points": [
-      "Customer reported a torn sole on their hiking boots",
-      "Kind of problem is damaged item",
-      "Order number was not provided",
-      "Urgency was not specified",
-      "Customer closed the chat without submitting the ticket"
+      "Customer reported damaged item: torn sole on hiking boots",
+      "Kind of problem: damaged item",
+      "Still missing: order number and urgency",
+      "Conversation was abandoned by the customer"
     ],
     "customer_goal": "The customer wants to report a damaged item but did not provide the necessary details to submit a ticket.",
-    "next_action": "Follow up with the customer to request the missing order number and urgency information to proceed with the ticket submission.",
+    "next_action": "Follow up with the customer to obtain the order number and urgency level to proceed with the ticket submission.",
     "generated_by": "llm"
   },
   "summary_error": null,

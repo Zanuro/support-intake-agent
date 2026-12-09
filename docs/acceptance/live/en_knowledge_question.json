@@ -1,24 +1,24 @@
 {
   "schema_version": "1",
-  "conversation_id": "7baa54b7e752476595c78c94569ebc27",
+  "conversation_id": "2ae573f2d8e4468a987c2bd19e05ac18",
   "channel": "text",
   "status": "complete",
   "close_reason": "confirmed",
-  "started_at": "2026-12-09T09:28:45.579583Z",
-  "ended_at": "2026-12-09T09:28:52.940300Z",
+  "started_at": "2026-12-09T10:28:54.177925Z",
+  "ended_at": "2026-12-09T10:28:59.940344Z",
   "language": "en",
   "ticket": {
-    "ticket_id": "TKT-8XH97K",
-    "order_number": "NG-123831",
-    "description": "Order NG-123831 arrived with a dented cooking pot.",
+    "ticket_id": "TKT-7PGFHQ",
+    "order_number": "NG-639528",
+    "description": "My order NG-639528 arrived with a dented cooking pot",
     "category": "damaged_item",
     "urgency": "low",
     "customer_name": null,
     "contact_email": null
   },
   "draft": {
-    "order_number": "NG-123831",
-    "description": "Order NG-123831 arrived with a dented cooking pot.",
+    "order_number": "NG-639528",
+    "description": "My order NG-639528 arrived with a dented cooking pot",
     "category": "damaged_item",
     "urgency": "low",
     "customer_name": null,
@@ -29,14 +29,14 @@
     {
       "turn": 3,
       "field": "order_number",
-      "proposed": "NG-123831",
+      "proposed": "NG-639528",
       "accepted": true,
       "reason_code": null
     },
     {
       "turn": 3,
       "field": "description",
-      "proposed": "Order NG-123831 arrived with a dented cooking pot.",
+      "proposed": "My order NG-639528 arrived with a dented cooking pot",
       "accepted": true,
       "reason_code": null
     },
@@ -46,6 +46,13 @@
       "proposed": "damaged_item",
       "accepted": true,
       "reason_code": null
+    },
+    {
+      "turn": 3,
+      "field": "urgency",
+      "proposed": "medium",
+      "accepted": false,
+      "reason_code": "not_stated"
     },
     {
       "turn": 5,
@@ -65,12 +72,12 @@
   "kb_lookups": [
     {
       "turn": 1,
-      "query": "how long do refunds take after receiving a return",
+      "query": "how long do refunds take once you get a return",
       "article_ids": [
         "refund-policy",
         "return-policy"
       ],
-      "top_score": 13.67,
+      "top_score": 11.215,
       "titles": [
         "Refund policy",
         "Return policy"
@@ -85,7 +92,7 @@
       "index": 0,
       "role": "agent",
       "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-      "at": "2026-12-09T09:28:45.579675Z",
+      "at": "2026-12-09T10:28:54.178025Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -94,7 +101,7 @@
       "index": 1,
       "role": "customer",
       "text": "Hi, how long do refunds take once you get a return?",
-      "at": "2026-12-09T09:28:45.834029Z",
+      "at": "2026-12-09T10:28:54.440165Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -102,17 +109,17 @@
     {
       "index": 2,
       "role": "agent",
-      "text": "Our Refund policy article says the warehouse inspects the returned item within 3 business days of receiving it, the refund is sent the day the inspection passes, and banks usually take 5 to 10 business days to post it.\n\nNow, about your ticket: could you tell me your order number? It looks like NG-123456.",
-      "at": "2026-12-09T09:28:47.585722Z",
-      "latency_ms": 1752,
+      "text": "Our Refund policy article says the warehouse inspects your return within 3 business days of receiving it, then the refund is sent the day the inspection passes; banks usually take 5 to 10 business days to show it.\n\nCould you tell me your order number? It looks like NG-123456.",
+      "at": "2026-12-09T10:28:55.994493Z",
+      "latency_ms": 1554,
       "stt": null,
       "language": "en"
     },
     {
       "index": 3,
       "role": "customer",
-      "text": "OK, thanks. My order NG-123831 arrived with a dented cooking pot.",
-      "at": "2026-12-09T09:28:47.828545Z",
+      "text": "OK, thanks. My order NG-639528 arrived with a dented cooking pot.",
+      "at": "2026-12-09T10:28:56.271918Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -120,9 +127,9 @@
     {
       "index": 4,
       "role": "agent",
-      "text": "Got the order number and details. How urgent is this for you: low, medium, high or critical?",
-      "at": "2026-12-09T09:28:50.615668Z",
-      "latency_ms": 2787,
+      "text": "Thank you. How urgent is this issue for you? Please choose low, medium, high, or critical.",
+      "at": "2026-12-09T10:28:58.835417Z",
+      "latency_ms": 2563,
       "stt": null,
       "language": "en"
     },
@@ -130,7 +137,7 @@
       "index": 5,
       "role": "customer",
       "text": "damaged item, low urgency",
-      "at": "2026-12-09T09:28:50.855418Z",
+      "at": "2026-12-09T10:28:59.087824Z",
       "latency_ms": null,
       "stt": null,
       "language": "en"
@@ -138,9 +145,9 @@
     {
       "index": 6,
       "role": "agent",
-      "text": "Let me read your ticket back. Order NG-123831. What happened: \"Order NG-123831 arrived with a dented cooking pot.\" I've put it down as a damaged item, with low urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-      "at": "2026-12-09T09:28:52.569769Z",
-      "latency_ms": 1714,
+      "text": "Let me read your ticket back. Order NG-639528. What happened: \"My order NG-639528 arrived with a dented cooking pot\". I've put it down as a damaged item, with low urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+      "at": "2026-12-09T10:28:59.628604Z",
+      "latency_ms": 541,
       "stt": null,
       "language": "en"
     },
@@ -148,7 +155,7 @@
       "index": 7,
       "role": "customer",
       "text": "yes",
-      "at": "2026-12-09T09:28:52.880685Z",
+      "at": "2026-12-09T10:28:59.888575Z",
       "latency_ms": null,
       "stt": null,
       "language": null
@@ -156,48 +163,48 @@
     {
       "index": 8,
       "role": "agent",
-      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-8XH97K, that's T K T, 8 X H 9 7 K. Our support team will follow up. Goodbye!",
-      "at": "2026-12-09T09:28:52.907493Z",
-      "latency_ms": 27,
+      "text": "Thank you, your ticket is submitted. Your ticket number is TKT-7PGFHQ, that's T K T, 7 P G F H Q. Our support team will follow up. Goodbye!",
+      "at": "2026-12-09T10:28:59.914994Z",
+      "latency_ms": 26,
       "stt": null,
       "language": "en"
     }
   ],
   "summary": {
-    "summary": "The customer reported a dented cooking pot in order NG-123831 and confirmed the ticket; it was submitted as a low‑urgency damaged‑item case under ticket TKT-8XH97K.",
+    "summary": "The customer reported a dented cooking pot on order NG-639528 and accepted the ticket as a damaged item with low urgency. The support team submitted the ticket TKT-7PGFHQ and confirmed the details with the customer.",
     "key_points": [
-      "Order number NG-123831",
-      "Item arrived dented",
-      "Problem type: damaged item",
-      "Urgency: low",
-      "Ticket submitted: TKT-8XH97K"
+      "Order number NG-639528",
+      "Damaged item: dented cooking pot",
+      "Urgency low",
+      "Ticket submitted as TKT-7PGFHQ",
+      "Customer confirmed all details"
     ],
-    "customer_goal": "The customer wants the damaged cooking pot to be processed via a support ticket.",
-    "next_action": "The support team should process the refund or replacement for the damaged item as per company policy and notify the customer of the outcome.",
+    "customer_goal": "Report a dented cooking pot and have the issue recorded in a ticket.",
+    "next_action": "Close the conversation; the support team will review and resolve the ticket TKT-7PGFHQ.",
     "generated_by": "llm"
   },
   "summary_error": null,
   "errors": [
     {
-      "at": "2026-12-09T09:28:52.569185Z",
+      "at": "2026-12-09T10:28:58.805612Z",
       "stage": "llm",
-      "kind": "missing_tool_call",
-      "message": "Model answered in prose before the nudge."
+      "kind": "malformed_tool_call",
+      "message": "update_ticket needs at least one field with a value."
     },
     {
-      "at": "2026-12-09T09:28:52.569317Z",
-      "stage": "llm",
-      "kind": "submit_refused",
-      "message": "fields_missing: required fields still missing: urgency"
-    },
-    {
-      "at": "2026-12-09T09:28:52.569370Z",
+      "at": "2026-12-09T10:28:58.805882Z",
       "stage": "llm",
       "kind": "model_fallback",
       "message": "answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: per minute)"
     },
     {
-      "at": "2026-12-09T09:28:53.595538Z",
+      "at": "2026-12-09T10:28:59.628033Z",
+      "stage": "llm",
+      "kind": "model_fallback",
+      "message": "answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: per minute)"
+    },
+    {
+      "at": "2026-12-09T10:29:00.538544Z",
       "stage": "llm",
       "kind": "model_fallback",
       "message": "summary answered by groq:openai/gpt-oss-20b (groq:qwen/qwen3.8-27b rate limited: per minute)"

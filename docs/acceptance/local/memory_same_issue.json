@@ -1,16 +1,16 @@
 [
   {
     "schema_version": "1",
-    "conversation_id": "b2f51d96942d423c89fbb6c0bcb47a0f",
+    "conversation_id": "e13f8d27703b42a3998d2ad86e5850bf",
     "channel": "text",
     "status": "complete",
     "close_reason": "confirmed",
-    "started_at": "2026-12-09T09:13:11.711025Z",
-    "ended_at": "2026-12-09T09:13:14.755396Z",
+    "started_at": "2026-12-09T10:25:52.970713Z",
+    "ended_at": "2026-12-09T10:25:55.925349Z",
     "language": "en",
     "ticket": {
-      "ticket_id": "TKT-P6YT3M",
-      "order_number": "NG-109514",
+      "ticket_id": "TKT-XFQPP3",
+      "order_number": "NG-675184",
       "description": "the tent zipper broke on the first night",
       "category": "damaged_item",
       "urgency": "medium",
@@ -18,7 +18,7 @@
       "contact_email": null
     },
     "draft": {
-      "order_number": "NG-109514",
+      "order_number": "NG-675184",
       "description": "the tent zipper broke on the first night",
       "category": "damaged_item",
       "urgency": "medium",
@@ -30,7 +30,7 @@
       {
         "turn": 1,
         "field": "order_number",
-        "proposed": "NG-109514",
+        "proposed": "NG-675184",
         "accepted": true,
         "reason_code": null
       },
@@ -65,7 +65,7 @@
         "index": 0,
         "role": "agent",
         "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-        "at": "2026-12-09T09:13:11.711098Z",
+        "at": "2026-12-09T10:25:52.970786Z",
         "latency_ms": null,
         "stt": null,
         "language": "en"
@@ -73,8 +73,8 @@
       {
         "index": 1,
         "role": "customer",
-        "text": "Hi, order NG-109514: the tent zipper broke on the first night. Damaged item, medium urgency.",
-        "at": "2026-12-09T09:13:11.726322Z",
+        "text": "Hi, order NG-675184: the tent zipper broke on the first night. Damaged item, medium urgency.",
+        "at": "2026-12-09T10:25:52.988986Z",
         "latency_ms": null,
         "stt": null,
         "language": "en"
@@ -82,9 +82,9 @@
       {
         "index": 2,
         "role": "agent",
-        "text": "Let me read your ticket back. Order NG-109514. What happened: \"the tent zipper broke on the first night\". I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-        "at": "2026-12-09T09:13:14.732135Z",
-        "latency_ms": 3006,
+        "text": "Let me read your ticket back. Order NG-675184. What happened: \"the tent zipper broke on the first night\". I've put it down as a damaged item, with medium urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+        "at": "2026-12-09T10:25:55.897232Z",
+        "latency_ms": 2908,
         "stt": null,
         "language": "en"
       },
@@ -92,7 +92,7 @@
         "index": 3,
         "role": "customer",
         "text": "yes",
-        "at": "2026-12-09T09:13:14.754896Z",
+        "at": "2026-12-09T10:25:55.924810Z",
         "latency_ms": null,
         "stt": null,
         "language": null
@@ -100,8 +100,8 @@
       {
         "index": 4,
         "role": "agent",
-        "text": "Thank you, your ticket is submitted. Your ticket number is TKT-P6YT3M, that's T K T, P 6 Y T 3 M. Our support team will follow up. Goodbye!",
-        "at": "2026-12-09T09:13:14.755271Z",
+        "text": "Thank you, your ticket is submitted. Your ticket number is TKT-XFQPP3, that's T K T, X F Q P P 3. Our support team will follow up. Goodbye!",
+        "at": "2026-12-09T10:25:55.925207Z",
         "latency_ms": 0,
         "stt": null,
         "language": "en"
@@ -110,14 +110,14 @@
     "summary": {
       "summary": "The customer reported that the tent zipper broke on the first night, and the ticket was confirmed and submitted.",
       "key_points": [
-        "Order number: NG-109514",
+        "Order number: NG-675184",
         "What happened: the tent zipper broke on the first night",
         "Kind of problem: damaged item",
         "Urgency: medium",
-        "Ticket number: TKT-P6YT3M"
+        "Ticket number: TKT-XFQPP3"
       ],
       "customer_goal": "The customer wants to report a damaged item from their order.",
-      "next_action": "The support team should follow up on the submitted ticket TKT-P6YT3M to address the damaged tent zipper.",
+      "next_action": "The support team should follow up with the customer regarding the damaged item and provide further assistance.",
       "generated_by": "llm"
     },
     "summary_error": null,
@@ -141,16 +141,16 @@
   },
   {
     "schema_version": "1",
-    "conversation_id": "b7298370cb9a457f8c33ff1fcd635488",
+    "conversation_id": "dfbed2939abf45d28e9c58ab594d3179",
     "channel": "text",
     "status": "complete",
     "close_reason": "confirmed",
-    "started_at": "2026-12-09T09:13:21.392137Z",
-    "ended_at": "2026-12-09T09:13:30.470726Z",
+    "started_at": "2026-12-09T10:26:02.347818Z",
+    "ended_at": "2026-12-09T10:26:10.596341Z",
     "language": "en",
     "ticket": {
-      "ticket_id": "TKT-HDT65V",
-      "order_number": "NG-109514",
+      "ticket_id": "TKT-57TY6K",
+      "order_number": "NG-675184",
       "description": "the zipper is still not fixed",
       "category": "damaged_item",
       "urgency": "high",
@@ -158,7 +158,7 @@
       "contact_email": null
     },
     "draft": {
-      "order_number": "NG-109514",
+      "order_number": "NG-675184",
       "description": "the zipper is still not fixed",
       "category": "damaged_item",
       "urgency": "high",
@@ -170,7 +170,7 @@
       {
         "turn": 1,
         "field": "order_number",
-        "proposed": "NG-109514",
+        "proposed": "NG-675184",
         "accepted": true,
         "reason_code": null
       },
@@ -207,11 +207,11 @@
     "recall": {
       "contacts": [
         {
-          "conversation_id": "b2f51d96942d423c89fbb6c0bcb47a0f",
-          "closed_at": "2026-12-09T09:13:14.755396Z",
+          "conversation_id": "e13f8d27703b42a3998d2ad86e5850bf",
+          "closed_at": "2026-12-09T10:25:55.925349Z",
           "status": "complete",
           "close_reason": "confirmed",
-          "ticket_id": "TKT-P6YT3M",
+          "ticket_id": "TKT-XFQPP3",
           "category": "damaged_item",
           "urgency": "medium",
           "issue": "the tent zipper broke on the first night",
@@ -225,17 +225,17 @@
       "same_issue": true
     },
     "related_ticket_ids": [
-      "TKT-P6YT3M"
+      "TKT-XFQPP3"
     ],
     "previous_conversation_ids": [
-      "b2f51d96942d423c89fbb6c0bcb47a0f"
+      "e13f8d27703b42a3998d2ad86e5850bf"
     ],
     "turns": [
       {
         "index": 0,
         "role": "agent",
         "text": "Hi, this is Nimbus Gear support. I'll need your order number, what went wrong and how urgent it is. Let's start with your order number: it looks like NG-123456.",
-        "at": "2026-12-09T09:13:21.392208Z",
+        "at": "2026-12-09T10:26:02.347878Z",
         "latency_ms": null,
         "stt": null,
         "language": "en"
@@ -243,8 +243,8 @@
       {
         "index": 1,
         "role": "customer",
-        "text": "Hi, it's about my order NG-109514 again.",
-        "at": "2026-12-09T09:13:21.411212Z",
+        "text": "Hi, it's about my order NG-675184 again.",
+        "at": "2026-12-09T10:26:02.365187Z",
         "latency_ms": null,
         "stt": null,
         "language": "en"
@@ -252,9 +252,9 @@
       {
         "index": 2,
         "role": "agent",
-        "text": "I see you contacted us earlier today about a damaged item: ticket TKT-P6YT3M. Is this about the same issue, or something new?",
-        "at": "2026-12-09T09:13:23.817519Z",
-        "latency_ms": 2406,
+        "text": "I see you contacted us earlier today about a damaged item: ticket TKT-XFQPP3. Is this about the same issue, or something new?",
+        "at": "2026-12-09T10:26:04.700784Z",
+        "latency_ms": 2336,
         "stt": null,
         "language": "en"
       },
@@ -262,7 +262,7 @@
         "index": 3,
         "role": "customer",
         "text": "Yes, the same issue, the zipper is still not fixed.",
-        "at": "2026-12-09T09:13:23.867655Z",
+        "at": "2026-12-09T10:26:04.729777Z",
         "latency_ms": null,
         "stt": null,
         "language": "en"
@@ -271,8 +271,8 @@
         "index": 4,
         "role": "agent",
         "text": "The system has updated your ticket with the description and category. Could you let me know how urgent this issue is?",
-        "at": "2026-12-09T09:13:28.543890Z",
-        "latency_ms": 4676,
+        "at": "2026-12-09T10:26:08.694025Z",
+        "latency_ms": 3964,
         "stt": null,
         "language": "en"
       },
@@ -280,7 +280,7 @@
         "index": 5,
         "role": "customer",
         "text": "high",
-        "at": "2026-12-09T09:13:28.574402Z",
+        "at": "2026-12-09T10:26:08.726853Z",
         "latency_ms": null,
         "stt": null,
         "language": null
@@ -288,9 +288,9 @@
       {
         "index": 6,
         "role": "agent",
-        "text": "Let me read your ticket back. Order NG-109514. What happened: \"the zipper is still not fixed\". I've put it down as a damaged item, with high urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
-        "at": "2026-12-09T09:13:30.442331Z",
-        "latency_ms": 1868,
+        "text": "Let me read your ticket back. Order NG-675184. What happened: \"the zipper is still not fixed\". I've put it down as a damaged item, with high urgency. Is that all correct? Say yes and I'll submit it, or tell me what to change.",
+        "at": "2026-12-09T10:26:10.564190Z",
+        "latency_ms": 1837,
         "stt": null,
         "language": "en"
       },
@@ -298,7 +298,7 @@
         "index": 7,
         "role": "customer",
         "text": "yes",
-        "at": "2026-12-09T09:13:30.470073Z",
+        "at": "2026-12-09T10:26:10.595726Z",
         "latency_ms": null,
         "stt": null,
         "language": null
@@ -306,24 +306,24 @@
       {
         "index": 8,
         "role": "agent",
-        "text": "Thank you, your ticket is submitted. Your ticket number is TKT-HDT65V, that's T K T, H D T 6 5 V. Our support team will follow up. Goodbye!",
-        "at": "2026-12-09T09:13:30.470551Z",
+        "text": "Thank you, your ticket is submitted. Your ticket number is TKT-57TY6K, that's T K T, 5 7 T Y 6 K. Our support team will follow up. Goodbye!",
+        "at": "2026-12-09T10:26:10.596160Z",
         "latency_ms": 0,
         "stt": null,
         "language": "en"
       }
     ],
     "summary": {
-      "summary": "The customer confirmed the ticket for their order NG-109514, where the zipper is still not fixed. The ticket was submitted with high urgency as a damaged item issue.",
+      "summary": "The customer confirmed the ticket regarding a damaged zipper on their order NG-675184. The ticket was submitted with high urgency.",
       "key_points": [
-        "Order number: NG-109514",
+        "Order number: NG-675184",
         "What happened: 'the zipper is still not fixed'",
         "Kind of problem: damaged item",
         "Urgency: high",
-        "Ticket number: TKT-HDT65V"
+        "Ticket number: TKT-57TY6K"
       ],
-      "customer_goal": "The customer wants the zipper issue on their order to be resolved.",
-      "next_action": "The support team should follow up on the submitted ticket TKT-HDT65V to resolve the damaged item issue.",
+      "customer_goal": "The customer wants the zipper issue on their order fixed.",
+      "next_action": "The support team should follow up on the submitted ticket TKT-57TY6K to resolve the damaged zipper issue.",
       "generated_by": "llm"
     },
     "summary_error": null,

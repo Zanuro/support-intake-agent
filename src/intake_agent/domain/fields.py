@@ -526,10 +526,60 @@ def _is_content_word(word: str) -> bool:
     return not (word in _FILLER_WORDS or word in _ORDER_NUMBER_WORDS or word.isdigit())
 
 
+# Words that name a level or the urgency itself; with a category they are a category-and-urgency
+# answer ("artículo equivocado, sin prisa"), not a description (TASK-075).
+_URGENCY_WORDS = frozenset(
+    [
+        "urgency",
+        "urgencia",
+        "urgent",
+        "urgente",
+        "priority",
+        "prioridad",
+        "prioridade",
+        "level",
+        "nivel",
+    ]
+)
+# Small words around them ("sin prisa", "com urgência", "medium please").
+_GLUE_WORDS = frozenset(["sin", "com", "sem", "please", "por", "favor"])
+
+
+def _only_category_and_urgency(key: str) -> bool:
+    """A category-and-urgency answer: it names an urgency, and every content word is in a
+    category or urgency phrase ("artículo equivocado, sin prisa"). A category phrase alone may
+    describe the problem ("I was charged twice"), so it is not enough."""
+    names_urgency = bool(find_phrases(key, _URGENCY_SYNONYMS)) or any(
+        word in _URGENCY_WORDS for word in key.split()
+    )
+    return names_urgency and not _beyond_category_and_urgency(key)
+
+
+def _beyond_category_and_urgency(key: str) -> list[str]:
+    """The content words of a phrase key outside its category and urgency phrases."""
+    words = key.split()
+    covered = {
+        index
+        for table in (_CATEGORY_SYNONYMS, _URGENCY_SYNONYMS)
+        for start, end, _ in find_phrases(key, table)
+        for index in range(start, end)
+    }
+    return [
+        word
+        for index, word in enumerate(words)
+        if index not in covered
+        and word not in _URGENCY_WORDS | _GLUE_WORDS
+        and _is_content_word(word)
+    ]
+
+
 def normalise_description(raw: str) -> str:
-    """Kept verbatim (outer whitespace trimmed) once it says more than filler words."""
-    content_words = [w for w in phrase_key(raw).split() if _is_content_word(w)]
-    if len(content_words) < MIN_CONTENT_WORDS:
+    """Kept verbatim (outer whitespace trimmed) once it says more than filler words, and more than
+    a category and an urgency ("damaged item, medium" says what kind of problem, not what
+    happened)."""
+    key = phrase_key(raw)
+    content_words = [w for w in key.split() if _is_content_word(w)]
+    if len(content_words) < MIN_CONTENT_WORDS or _only_category_and_urgency(key):
         raise InvalidFieldValueError(ReasonCode.NOT_SPECIFIC, DESCRIPTION_HINT)
     return raw.strip()
 

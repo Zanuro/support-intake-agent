@@ -180,3 +180,17 @@ async def test_existing_note_keeps_its_original_excerpt_on_read_and_retry(table)
     assert await dbstore.recall([KEY]) == [existing]
     await dbstore.remember(existing.model_copy(update={"issue": "Should not replace it"}), [KEY])
     assert await dbstore.recall([KEY]) == [existing]
+
+
+@needs_postgres
+async def test_a_replayed_close_never_replaces_a_submitted_note(table):
+    """An old token sent to /api/end after the ticket was submitted closes the same conversation
+    again without its ticket; the submitted note stays (TASK-075)."""
+    submitted = note()
+    replayed = MemoryEntry(
+        conversation_id="c-1", closed_at=NOW + timedelta(seconds=5), status="abandoned"
+    )
+    await store(table).remember(submitted, [KEY])
+    await store(table).remember(replayed, [KEY])
+
+    assert await store(table).recall([KEY]) == [submitted]

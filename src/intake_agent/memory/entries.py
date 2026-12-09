@@ -38,7 +38,15 @@ def with_note(
     notes: Sequence[MemoryEntry], entry: MemoryEntry, retention: Retention
 ) -> list[MemoryEntry]:
     """`entry` first, then the older notes of other conversations that are still within the
-    retention (age counted back from the new note)."""
+    retention (age counted back from the new note). A submitted conversation's note is kept over
+    a later one without its ticket."""
+    if any(
+        n.conversation_id == entry.conversation_id and n.ticket_id and not entry.ticket_id
+        for n in notes
+    ):
+        # A replayed close of a conversation whose ticket was submitted (an old token sent to
+        # /api/end) never turns its note into an unfinished one (TASK-075).
+        return list(notes)
     oldest = entry.closed_at - retention.max_age
     kept = [
         n for n in notes if n.conversation_id != entry.conversation_id and n.closed_at >= oldest

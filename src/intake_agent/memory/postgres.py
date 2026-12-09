@@ -66,7 +66,10 @@ class PostgresMemoryStore:
             "ON CONFLICT (key, conversation_id) DO UPDATE "
             "SET closed_at = EXCLUDED.closed_at, note = EXCLUDED.note || "
             "CASE WHEN saved.note ? 'issue' THEN jsonb_build_object('issue', saved.note->'issue') "
-            "ELSE jsonb_build_object() END"
+            "ELSE jsonb_build_object() END "
+            # A submitted conversation's note is never replaced by one without its ticket (a
+            # replayed close; TASK-075).
+            "WHERE saved.note->>'ticket_id' IS NULL OR EXCLUDED.note->>'ticket_id' IS NOT NULL"
         ).format(self._table)
         prune = sql.SQL(
             "DELETE FROM {table} WHERE key = %s AND (closed_at < %s OR conversation_id IN ("

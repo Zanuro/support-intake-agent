@@ -177,7 +177,10 @@ def test_ctrl_c_at_the_prompt_exits_quietly_and_saves_an_abandoned_record(tmp_pa
         env={**os.environ, "INTAKE_DATA_DIR": str(tmp_path / "out"), "INTAKE_USE_FAKES": "true"},
     )
     assert chat.stdout is not None
-    assert chat.stdout.readline().startswith("agent> ")  # greeting printed, now at the prompt
+    assert chat.stdout.readline().startswith("agent> ")  # greeting printed
+    # Wait for the prompt itself: right after the greeting the opening may still be saving, and
+    # a Ctrl-C there is not "at the prompt" (it made this test flaky under load).
+    assert chat.stdout.read(len("you> ")) == "you> "
 
     chat.send_signal(signal.SIGINT)
     _, stderr = chat.communicate(timeout=10)

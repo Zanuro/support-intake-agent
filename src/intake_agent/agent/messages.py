@@ -73,6 +73,7 @@ class Line(StrEnum):
     REVIEW_SAVED = "review_saved"
     REVIEW_LOCAL = "review_local"
     REVIEW_FAILED = "review_failed"
+    WHAT_TO_CHANGE = "what_to_change"  # TASK-074: a bare no to the read-back
     RESUME_QUESTION = "resume_question"
     RESTORED = "restored"
     RECALL_QUESTION = "recall_question"
@@ -332,6 +333,11 @@ CATALOG: Mapping[Line, Mapping[Language, str]] = {
         EN: "I couldn't queue your request for human review. Please try again.",
         ES: "No pude enviar su solicitud para revisión humana. Inténtelo de nuevo.",
         PT: "Não consegui enviar sua solicitação para revisão humana. Tente novamente.",
+    },
+    Line.WHAT_TO_CHANGE: {
+        EN: "No problem. What should I change?",
+        ES: "De acuerdo. ¿Qué debo cambiar?",
+        PT: "Tudo bem. O que devo mudar?",
     },
     Line.RESUME_QUESTION: {
         EN: "Continue the same issue using the saved ticket fields, or start something new?",

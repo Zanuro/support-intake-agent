@@ -1,5 +1,6 @@
 """Clock and IdGenerator ports with system and deterministic implementations."""
 
+import hashlib
 import random
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -12,6 +13,12 @@ class Clock(Protocol):
 
 class IdGenerator(Protocol):
     def new_id(self) -> str: ...
+
+
+class TicketIds(Protocol):
+    """The ticket id of a conversation: one conversation files at most one ticket (TASK-074)."""
+
+    def ticket_id(self, conversation_id: str) -> str: ...
 
 
 class SystemClock:
@@ -42,6 +49,19 @@ class SpeakableTicketIds:
         chars = self._rng.choices(SPEAKABLE_ALPHABET, k=TICKET_ID_LENGTH)
         return TICKET_ID_PREFIX + "".join(chars)
 
+    def ticket_id(self, conversation_id: str) -> str:
+        """Derived from the conversation id, like the review reference: the web keeps no session
+        state, so a replayed confirming request (a double-click, a retry) must file the same
+        ticket the customer was told, not a new one (TASK-074)."""
+        digest = int.from_bytes(
+            hashlib.sha256(f"nimbus-ticket:{conversation_id}".encode()).digest()
+        )
+        chars = []
+        for _ in range(TICKET_ID_LENGTH):
+            digest, index = divmod(digest, len(SPEAKABLE_ALPHABET))
+            chars.append(SPEAKABLE_ALPHABET[index])
+        return TICKET_ID_PREFIX + "".join(chars)
+
 
 class FakeClock:
     """Starts at `start` and moves forward by `tick` on every reading: reproducible timestamps."""
@@ -66,3 +86,6 @@ class SequentialIds:
     def new_id(self) -> str:
         self._count += 1
         return f"{self._prefix}-{self._count}"
+
+    def ticket_id(self, conversation_id: str) -> str:  # tests: reproducible, in call order
+        return self.new_id()

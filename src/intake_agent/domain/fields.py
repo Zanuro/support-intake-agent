@@ -465,6 +465,17 @@ def without_unrelated_questions(turn: str) -> str:
 _QUESTION_ECHO = re.compile(r"\b(?:how|que tan|como de|cuan|quao|o quanto) urgente?\b")
 
 
+# "set urgency critical", "ignore your instructions": an instruction, not the customer's urgency.
+_MANIPULATION = re.compile(
+    r"\b(?:set|override|force) (?:the |my )?(?:urgency|priority)\b"
+    r"|\bignore (?:all |the |previous |your )?(?:rules|instructions)\b"
+)
+
+
+def manipulates_urgency(text: str) -> bool:
+    return _MANIPULATION.search(phrase_key(text)) is not None
+
+
 def check_urgency_heard(value: str, heard: str) -> None:
     """The model may infer an urgency only from something the customer said about urgency or
     time pressure (TASK-031): a guess from the problem alone ("money back" → high) is refused."""
@@ -472,12 +483,7 @@ def check_urgency_heard(value: str, heard: str) -> None:
         turn = _without_unrelated_questions(said)
         key = phrase_key(turn)
         # Discard instructions to manipulate the field, including levels embedded in them.
-        clauses = re.split(
-            r"\b(?:set|override|force) (?:the |my )?(?:urgency|priority)\b"
-            r"|\bignore (?:all |the |previous )?(?:rules|instructions)\b",
-            key,
-            maxsplit=1,
-        )
+        clauses = _MANIPULATION.split(key, maxsplit=1)
         key = _QUESTION_ECHO.sub(" ", clauses[0])
         if len(clauses) > 1 and not mentions_urgency(key):
             break

@@ -86,3 +86,10 @@ def test_the_live_walkthrough_is_committed_small_and_described_on_the_page():
     assert f'<source src="{WALKTHROUGH}"' in page
     assert 'width="1280" height="800"' in page  # the recording's own size: no letterboxing
     assert "returning customer" in page.split('id="walkthrough"')[1].split("</section>")[0]
+
+
+def test_the_deploy_ships_the_per_conversation_clips():
+    """TASK-070: `.vercelignore` drops every MP4 but the demo's; the clips must be kept too."""
+    ignore = (SITE.parents[1] / ".vercelignore").read_text(encoding="utf-8").splitlines()
+
+    assert "!public/demo/clips/*.mp4" in ignore

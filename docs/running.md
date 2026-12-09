@@ -120,7 +120,7 @@ browser (public/index.html + app.js)                 Vercel Python function api/
   API. The password is the `INTAKE_PAGE_PASSWORD` environment variable, set only in the Vercel
   project; it is never in the repository. Unset or blank, the demo answers 503 instead of opening.
   Set or change it without showing it on screen:
-  `read -rs PW && printf '%s' "$PW" | vercel env add INTAKE_PAGE_PASSWORD production --sensitive --scope vlad-luzias-projects; unset PW`
+  `read -rs PW && printf '%s' "$PW" | vercel env add INTAKE_PAGE_PASSWORD production --sensitive --scope vlad-projects; unset PW`
   (to change it, `vercel env rm INTAKE_PAGE_PASSWORD production` first), then `make deploy`.
   `make test-live` checks the 401 without a password, and loads the page when
   `INTAKE_LIVE_PASSWORD` holds it. `make web` and Docker don't use the middleware.
@@ -137,7 +137,7 @@ curl -s https://nimbus-intake-demo.vercel.app/api/health                        
 # settings (once): INTAKE_USE_FAKES=false INTAKE_LLM_PROVIDER=openai_compatible
 #   INTAKE_LLM_MODEL=qwen/qwen3.8-27b INTAKE_SUMMARY_MODEL=qwen/qwen3.8-27b INTAKE_LLM_REASONING_EFFORT=none
 #   INTAKE_LLM_FALLBACK_MODEL=openai/gpt-oss-20b INTAKE_LLM_FALLBACK_REASONING_EFFORT=low   (TASK-022)
-#   plain values: printf 'openai/gpt-oss-20b' | vercel env add NAME production|preview --scope vlad-luzias-projects
+#   plain values: printf 'openai/gpt-oss-20b' | vercel env add NAME production|preview --scope vlad-projects
 #   INTAKE_LLM_API_KEY / INTAKE_SESSION_SECRET via: <value> | vercel env add NAME production --sensitive
 ```
 
@@ -166,7 +166,7 @@ Each archive row expires **90 days after the conversation starts**. A daily Verc
 ### Memory across sessions on the web (023, 024): Neon Postgres
 
 The live demo remembers returning customers in **Neon Postgres** through the Vercel integration, in the
-personal scope `vlad-luzias-projects` (`INTAKE_MEMORY=postgres`; `/api/health` → `"memory":"postgres"`).
+personal scope `vlad-projects` (`INTAKE_MEMORY=postgres`; `/api/health` → `"memory":"postgres"`).
 The page header says: "To recognise returning customers, a short ticket note (ticket number, date,
 kind of problem; not the conversation) is kept for 30 days…".
 

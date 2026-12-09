@@ -6,12 +6,13 @@
 # deployment is attributed to the logged-in CLI user instead.
 set -euo pipefail
 
-SCOPE="${VERCEL_SCOPE:-vlad-luzias-projects}"
+# The target is the linked project (.vercel/project.json, never committed): its scope comes from
+# the link, so a VERCEL_SCOPE in the shell for another team can't redirect the deploy.
 ROOT="$(git rev-parse --show-toplevel)"
 LINK="$ROOT/.vercel/project.json"
 
 if [[ ! -f "$LINK" ]]; then
-  echo "Cannot deploy: $LINK is missing. Link the repo first: vercel link --scope $SCOPE --project nimbus-intake-demo" >&2
+  echo "Cannot deploy: $LINK is missing. Link the repo first: vercel link --scope <your-scope> --project nimbus-intake-demo" >&2
   exit 2
 fi
 if ! command -v vercel >/dev/null; then
@@ -27,4 +28,5 @@ trap 'rm -rf "$EXPORT"' EXIT
 git -C "$ROOT" archive HEAD | tar -x -C "$EXPORT"
 mkdir -p "$EXPORT/.vercel" && cp "$LINK" "$EXPORT/.vercel/"
 cd "$EXPORT"
-vercel deploy --prod --yes --scope "$SCOPE"
+unset VERCEL_SCOPE VERCEL_ORG_ID VERCEL_PROJECT_ID
+vercel deploy --prod --yes
